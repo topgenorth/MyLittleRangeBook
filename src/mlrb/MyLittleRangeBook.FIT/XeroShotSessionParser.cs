@@ -16,7 +16,6 @@ namespace MyLittleRangeBook.FIT
         internal const int         EXPECTED_FILE_TYPE = 54; // TODO [TO20260414] Change the name to a FITMessageType
 
         readonly ILogger _logger;
-        ShotSession? _shotSession;
 
         public XeroShotSessionParser(ILogger logger) => _logger = logger.ForContext<XeroShotSessionParser>();
 
@@ -54,7 +53,7 @@ namespace MyLittleRangeBook.FIT
 
         public Result<ShotSession> Decode(Stream input, ILogger? logger)
         {
-            _shotSession = null;
+            ShotSession? shotSession = null;
 
             Decode decoder = new();
             // Check that this is a FIT file
@@ -65,14 +64,14 @@ namespace MyLittleRangeBook.FIT
 
             MesgBroadcaster msgBroadcaster = new();
 
-            msgBroadcaster.FileIdMesgEvent += OnFileIdMsg;
+            msgBroadcaster.FileIdMesgEvent += (_, e) => shotSession = OnFileIdMsg(shotSession, e);
 
-            msgBroadcaster.DeviceInfoMesgEvent += OnDeviceInfoMsg;
+            msgBroadcaster.DeviceInfoMesgEvent += (_, e) => shotSession = OnDeviceInfoMsg(shotSession, e);
             decoder.MesgEvent                  += msgBroadcaster.OnMesg;
 
             msgBroadcaster.RecordMesgEvent            += OnRecordMsg;
-            msgBroadcaster.ChronoShotDataMesgEvent    += OnChronoShotMsg;
-            msgBroadcaster.ChronoShotSessionMesgEvent += OnChronoShotSessionMsg;
+            msgBroadcaster.ChronoShotDataMesgEvent    += (_, e) => OnChronoShotMsg(shotSession, e);
+            msgBroadcaster.ChronoShotSessionMesgEvent += (_, e) => OnChronoShotSessionMsg(shotSession, e);
 
             LogContentsOfMessages(msgBroadcaster, logger);
 
@@ -80,9 +79,9 @@ namespace MyLittleRangeBook.FIT
             {
                 if (decoder.Read(input))
                 {
-                    return _shotSession is null
+                    return shotSession is null
                                ? Result.Fail(new FailedToParseFitFileError())
-                               : Result.Ok(_shotSession);
+                               : Result.Ok(shotSession);
                 }
             }
             catch (Exception e)
@@ -231,24 +230,26 @@ namespace MyLittleRangeBook.FIT
         }
 
 
-        void OnChronoShotSessionMsg(object sender, MesgEventArgs e)
+        void OnChronoShotSessionMsg(ShotSession? shotSession, MesgEventArgs e)
         {
             ChronoShotSessionMesg? msg = (ChronoShotSessionMesg)e.mesg;
+            ShotSession session = shotSession!;
 
-            _shotSession!.DateTimeUtc = msg.GetTimestampUtc();
+            session.DateTimeUtc = msg.GetTimestampUtc();
 
-            _shotSession!.ProjectileWeight = Convert.ToInt32(msg.GetGrainWeight() ?? 0f);
-            _shotSession!.ProjectileType   = msg.GetProjectileType().ToString() ?? "Unknown";
-            _shotSession.AverageSpeed      = Convert.ToInt32(msg.GetAvgSpeed() ?? 0f);
-            _shotSession.MaxSpeed          = Convert.ToInt32(msg.GetMaxSpeed() ?? 0f);
-            _shotSession.MinSpeed          = Convert.ToInt32(msg.GetMinSpeed() ?? 0f);
-            _shotSession.StandardDeviation = msg.GetStandardDeviation() ?? 0f;
-            _shotSession.ExtremeSpread     = _shotSession.MaxSpeed - _shotSession.MinSpeed;
+            session.ProjectileWeight = Convert.ToInt32(msg.GetGrainWeight() ?? 0f);
+            session.ProjectileType   = msg.GetProjectileType().ToString() ?? "Unknown";
+            session.AverageSpeed     = Convert.ToInt32(msg.GetAvgSpeed() ?? 0f);
+            session.MaxSpeed         = Convert.ToInt32(msg.GetMaxSpeed() ?? 0f);
+            session.MinSpeed         = Convert.ToInt32(msg.GetMinSpeed() ?? 0f);
+            session.StandardDeviation = msg.GetStandardDeviation() ?? 0f;
+            session.ExtremeSpread    = session.MaxSpeed - session.MinSpeed;
         }
 
-        void OnChronoShotMsg(object sender, MesgEventArgs e)
+        void OnChronoShotMsg(ShotSession? shotSession, MesgEventArgs e)
         {
             ChronoShotDataMesg? msg = (ChronoShotDataMesg)e.mesg;
+            ShotSession session = shotSession!;
 
             Shot shot = new()
                         {
@@ -256,7 +257,7 @@ namespace MyLittleRangeBook.FIT
                             DateTimeUtc = msg.GetTimestampUtc(),
                             Speed       = new ShotSpeed(msg.GetShotSpeed() ?? 0f),
                         };
-            _shotSession!.AddShot(shot);
+            session.AddShot(shot);
         }
 
         void OnRecordMsg(object sender, MesgEventArgs e)
@@ -269,7 +270,7 @@ namespace MyLittleRangeBook.FIT
             }
         }
 
-        void OnFileIdMsg(object sender, MesgEventArgs e)
+        ShotSession OnFileIdMsg(ShotSession? shotSession, MesgEventArgs e)
         {
             FileIdMesg?     fileIdMesg = (FileIdMesg)e.mesg;
             DynastreamFile? fitType    = fileIdMesg.GetType();
@@ -279,20 +280,24 @@ namespace MyLittleRangeBook.FIT
                 throw new Exception($"Expected FIT File type {EXPECTED_FILE_TYPE}, received {fitType}.");
             }
 
-            _shotSession              ??= new ShotSession(fileIdMesg);
-            _shotSession.SerialNumber =   fileIdMesg.GetSerialNumber() ?? 0;
-            _shotSession.TimeCreated  =   fileIdMesg.GetTimeCreatedUtc();
-            _shotSession.Product      =   fileIdMesg.GetProduct();
-            _shotSession.Manufacturer =   fileIdMesg.GetManufacturer();
-            _shotSession.Type         =   (byte)fitType;
+            shotSession              ??= new ShotSession(fileIdMesg);
+            shotSession.SerialNumber =   fileIdMesg.GetSerialNumber() ?? 0;
+            shotSession.TimeCreated  =   fileIdMesg.GetTimeCreatedUtc();
+            shotSession.Product      =   fileIdMesg.GetProduct();
+            shotSession.Manufacturer =   fileIdMesg.GetManufacturer();
+            shotSession.Type         =   (byte)fitType;
+
+            return shotSession;
         }
 
-        void OnDeviceInfoMsg(object sender, MesgEventArgs e)
+        ShotSession OnDeviceInfoMsg(ShotSession? shotSession, MesgEventArgs e)
         {
             DeviceInfoMesg? msg = (DeviceInfoMesg)e.mesg;
 
-            _shotSession                 ??= new ShotSession(msg);
-            _shotSession.SoftwareVersion =   msg.GetSoftwareVersion().ToString() ?? "Unknown";
+            shotSession                 ??= new ShotSession(msg);
+            shotSession.SoftwareVersion =   msg.GetSoftwareVersion().ToString() ?? "Unknown";
+
+            return shotSession;
         }
     }
 }
