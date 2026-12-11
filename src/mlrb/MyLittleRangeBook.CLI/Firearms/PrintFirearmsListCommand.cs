@@ -1,11 +1,8 @@
-﻿using System.ComponentModel.DataAnnotations.Schema;
 using ConsoleAppFramework;
-using Dapper;
+using FluentResults;
 using JetBrains.Annotations;
-using Microsoft.Data.Sqlite;
 using MyLittleRangeBook.Console;
 using MyLittleRangeBook.Firearms;
-using MyLittleRangeBook.Sqlite;
 using Spectre.Console.Rendering;
 
 namespace MyLittleRangeBook
@@ -14,15 +11,11 @@ namespace MyLittleRangeBook
     ///     This will display a list o firearms and the number of rounds discharged to date.
     /// </summary>
     [RegisterCommands("firearms")]
-    public class PrintFirearmsListCommand : MlrbFirearmsCommandBase
+    public class PrintFirearmsListCommand : MlrbCommandBase
     {
-        const string SELECT_FIREARM_ROUND_COUNT_SQL = """
-                                                      SELECT firearm_name AS Name, round_count AS RoundCount FROM main.firearm_round_counts ORDER BY firearm_name;
-                                                      """;
-
         internal class FirearmsTablePrinter : IConsolePrinter
         {
-            IEnumerable<SimpleRoundCount> _firearms = [];
+            IEnumerable<FirearmRoundCount> _firearms = [];
 
             public void Print(IAnsiConsole console) => console.Write(BuildRenderable());
 
@@ -36,7 +29,7 @@ namespace MyLittleRangeBook
                              .AddColumn("Name",   col => col.Alignment(Justify.Left))
                              .AddColumn("Rounds", col => col.Alignment(Justify.Center).Width(6));
 
-                foreach (SimpleRoundCount firearm in _firearms)
+                foreach (FirearmRoundCount firearm in _firearms)
                 {
                     table.AddRow(firearm.Name, firearm.RoundCount.ToString());
                 }
@@ -46,7 +39,7 @@ namespace MyLittleRangeBook
                 return p;
             }
 
-            internal FirearmsTablePrinter SetFirearms(IEnumerable<SimpleRoundCount> firearms)
+            internal FirearmsTablePrinter SetFirearms(IEnumerable<FirearmRoundCount> firearms)
             {
                 _firearms = firearms;
 
@@ -54,16 +47,13 @@ namespace MyLittleRangeBook
             }
         }
 
-        public record struct SimpleRoundCount( string Name, int RoundCount);
-
-        readonly FirearmsTablePrinter _printer = new();
-        readonly ISqliteHelper        _sqliteHelper;
+        readonly FirearmsTablePrinter    _printer = new();
+        readonly IFirearmRoundCountService _roundCountService;
 
         public PrintFirearmsListCommand(ILogger          logger,
                                         ICliDisplay      display,
-                                        IFirearmsService firearmsService,
-                                        ISqliteHelper    sqliteHelper) : base(logger, display, firearmsService) =>
-            _sqliteHelper = sqliteHelper;
+                                        IFirearmRoundCountService roundCountService) : base(logger, display) =>
+            _roundCountService = roundCountService;
 
         /// <summary>
         ///     List all the active firearms.
@@ -76,23 +66,19 @@ namespace MyLittleRangeBook
         {
             CliDisplay.PrintCommandHeader("List firearms");
 
-            try
+            Result<IReadOnlyList<FirearmRoundCount>> result =
+                await _roundCountService.GetRoundCountsAsync(cancellationToken).ConfigureAwait(false);
+            if (result.IsFailed)
             {
-                await using SqliteConnection conn = await _sqliteHelper.GetDatabaseConnectionAsync(cancellationToken);
-
-                IEnumerable<SimpleRoundCount> firearms =
-                    await conn.QueryAsync<SimpleRoundCount>(SELECT_FIREARM_ROUND_COUNT_SQL, cancellationToken);
-
-                _printer.SetFirearms(firearms).Print(AnsiConsole.Console);
-                CliDisplay.PrintSuccess("Firearms listed.");
-
-                return ReturnCodes.SUCCESS;
-            }
-            catch (Exception e)
-            {
-                CliDisplay.PrintFailure($"Failed to list firearms. {e.Message}");
+                Logger.Error("Failed to retrieve firearm round counts: {Errors}",
+                             string.Join("; ", result.Errors.Select(error => error.Message)));
+                CliDisplay.PrintFailure("Failed to list firearms.");
                 return ReturnCodes.FAILURE;
             }
+
+            _printer.SetFirearms(result.Value).Print(CliDisplay.Console);
+            CliDisplay.PrintSuccess("Firearms listed.");
+            return ReturnCodes.SUCCESS;
         }
     }
 }

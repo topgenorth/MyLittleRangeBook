@@ -8,7 +8,7 @@ namespace MyLittleRangeBook.Firearms
     /// </summary>
     public class FirearmRoundCount
     {
-        [UniqueIndex] public string Name       { get; set; }
+        [UniqueIndex] public string Name       { get; set; } = string.Empty;
         public               int    RoundCount { get; set; }
     }
 
