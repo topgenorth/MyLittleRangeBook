@@ -26,6 +26,21 @@ namespace MyLittleRangeBook.Tests.FIT
         }
 
         [Fact]
+        public void Decode_MapsDeviceInfoMetadataIntoShotSession()
+        {
+            XeroShotSessionParser parser = new(Substitute.For<ILogger>());
+            using MemoryStream input = CreateDeviceInfoFitFile();
+
+            Result<ShotSession> result = parser.Decode(input);
+
+            result.IsSuccess.ShouldBeTrue();
+            result.Value.SerialNumber.ShouldBe(789u);
+            result.Value.Manufacturer.ShouldBe((ushort)1);
+            result.Value.Product.ShouldBe((ushort)42);
+            result.Value.SoftwareVersion.ShouldBe("1.5");
+        }
+
+        [Fact]
         public async Task Decode_HandlesConcurrentInputsIndependently()
         {
             XeroShotSessionParser parser = new(Substitute.For<ILogger>());
@@ -100,6 +115,23 @@ namespace MyLittleRangeBook.Tests.FIT
                 encoder.Write(fileId);
             }
 
+            encoder.Close();
+            stream.Position = 0;
+
+            return stream;
+        }
+
+        static MemoryStream CreateDeviceInfoFitFile()
+        {
+            MemoryStream stream = new();
+            Encode encoder = new(stream, ProtocolVersion.V20);
+            DeviceInfoMesg deviceInfo = new();
+            deviceInfo.SetTimestamp(new Dynastream.Fit.DateTime(123));
+            deviceInfo.SetSerialNumber(789);
+            deviceInfo.SetManufacturer(1);
+            deviceInfo.SetProduct(42);
+            deviceInfo.SetSoftwareVersion(1.5f);
+            encoder.Write(deviceInfo);
             encoder.Close();
             stream.Position = 0;
 

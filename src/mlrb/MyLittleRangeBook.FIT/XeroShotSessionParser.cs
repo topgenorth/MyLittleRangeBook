@@ -1,3 +1,4 @@
+using ByteAether.Ulid;
 using CommunityToolkit.HighPerformance;
 using Dynastream.Fit;
 using FluentResults;
@@ -262,9 +263,10 @@ namespace MyLittleRangeBook.FIT
                 throw new Exception($"Expected FIT File type {EXPECTED_FILE_TYPE}, received {fitType}.");
             }
 
-            shotSession              ??= new ShotSession(fileIdMesg);
+            DateTimeOffset timeCreated = fileIdMesg.GetTimeCreatedUtc();
+            shotSession              ??= CreateShotSession(timeCreated);
             shotSession.SerialNumber =   fileIdMesg.GetSerialNumber() ?? 0;
-            shotSession.TimeCreated  =   fileIdMesg.GetTimeCreatedUtc();
+            shotSession.TimeCreated  =   timeCreated;
             shotSession.Product      =   fileIdMesg.GetProduct();
             shotSession.Manufacturer =   fileIdMesg.GetManufacturer();
             shotSession.Type         =   (byte)fitType;
@@ -276,10 +278,25 @@ namespace MyLittleRangeBook.FIT
         {
             DeviceInfoMesg? msg = (DeviceInfoMesg)e.mesg;
 
-            shotSession                 ??= new ShotSession(msg);
+            if (shotSession is null)
+            {
+                DateTimeOffset timeCreated = msg.GetTimestampUtc();
+                shotSession = CreateShotSession(timeCreated);
+                shotSession.SerialNumber    = msg.GetSerialNumber() ?? 0;
+                shotSession.TimeCreated     = timeCreated;
+                shotSession.Manufacturer    = msg.GetManufacturer();
+                shotSession.Product         = msg.GetProduct();
+            }
+
             shotSession.SoftwareVersion =   msg.GetSoftwareVersion().ToString() ?? "Unknown";
 
             return shotSession;
         }
+
+        static ShotSession CreateShotSession(DateTimeOffset timeCreated) =>
+            new(Ulid.New(timeCreated).ToString())
+            {
+                TimeCreated = timeCreated,
+            };
     }
 }
