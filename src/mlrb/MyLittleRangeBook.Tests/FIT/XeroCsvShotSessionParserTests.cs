@@ -1,3 +1,4 @@
+using System.Text;
 using FluentResults;
 using MyLittleRangeBook.FIT;
 using MyLittleRangeBook.FIT.Model;
@@ -34,7 +35,7 @@ Session Note,This is a test session,,,,,
             // Arrange
             ILogger?                 logger   = Substitute.For<ILogger>();
             XeroCsvShotSessionParser parser   = new(logger);
-            string                   tempFile = Path.GetTempFileName() + "Rifle_Bullet_2026-07-05_13-30-54.csv";
+            string                   tempFile = CreateTempFilePath("_Rifle_Bullet_2026-07-05_13-30-54.csv");
             await File.WriteAllTextAsync(tempFile, CSV_CONTENT);
 
             try
@@ -82,12 +83,48 @@ Session Note,This is a test session,,,,,
         }
 
         [Fact]
+        public async Task ParseCsvFileAsync_ShouldStopWhenCancellationIsRequestedDuringParsing()
+        {
+            ILogger?                 logger   = Substitute.For<ILogger>();
+            XeroCsvShotSessionParser parser   = new(logger);
+            string                   tempFile = CreateTempFilePath(".csv");
+            StringBuilder            content  = new();
+            content.AppendLine("Rifle Bullet 36.0 gr");
+            content.AppendLine("?#,Speed (FPS), Avg (FPS),KE (FT-LBS),Power Factor (kgrft/s),Time,Clean Bore,Cold Bore,Shot Notes");
+            for (int shotNumber = 1; shotNumber <= 50_000; shotNumber++)
+            {
+                content.Append(shotNumber).AppendLine(",1000,0,0,0,12:00:00,,,");
+            }
+
+            await File.WriteAllTextAsync(tempFile, content.ToString());
+
+            try
+            {
+                using CancellationTokenSource cts = new();
+                Task<Result<ShotSession>> parseTask = parser.ParseCsvFileAsync(tempFile, cts.Token);
+                await Task.Delay(25);
+                cts.Cancel();
+
+                Result<ShotSession> result = await parseTask;
+
+                result.IsFailed.ShouldBeTrue();
+            }
+            finally
+            {
+                if (File.Exists(tempFile))
+                {
+                    File.Delete(tempFile);
+                }
+            }
+        }
+
+        [Fact]
         public async Task IsShotViewCsvAsync_ShouldReturnTrueForValidCsv()
         {
             // Arrange
             ILogger?                 logger   = Substitute.For<ILogger>();
             XeroCsvShotSessionParser parser   = new(logger);
-            string                   tempFile = Path.GetTempFileName() + ".csv";
+            string                   tempFile = CreateTempFilePath(".csv");
             await File.WriteAllTextAsync(tempFile, CSV_CONTENT);
 
             try
@@ -113,7 +150,7 @@ Session Note,This is a test session,,,,,
             // Arrange
             ILogger?                 logger   = Substitute.For<ILogger>();
             XeroCsvShotSessionParser parser   = new(logger);
-            string                   tempFile = Path.GetTempFileName() + ".csv";
+            string                   tempFile = CreateTempFilePath(".csv");
             await File.WriteAllTextAsync(tempFile, "Some,Other,Csv,Content\n1,2,3,4");
 
             try
@@ -139,7 +176,7 @@ Session Note,This is a test session,,,,,
             // Arrange
             ILogger?                 logger   = Substitute.For<ILogger>();
             XeroCsvShotSessionParser parser   = new(logger);
-            string                   tempFile = Path.GetTempFileName() + ".txt";
+            string                   tempFile = CreateTempFilePath(".txt");
             await File.WriteAllTextAsync(tempFile, CSV_CONTENT);
 
             try
@@ -158,5 +195,8 @@ Session Note,This is a test session,,,,,
                 }
             }
         }
+
+        static string CreateTempFilePath(string suffix) =>
+            Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}{suffix}");
     }
 }
