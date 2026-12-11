@@ -18,7 +18,7 @@ namespace MyLittleRangeBook.FIT
         const double MetresToFeet     = 3.2808399;
         const byte   TimestampFieldId = 253;
 
-        public static DateTimeOffset FitEpoch = new(1989, 12, 31, 0, 0, 0, TimeSpan.Zero);
+        public static readonly DateTimeOffset FitEpoch = new(1989, 12, 31, 0, 0, 0, TimeSpan.Zero);
 
 
         public static DateTimeOffset GetTimestampUtc(this ChronoShotSessionMesg msg) =>

@@ -85,7 +85,9 @@ namespace MyLittleRangeBook.FIT
                                           };
 
                 using CsvReader csv = new(reader, config);
+                cancellationToken.ThrowIfCancellationRequested();
                 await csv.ReadAsync();
+                cancellationToken.ThrowIfCancellationRequested();
                 csv.ReadHeader();
 
                 string speedHeader =
@@ -95,11 +97,18 @@ namespace MyLittleRangeBook.FIT
                     speedHeader.Contains("(MPS)", StringComparison.OrdinalIgnoreCase) ? "m/s" : "fps";
                 session.VelocityUnits = velocityUnits;
 
-                List<Shot> shots        = new();
                 bool       readingShots = true;
 
-                while (await csv.ReadAsync())
+                while (true)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    bool hasRecord = await csv.ReadAsync();
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (!hasRecord)
+                    {
+                        break;
+                    }
+
                     if (readingShots)
                     {
                         string? firstField = csv.GetField(0);
@@ -118,9 +127,6 @@ namespace MyLittleRangeBook.FIT
                                                                   velocityUnits),
                                             Notes = csv.GetField("Shot Notes"),
                                         };
-
-                            string? timeStr = csv.GetField("Time");
-                            // Full date/time for each shot is not in CSV, but we can combine with session date if needed.
 
                             string? cleanBore = csv.GetField("Clean Bore");
                             shot.CleanBore = !string.IsNullOrWhiteSpace(cleanBore) &&

@@ -39,7 +39,7 @@ namespace MyLittleRangeBook.FIT.Model
 
         public ShotSpeed MinSpeed => ActiveShots.Any() ? ActiveShots.Min(s => s.Speed) : ShotSpeed.Zero;
 
-        public ShotSpeed MaxSpeed => ActiveShots.Any() ? ShotSpeed.Zero : ActiveShots.Max(s => s.Speed);
+        public ShotSpeed MaxSpeed => ActiveShots.Any() ? ActiveShots.Max(s => s.Speed) : ShotSpeed.Zero;
 
         public ShotSpeed AverageSpeed
         {
@@ -83,13 +83,13 @@ namespace MyLittleRangeBook.FIT.Model
 
         public bool Remove(Shot item) => _shots.Remove(item.ShotNumber);
 
-        public int Count => ActiveShots.Count();
+        public int Count => _shots.Count;
 
         public bool IsReadOnly => false;
 
         public override string ToString() =>
             _shots.Any()
-                ? $"{Count} shots, Average {AverageSpeed}, SD {StandardDeviation}, ES {ExtremeSpread}, Max {MaxSpeed}, Min {MinSpeed}"
+                ? $"{ActiveShots.Count()} shots, Average {AverageSpeed}, SD {StandardDeviation}, ES {ExtremeSpread}, Max {MaxSpeed}, Min {MinSpeed}"
                 : "No shots";
     }
 }
