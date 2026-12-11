@@ -76,7 +76,7 @@ namespace MyLittleRangeBook.FIT.Model
         public string FileName { get; set; }
 
         public DateTimeOffset DateTimeUtc      { get; set; }
-        public int            ShotCount        => Shots.Count;
+        public int            ShotCount        => Shots.ActiveShots.Count();
         public int            ProjectileWeight { get; set; }
         public string         ProjectileType   { get; set; }
 
