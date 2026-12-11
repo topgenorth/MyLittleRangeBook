@@ -85,7 +85,9 @@ namespace MyLittleRangeBook.FIT
                                           };
 
                 using CsvReader csv = new(reader, config);
+                cancellationToken.ThrowIfCancellationRequested();
                 await csv.ReadAsync();
+                cancellationToken.ThrowIfCancellationRequested();
                 csv.ReadHeader();
 
                 string speedHeader =
@@ -98,8 +100,16 @@ namespace MyLittleRangeBook.FIT
                 List<Shot> shots        = new();
                 bool       readingShots = true;
 
-                while (await csv.ReadAsync())
+                while (true)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    bool hasRecord = await csv.ReadAsync();
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (!hasRecord)
+                    {
+                        break;
+                    }
+
                     if (readingShots)
                     {
                         string? firstField = csv.GetField(0);
