@@ -35,7 +35,7 @@ Session Note,This is a test session,,,,,
             // Arrange
             ILogger?                 logger   = Substitute.For<ILogger>();
             XeroCsvShotSessionParser parser   = new(logger);
-            string                   tempFile = Path.GetTempFileName() + "Rifle_Bullet_2026-07-05_13-30-54.csv";
+            string                   tempFile = CreateTempFilePath("_Rifle_Bullet_2026-07-05_13-30-54.csv");
             await File.WriteAllTextAsync(tempFile, CSV_CONTENT);
 
             try
@@ -87,7 +87,7 @@ Session Note,This is a test session,,,,,
         {
             ILogger?                 logger   = Substitute.For<ILogger>();
             XeroCsvShotSessionParser parser   = new(logger);
-            string                   tempFile = Path.GetTempFileName() + ".csv";
+            string                   tempFile = CreateTempFilePath(".csv");
             StringBuilder            content  = new();
             content.AppendLine("Rifle Bullet 36.0 gr");
             content.AppendLine("?#,Speed (FPS), Avg (FPS),KE (FT-LBS),Power Factor (kgrft/s),Time,Clean Bore,Cold Bore,Shot Notes");
@@ -124,7 +124,7 @@ Session Note,This is a test session,,,,,
             // Arrange
             ILogger?                 logger   = Substitute.For<ILogger>();
             XeroCsvShotSessionParser parser   = new(logger);
-            string                   tempFile = Path.GetTempFileName() + ".csv";
+            string                   tempFile = CreateTempFilePath(".csv");
             await File.WriteAllTextAsync(tempFile, CSV_CONTENT);
 
             try
@@ -150,7 +150,7 @@ Session Note,This is a test session,,,,,
             // Arrange
             ILogger?                 logger   = Substitute.For<ILogger>();
             XeroCsvShotSessionParser parser   = new(logger);
-            string                   tempFile = Path.GetTempFileName() + ".csv";
+            string                   tempFile = CreateTempFilePath(".csv");
             await File.WriteAllTextAsync(tempFile, "Some,Other,Csv,Content\n1,2,3,4");
 
             try
@@ -176,7 +176,7 @@ Session Note,This is a test session,,,,,
             // Arrange
             ILogger?                 logger   = Substitute.For<ILogger>();
             XeroCsvShotSessionParser parser   = new(logger);
-            string                   tempFile = Path.GetTempFileName() + ".txt";
+            string                   tempFile = CreateTempFilePath(".txt");
             await File.WriteAllTextAsync(tempFile, CSV_CONTENT);
 
             try
@@ -195,5 +195,8 @@ Session Note,This is a test session,,,,,
                 }
             }
         }
+
+        static string CreateTempFilePath(string suffix) =>
+            Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}{suffix}");
     }
 }
