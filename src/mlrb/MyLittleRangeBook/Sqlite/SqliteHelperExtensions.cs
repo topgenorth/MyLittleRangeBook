@@ -225,6 +225,7 @@ namespace MyLittleRangeBook.Sqlite
             services.TryAddSingleton(configuration);
 
             services.TryAddSingleton<ISqliteHelper, SqliteHelper>();
+            services.TryAddScoped<IFirearmRoundCountService, SqliteFirearmRoundCountService>();
 
 
             return services;
