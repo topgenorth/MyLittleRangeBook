@@ -11,11 +11,6 @@ namespace MyLittleRangeBook.FIT.Model
     {
         internal const int EXPECTED_FILE_TYPE = 54; // TODO [TO20260414] Change the name to a FITMessageType
 
-#pragma warning disable CS0414 // Field is assigned but its value is never used
-        readonly uint _xeroSerialNumber;
-#pragma warning restore CS0414 // Field is assigned but its value is never used
-
-
         public ShotSession(DeviceInfoMesg msg)
         {
             FileName        = string.Empty;
@@ -61,7 +56,6 @@ namespace MyLittleRangeBook.FIT.Model
         public ShotSession(string id)
         {
             Id                = id;
-            _xeroSerialNumber = 0; // TODO [TO20260405] Try to parse the serial number from the ID.
             FileName          = string.Empty;
             ProjectileType    = "Rifle";
             Notes             = string.Empty;

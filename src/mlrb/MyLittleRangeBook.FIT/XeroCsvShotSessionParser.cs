@@ -97,7 +97,6 @@ namespace MyLittleRangeBook.FIT
                     speedHeader.Contains("(MPS)", StringComparison.OrdinalIgnoreCase) ? "m/s" : "fps";
                 session.VelocityUnits = velocityUnits;
 
-                List<Shot> shots        = new();
                 bool       readingShots = true;
 
                 while (true)
@@ -128,9 +127,6 @@ namespace MyLittleRangeBook.FIT
                                                                   velocityUnits),
                                             Notes = csv.GetField("Shot Notes"),
                                         };
-
-                            string? timeStr = csv.GetField("Time");
-                            // Full date/time for each shot is not in CSV, but we can combine with session date if needed.
 
                             string? cleanBore = csv.GetField("Clean Bore");
                             shot.CleanBore = !string.IsNullOrWhiteSpace(cleanBore) &&

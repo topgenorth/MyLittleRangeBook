@@ -14,12 +14,8 @@ namespace MyLittleRangeBook.FIT
     public class XeroShotSessionParser : IXeroShotSessionParser
     {
         internal const int         EXPECTED_FILE_TYPE = 54; // TODO [TO20260414] Change the name to a FITMessageType
-        readonly       FitListener _fitListener       = new();
 
         readonly ILogger _logger;
-#pragma warning disable CS0414 // Field is assigned but its value is never used
-        FitMessages? _fitMessages = null;
-#pragma warning restore CS0414 // Field is assigned but its value is never used
         ShotSession? _shotSession;
 
         public XeroShotSessionParser(ILogger logger) => _logger = logger.ForContext<XeroShotSessionParser>();
@@ -77,7 +73,6 @@ namespace MyLittleRangeBook.FIT
             msgBroadcaster.RecordMesgEvent            += OnRecordMsg;
             msgBroadcaster.ChronoShotDataMesgEvent    += OnChronoShotMsg;
             msgBroadcaster.ChronoShotSessionMesgEvent += OnChronoShotSessionMsg;
-            decoder.MesgEvent                         += _fitListener.OnMesg;
 
             LogContentsOfMessages(msgBroadcaster, logger);
 
@@ -272,19 +267,6 @@ namespace MyLittleRangeBook.FIT
             {
                 _logger.Verbose("  Field: {field}, {fieldType}", field.Name, field.Type);
             }
-
-            foreach (Field? field in e.mesg.Fields)
-            {
-                if (field.Name.ToLower() != "unknown")
-                {
-                    _recordFieldNames.Add(field.Name);
-                }
-            }
-
-            foreach (DeveloperField? devField in e.mesg.DeveloperFields)
-            {
-                _recordDeveloperFieldNames.Add(devField.Name);
-            }
         }
 
         void OnFileIdMsg(object sender, MesgEventArgs e)
@@ -312,11 +294,5 @@ namespace MyLittleRangeBook.FIT
             _shotSession                 ??= new ShotSession(msg);
             _shotSession.SoftwareVersion =   msg.GetSoftwareVersion().ToString() ?? "Unknown";
         }
-
-        // ReSharper disable CollectionNeverQueried.Local
-        readonly HashSet<string> _recordDeveloperFieldNames = [];
-
-        readonly HashSet<string> _recordFieldNames = [];
-        // ReSharper restore CollectionNeverQueried.Local
     }
 }
