@@ -58,6 +58,8 @@ namespace MyLittleRangeBook.FIT
 
         public Result<ShotSession> Decode(Stream input, ILogger? logger)
         {
+            _shotSession = null;
+
             Decode decoder = new();
             // Check that this is a FIT file
             if (!decoder.IsFIT(input))
