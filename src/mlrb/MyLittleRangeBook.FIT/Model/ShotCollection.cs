@@ -39,7 +39,7 @@ namespace MyLittleRangeBook.FIT.Model
 
         public ShotSpeed MinSpeed => ActiveShots.Any() ? ActiveShots.Min(s => s.Speed) : ShotSpeed.Zero;
 
-        public ShotSpeed MaxSpeed => ActiveShots.Any() ? ShotSpeed.Zero : ActiveShots.Max(s => s.Speed);
+        public ShotSpeed MaxSpeed => ActiveShots.Any() ? ActiveShots.Max(s => s.Speed) : ShotSpeed.Zero;
 
         public ShotSpeed AverageSpeed
         {
