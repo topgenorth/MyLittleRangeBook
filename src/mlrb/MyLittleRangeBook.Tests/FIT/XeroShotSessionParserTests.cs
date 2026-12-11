@@ -56,6 +56,37 @@ namespace MyLittleRangeBook.Tests.FIT
             }
         }
 
+        [Fact]
+        public async Task ExploreFitFileAsync_PreservesExistingSiblingTextFile()
+        {
+            ILogger logger = Substitute.For<ILogger>();
+            logger.ForContext(typeof(XeroShotSessionParser)).Returns(logger);
+            XeroShotSessionParser parser = new(logger);
+            string fitFile = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.fit");
+            string textFile = Path.ChangeExtension(fitFile, ".txt");
+            const string existingText = "Existing user content";
+
+            using (MemoryStream fitContents = CreateFitFile(123))
+            {
+                await System.IO.File.WriteAllBytesAsync(fitFile, fitContents.ToArray());
+            }
+
+            await System.IO.File.WriteAllTextAsync(textFile, existingText);
+
+            try
+            {
+                Result<ShotSession> result = await parser.ExploreFitFileAsync(fitFile, CancellationToken.None);
+
+                result.IsSuccess.ShouldBeTrue();
+                (await System.IO.File.ReadAllTextAsync(textFile)).ShouldBe(existingText);
+            }
+            finally
+            {
+                System.IO.File.Delete(fitFile);
+                System.IO.File.Delete(textFile);
+            }
+        }
+
         static MemoryStream CreateFitFile(uint serialNumber, int fileIdCount = 1)
         {
             MemoryStream stream = new();

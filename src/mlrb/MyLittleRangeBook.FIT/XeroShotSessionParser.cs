@@ -3,7 +3,6 @@ using Dynastream.Fit;
 using FluentResults;
 using MyLittleRangeBook.FIT.Model;
 using DynastreamFile = Dynastream.Fit.File;
-using File = System.IO.File;
 
 
 namespace MyLittleRangeBook.FIT
@@ -182,31 +181,14 @@ namespace MyLittleRangeBook.FIT
         }
 
 
-        ILogger CreateFileLogger(string fitFile)
-        {
-            string logFilePath = Path.ChangeExtension(fitFile, ".txt");
-
-            if (File.Exists(logFilePath))
-            {
-                File.Delete(logFilePath);
-            }
-
-            return new LoggerConfiguration()
-                  .MinimumLevel.Verbose()
-                  .WriteTo.File(logFilePath)
-                  .CreateLogger();
-        }
-
-
         /// <summary>
-        ///     Will log the contents of the FIT file to text.
+        ///     Logs the contents of the FIT file using the configured logger.
         /// </summary>
         /// <param name="fitFile"></param>
         /// <param name="cancellationToken"></param>
         /// <returns></returns>
         public async Task<Result<ShotSession>> ExploreFitFileAsync(string fitFile, CancellationToken cancellationToken)
         {
-            ILogger             logger = CreateFileLogger(fitFile);
             Result<ShotSession> result;
             try
             {
@@ -217,7 +199,7 @@ namespace MyLittleRangeBook.FIT
                              using Stream stream = bytesFromFitFile.AsStream();
                              _logger.Verbose("Loaded {bytes} bytes.", bytesFromFitFile.Length);
 
-                             return Decode(stream, logger);
+                             return Decode(stream, _logger);
                          });
             }
             catch (Exception e)
