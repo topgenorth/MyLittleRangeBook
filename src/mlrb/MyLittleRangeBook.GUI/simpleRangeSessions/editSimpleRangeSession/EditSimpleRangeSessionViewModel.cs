@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Fisher;
 using Fisher.Linq;
+using FluentResults;
 using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.RangeEvents;
 using SharedControls.Controls;
@@ -23,6 +24,7 @@ namespace MyLittleRangeBook.GUI
         readonly             IDialogService      _dialogService;
         readonly             ILogger             _logger;
         readonly             IDocumentSession    _session;
+        readonly             IRangeSessionEventWriter _rangeSessionEventWriter;
         [ObservableProperty] IEnumerable<string> _ammoDescription = [];
         string?                                  _firearmNameSearchText;
         [ObservableProperty] IEnumerable<string> _firearmNames = [];
@@ -31,6 +33,7 @@ namespace MyLittleRangeBook.GUI
         public EditSimpleRangeSessionViewModel(Func<IDialogParticipant, IDialogService> dialogServiceFactory,
                                                ILogger                                  logger,
                                                IDocumentSession                         session,
+                                               IRangeSessionEventWriter                 rangeSessionEventWriter,
                                                SimpleRangeSessionViewModel              simpleRangeSession)
         {
             Item = simpleRangeSession;
@@ -38,6 +41,7 @@ namespace MyLittleRangeBook.GUI
             _dialogService         = dialogServiceFactory(this);
             _logger                = logger;
             _session               = session;
+            _rangeSessionEventWriter = rangeSessionEventWriter;
             _firearmNameSearchText = simpleRangeSession.FirearmName;
 
             _ = LoadFirearmNamesAsync();
@@ -184,8 +188,23 @@ namespace MyLittleRangeBook.GUI
                 List<object> events = Item.GetEvents();
                 if (events.Count > 0)
                 {
-                    _session.Events.Append(Item.Id, events);
-                    await _session.SaveChangesAsync(cancellationToken);
+                    if (Item.IsNew)
+                    {
+                        SimpleRangeSessionCreatedFromGui rangeSessionEvent =
+                            (SimpleRangeSessionCreatedFromGui)events[0];
+                        Result result = await _rangeSessionEventWriter
+                            .CreateAsync(rangeSessionEvent, cancellationToken)
+                            .ConfigureAwait(false);
+                        if (result.IsFailed)
+                        {
+                            _logger.Error("Could not create the simple range session: {Errors}", result.Errors);
+                        }
+                    }
+                    else
+                    {
+                        _session.Events.Append(Item.Id, events);
+                        await _session.SaveChangesAsync(cancellationToken);
+                    }
                 }
                 else
                 {

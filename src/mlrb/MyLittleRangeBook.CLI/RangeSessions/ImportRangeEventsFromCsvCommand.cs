@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using ConsoleAppFramework;
 using CsvHelper;
 using CsvHelper.Configuration;
+using FluentResults;
 using Fisher;
 using JetBrains.Annotations;
 using MyLittleRangeBook.Console;
@@ -16,12 +17,14 @@ namespace MyLittleRangeBook.RangeSessions
     {
         readonly ICliDisplay      _cliDisplay;
         readonly ILogger          _logger;
-        readonly IDocumentSession _session;
+        readonly IRangeSessionEventWriter _rangeSessionEventWriter;
 
-        public ImportRangeEventsFromCsvCommand(ILogger logger, ICliDisplay display, IDocumentSession session)
+        public ImportRangeEventsFromCsvCommand(ILogger logger,
+                                               ICliDisplay display,
+                                               IRangeSessionEventWriter rangeSessionEventWriter)
         {
             _logger     = logger;
-            _session    = session;
+            _rangeSessionEventWriter = rangeSessionEventWriter;
             _cliDisplay = display;
         }
 
@@ -48,6 +51,7 @@ namespace MyLittleRangeBook.RangeSessions
             try
             {
                 int count = 0;
+                List<SimpleRangeSessionCreatedFromCli> rangeSessionEvents = [];
                 await foreach (CsvRow csvRow in LoadRangeEventsFromCsv(file, cancellationToken).ConfigureAwait(false))
                 {
                     Guid     id           = Guid.CreateVersion7();
@@ -64,11 +68,20 @@ namespace MyLittleRangeBook.RangeSessions
                                                              csvRow.Notes.Trim(),
                                                              DateTimeOffset.UtcNow);
 
-                    var stream = _session.Events.StartStream<SimpleRangeSession>(id, e);
-
+                    rangeSessionEvents.Add(e);
                     count++;
                 }
-                await _session.SaveChangesAsync(cancellationToken);
+
+                Result result = await _rangeSessionEventWriter
+                    .CreateAsync(rangeSessionEvents, cancellationToken)
+                    .ConfigureAwait(false);
+                if (result.IsFailed)
+                {
+                    _logger.Error("Could not import range sessions: {Errors}", result.Errors);
+                    _cliDisplay.PrintFailure("An error occurred while importing range sessions.");
+                    return ReturnCodes.RANGEEVENT_CSV_FILE_READ_FAILURE;
+                }
+
                 _cliDisplay.PrintSuccess($"Successfully imported {count} range sessions from '{file}'.");
                 _logger.Information("Successfully imported {count} range sessions from '{csvFileName}'.", count,
                                     file);

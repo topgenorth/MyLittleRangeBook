@@ -1,4 +1,5 @@
 ﻿using ConsoleAppFramework;
+using FluentResults;
 using Fisher;
 using JasperFx.Events;
 using JetBrains.Annotations;
@@ -16,15 +17,15 @@ namespace MyLittleRangeBook.RangeSessions
     {
         readonly ICliDisplay      _cliDisplay;
         readonly ILogger          _logger;
-        readonly IDocumentSession _session;
+        readonly IRangeSessionEventWriter _rangeSessionEventWriter;
 
         public AddNewSimpleRangeEventCommand(ICliDisplay      cliDisplay,
                                              ILogger          logger,
-                                             IDocumentSession session)
+                                             IRangeSessionEventWriter rangeSessionEventWriter)
         {
             _cliDisplay = cliDisplay;
             _logger     = logger;
-            _session    = session;
+            _rangeSessionEventWriter = rangeSessionEventWriter;
         }
 
         /// <summary>
@@ -56,30 +57,50 @@ namespace MyLittleRangeBook.RangeSessions
             int returnValue = -1;
             _cliDisplay.PrintCommandHeader("Add a range event.");
 
-
             Guid     id            = Guid.CreateVersion7();
-            Guid     correlationId = Guid.CreateVersion7();
+            Guid     correlationId = id;
             Guid     causationId   = id;
             DateOnly ed            = eventDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+            string firearmName = firearm.Trim();
+            string rangeName = range.Trim();
+
+            if (string.IsNullOrWhiteSpace(firearmName))
+            {
+                _cliDisplay.PrintFailure("A firearm name is required.");
+                return ReturnCodes.FAILURE;
+            }
+
+            if (rounds < 0)
+            {
+                _cliDisplay.PrintFailure("Rounds fired must be zero or greater.");
+                return ReturnCodes.FAILURE;
+            }
 
             SimpleRangeSessionCreatedFromCli e = new(id,
                                                      correlationId,
                                                      causationId,
                                                      ed,
-                                                     firearm.Trim(),
-                                                     range.Trim(),
+                                                     firearmName,
+                                                     rangeName,
                                                      rounds,
                                                      ammo.Trim(), notes.Trim(), DateTimeOffset.UtcNow);
 
-            StreamAction stream = _session.Events.StartStream<SimpleRangeSession>(id, e);
             try
             {
-                await _session.SaveChangesAsync(cancellationToken);
+                Result result = await _rangeSessionEventWriter.CreateAsync(e, cancellationToken);
+                if (result.IsFailed)
+                {
+                    _logger.Error("Could not create the simple range session: {Errors}", result.Errors);
+                    _cliDisplay.PrintFailure("Could not create the simple range session.");
+                    return ReturnCodes.SIMPLE_RANGE_SESSION_FAILED_TO_CREATE;
+                }
+
                 returnValue = ReturnCodes.SUCCESS;
                 _cliDisplay.PrintSuccess("Simple range session created successfully.");
             }
             catch (Exception exception)
             {
+                _logger.Error(exception, "Could not create the simple range session.");
                 _cliDisplay.PrintFailure("Could not create the simple range session.");
                 returnValue = ReturnCodes.SIMPLE_RANGE_SESSION_FAILED_TO_CREATE;
             }

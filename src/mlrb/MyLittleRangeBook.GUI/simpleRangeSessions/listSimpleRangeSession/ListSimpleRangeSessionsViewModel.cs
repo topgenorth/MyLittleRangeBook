@@ -39,6 +39,7 @@ namespace MyLittleRangeBook.GUI.listSimpleRangeSession
         readonly Func<IDialogParticipant, IDialogService> _dialogServiceFactory;
         readonly ILogger                                  _logger;
         readonly IDocumentSession                         _session;
+        readonly IRangeSessionEventWriter                 _rangeSessionEventWriter;
 
         /// <summary>
         ///     Source cache for managing ManageSimpleRangeEventsVM instances with reactive updates.
@@ -56,12 +57,14 @@ namespace MyLittleRangeBook.GUI.listSimpleRangeSession
         public ListSimpleRangeSessionsViewModel(ILogger logger,
                                                 Func<IDialogParticipant,
                                                     IDialogService> dialogServiceFactory,
-                                                IDocumentSession session)
+                                                IDocumentSession session,
+                                                IRangeSessionEventWriter rangeSessionEventWriter)
         {
             _dialogServiceFactory = dialogServiceFactory;
             _dialogService        = dialogServiceFactory(this);
             _logger               = logger;
             _session              = session;
+            _rangeSessionEventWriter = rangeSessionEventWriter;
 
             // Register for message notifications from other ViewModels
             WeakReferenceMessenger.Default.Register(this);
@@ -259,7 +262,12 @@ namespace MyLittleRangeBook.GUI.listSimpleRangeSession
                 return;
             }
 
-            EditSimpleRangeSessionViewModel vm = new(_dialogServiceFactory, _logger, _session, simpleRangeEvent);
+            EditSimpleRangeSessionViewModel vm = new(
+                _dialogServiceFactory,
+                _logger,
+                _session,
+                _rangeSessionEventWriter,
+                simpleRangeEvent);
 
             SimpleRangeSessionViewModel? result = await this.ShowOverlayDialogAsync<SimpleRangeSessionViewModel>(
                                                    simpleRangeEvent.IsNew
