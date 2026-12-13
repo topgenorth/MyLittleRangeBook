@@ -2,7 +2,7 @@ using Fisher;
 using JasperFx.Events;
 using MyLittleRangeBook.Firearms;
 
-namespace MyLittleRangeBook.RangeEvents
+namespace MyLittleRangeBook.RangeSessions
 {
     public sealed class RangeSessionEventWriter : IRangeSessionEventWriter
     {

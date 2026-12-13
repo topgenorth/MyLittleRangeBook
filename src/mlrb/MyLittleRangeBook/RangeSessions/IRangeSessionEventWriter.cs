@@ -1,4 +1,4 @@
-namespace MyLittleRangeBook.RangeEvents
+namespace MyLittleRangeBook.RangeSessions
 {
     public interface IRangeSessionEventWriter
     {

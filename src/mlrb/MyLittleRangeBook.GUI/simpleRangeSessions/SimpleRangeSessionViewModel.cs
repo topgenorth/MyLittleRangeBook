@@ -2,12 +2,12 @@
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics.CodeAnalysis;
 using CommunityToolkit.Mvvm.ComponentModel;
-using MyLittleRangeBook.RangeEvents;
+using MyLittleRangeBook.RangeSessions;
 
 namespace MyLittleRangeBook.GUI
 {
     /// <summary>
-    ///     ViewModel representing a single ManageSimpleRangeEventsVM with comprehensive property management and validation.
+    ///     ViewModel representing a single ManageSimpleRangeSessionsVM with comprehensive property management and validation.
     ///     Provides observable properties for UI binding, calculated status properties, and
     ///     persistence operations for ToDoItems in the application.
     /// </summary>
@@ -30,7 +30,7 @@ namespace MyLittleRangeBook.GUI
         readonly int      _originalRoundCount;
 
         /// <summary>
-        ///     Use this constructor when creating a new simple range event.
+        ///     Use this constructor when creating a new simple range session.
         /// </summary>
         public SimpleRangeSessionViewModel()
         {
@@ -56,7 +56,7 @@ namespace MyLittleRangeBook.GUI
         }
 
         /// <summary>
-        ///     Use this constructor when editing a simple range event.
+        ///     Use this constructor when editing a simple range session.
         /// </summary>
         /// <param name="rangeSession"></param>
         /// <param name="correlationId">Defaults to the ID of the simple range session.</param>
@@ -90,7 +90,7 @@ namespace MyLittleRangeBook.GUI
         [ObservableProperty] public partial Guid Id    { get; private set; }
 
         /// <summary>
-        ///     Gets or sets the date and time when the range event occurred. Always in the local time zone.
+        ///     Gets or sets the date and time when the range session occurred. Always in the local time zone.
         /// </summary>
         [ObservableProperty]
         [Required]

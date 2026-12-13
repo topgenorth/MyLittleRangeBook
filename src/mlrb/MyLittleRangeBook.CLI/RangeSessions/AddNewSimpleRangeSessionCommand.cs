@@ -4,22 +4,21 @@ using Fisher;
 using JasperFx.Events;
 using JetBrains.Annotations;
 using MyLittleRangeBook.Console;
-using MyLittleRangeBook.RangeEvents;
 
 namespace MyLittleRangeBook.RangeSessions
 {
     /// <summary>
-    ///     Allows us to create a new Range Event from the CLI, and optionally the FIT file that goes with it.
+    ///     Allows us to create a new Range Session from the CLI, and optionally the FIT file that goes with it.
     /// </summary>
-    [RegisterCommands("rangeevents")]
+    [RegisterCommands("rangesessions")]
     [UsedImplicitly]
-    public sealed class AddNewSimpleRangeEventCommand
+    public sealed class AddNewSimpleRangeSessionCommand
     {
         readonly ICliDisplay      _cliDisplay;
         readonly ILogger          _logger;
         readonly IRangeSessionEventWriter _rangeSessionEventWriter;
 
-        public AddNewSimpleRangeEventCommand(ICliDisplay      cliDisplay,
+        public AddNewSimpleRangeSessionCommand(ICliDisplay      cliDisplay,
                                              ILogger          logger,
                                              IRangeSessionEventWriter rangeSessionEventWriter)
         {
@@ -45,7 +44,7 @@ namespace MyLittleRangeBook.RangeSessions
         /// <returns></returns>
         [Command("add")]
         [UsedImplicitly]
-        public async Task<int> AddSimpleRangeEventAsync(string                          firearm,
+        public async Task<int> AddSimpleRangeSessionAsync(string                          firearm,
                                                         int                             rounds,
                                                         string                          range,
                                                         string                          ammo              = "",
@@ -55,7 +54,7 @@ namespace MyLittleRangeBook.RangeSessions
                                                         CancellationToken               cancellationToken = default)
         {
             int returnValue = -1;
-            _cliDisplay.PrintCommandHeader("Add a range event.");
+            _cliDisplay.PrintCommandHeader("Add a range session.");
 
             Guid     id            = Guid.CreateVersion7();
             Guid     correlationId = id;

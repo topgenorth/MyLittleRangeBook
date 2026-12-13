@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using MyLittleRangeBook.Cartridges;
 using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.Models;
-using MyLittleRangeBook.RangeEvents;
+using MyLittleRangeBook.RangeSessions;
 using MyLittleRangeBook.Recipes;
 using SQLitePCL;
 using ConfigurationExtensions = MyLittleRangeBook.Config.ConfigurationExtensions;

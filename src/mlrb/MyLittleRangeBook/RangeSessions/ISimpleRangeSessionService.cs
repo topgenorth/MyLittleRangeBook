@@ -1,17 +1,17 @@
-﻿namespace MyLittleRangeBook.RangeEvents
+﻿namespace MyLittleRangeBook.RangeSessions
 {
     /// <summary>
-    ///     Defines methods for managing simple range events. Provides functionality for
-    ///     creating, retrieving, updating, deleting, and exporting simple range event records.
+    ///     Defines methods for managing simple range sessions. Provides functionality for
+    ///     creating, retrieving, updating, deleting, and exporting simple range session records.
     /// </summary>
     [Obsolete("Trying to change this to use events.", true)]
     public interface ISimpleRangeSessionService
     {
         /// <summary>
-        ///     Delete a SimpleRangeEvent document.
+        ///     Delete a SimpleRangeSession document.
         /// </summary>
         /// <param name="simpleRangeSession">
-        ///     The simple range event to delete.
+        ///     The simple range session to delete.
         /// </param>
         /// <param name="cancellationToken">
         ///     A cancellation token to observe while waiting for the task to complete. This is optional and defaults to None.
@@ -24,23 +24,23 @@
 
 
         /// <summary>
-        ///     Retrieves a simple range event by its identifier from the database.
+        ///     Retrieves a simple range session by its identifier from the database.
         /// </summary>
-        /// <param name="simpleRangeEventId">The identifier of the simple range event to retrieve.</param>
+        /// <param name="simpleRangeSessionId">The identifier of the simple range session to retrieve.</param>
         /// <param name="cancellationToken">A cancellation token to observe while waiting for the task to complete.</param>
         /// <returns>
         ///     A task representing the asynchronous operation, containing the result of the retrieval operation with the
-        ///     simple range event data.
+        ///     simple range session data.
         /// </returns>
-        Task<Result<SimpleRangeSession>> GetAsync(Guid              simpleRangeEventId,
+        Task<Result<SimpleRangeSession>> GetAsync(Guid              simpleRangeSessionId,
                                                 CancellationToken cancellationToken = default);
 
         /// <summary>
-        ///     Insert or update a SimpleRangeEvent document. If the document exists, it will be updated;
+        ///     Insert or update a SimpleRangeSession document. If the document exists, it will be updated;
         ///     otherwise, a new document will be created.
         /// </summary>
         /// <param name="simpleRangeSession">
-        ///     The simple range event to insert or update.
+        ///     The simple range session to insert or update.
         /// </param>
         /// <param name="isNew"></param>
         /// <param name="cancellationToken">
@@ -48,7 +48,7 @@
         /// </param>
         /// <returns>
         ///     A task representing the asynchronous operation. It contains the result, including the unique
-        ///     identifier of the inserted or updated SimpleRangeEvent.
+        ///     identifier of the inserted or updated SimpleRangeSession.
         /// </returns>
         Task<Result<Guid>> UpsertAsync(SimpleRangeSession  simpleRangeSession,
                                        bool              isNew             = false,
@@ -56,20 +56,20 @@
 
 
         /// <summary>
-        ///     Retrieves a collection of SimpleRangeEvent objects asynchronously.
+        ///     Retrieves a collection of SimpleRangeSession objects asynchronously.
         /// </summary>
         /// <param name="cancellationToken">
         ///     A cancellation token to observe while waiting for the task to complete. This is optional and defaults to None.
         /// </param>
         /// <returns>
         ///     A task representing the asynchronous operation. It contains a result object which includes a collection of
-        ///     SimpleRangeEvent objects or an error indicating the failure of the operation.
+        ///     SimpleRangeSession objects or an error indicating the failure of the operation.
         /// </returns>
-        Task<Result<IEnumerable<SimpleRangeSession>>> GetSimpleRangeEventsAsync(
+        Task<Result<IEnumerable<SimpleRangeSession>>> GetSimpleRangeSessionsAsync(
             CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// Writes the SimpleRangeEvents documents to a CSV file.
+        /// Writes the SimpleRangeSessions documents to a CSV file.
         /// </summary>
         /// <param name="csvFileName"></param>
         /// <param name="cancellationToken"></param>

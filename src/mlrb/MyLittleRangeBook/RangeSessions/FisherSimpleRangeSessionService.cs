@@ -4,7 +4,7 @@ using Fisher.Linq;
 using JasperFx.Events;
 using MyLittleRangeBook.Firearms;
 
-namespace MyLittleRangeBook.RangeEvents
+namespace MyLittleRangeBook.RangeSessions
 {
     [Obsolete("Trying to change this to use events.", true)]
     public class FisherSimpleRangeSessionService : ISimpleRangeSessionService
@@ -26,13 +26,13 @@ namespace MyLittleRangeBook.RangeEvents
             return Result.Ok();
         }
 
-        public async Task<Result<SimpleRangeSession>> GetAsync(Guid              simpleRangeEventId,
+        public async Task<Result<SimpleRangeSession>> GetAsync(Guid              simpleRangeSessionId,
                                                              CancellationToken cancellationToken = default)
         {
-            /*SimpleRangeSession? sre = await _session.LoadAsync<SimpleRangeSession>(simpleRangeEventId, cancellationToken);
+            /*SimpleRangeSession? sre = await _session.LoadAsync<SimpleRangeSession>(simpleRangeSessionId, cancellationToken);
             if (sre is null)
             {
-                return new Result().WithError(new InvalidSimpleRangeSessionIdError(simpleRangeEventId));
+                return new Result().WithError(new InvalidSimpleRangeSessionIdError(simpleRangeSessionId));
             }
 
             return Result.Ok(sre!);*/
@@ -48,7 +48,7 @@ namespace MyLittleRangeBook.RangeEvents
 
             (bool created, Guid firearmId) = await GetStreamIdForFirearmName(sre.FirearmName, cancellationToken);
 
-            #region Capture the simple range event.
+            #region Capture the simple range session.
             SimpleRangeSessionCreatedFromCli e1 =
                 new(Guid.CreateVersion7(),
                     correlationId,
@@ -114,18 +114,18 @@ namespace MyLittleRangeBook.RangeEvents
             }
             catch (Exception ex)
             {
-                _logger.Error(ex, "Failed to process the simple range event `{rangeEvent}`.", sre);
-                return Result.Fail($"Failed to process the simple range event `{sre}`.");
+                _logger.Error(ex, "Failed to process the simple range session `{rangeSession}`.", sre);
+                return Result.Fail($"Failed to process the simple range session `{sre}`.");
             }
 
         }
 
         /// <summary>
-        ///     Returns an unsorted list of simple range event documents.
+        ///     Returns an unsorted list of simple range session documents.
         /// </summary>
         /// <param name="cancellationToken"></param>
         /// <returns></returns>
-        public async Task<Result<IEnumerable<SimpleRangeSession>>> GetSimpleRangeEventsAsync(
+        public async Task<Result<IEnumerable<SimpleRangeSession>>> GetSimpleRangeSessionsAsync(
             CancellationToken cancellationToken = default)
         {
             IReadOnlyList<SimpleRangeSession> events = await _session.Query<SimpleRangeSession>()
@@ -141,7 +141,7 @@ namespace MyLittleRangeBook.RangeEvents
         ///     Retrieves or creates the event stream ID for the specified firearm name.
         /// </summary>
         /// <param name="sre">
-        ///     The simple range event containing the firearm name for which the stream ID is required.
+        ///     The simple range session containing the firearm name for which the stream ID is required.
         /// </param>
         /// <param name="firearmName">
         ///     The name (natural key) of the firearm for which to retrieve or create a stream ID.

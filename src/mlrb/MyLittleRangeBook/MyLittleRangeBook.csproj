@@ -128,8 +128,8 @@
       <Content Include="..\..\..\data\sample-shotview-csv-files\Phoenix_Indoor_range_2026-05-05_15-14-49.csv">
         <Link>data\sample-shotview-csv-files\Phoenix_Indoor_range_2026-05-05_15-14-49.csv</Link>
       </Content>
-      <Content Include="..\..\..\data\simple_range_events.csv">
-        <Link>data\simple_range_events.csv</Link>
+      <Content Include="..\..\..\data\simple_range_sessions.csv">
+        <Link>data\simple_range_sessions.csv</Link>
       </Content>
     </ItemGroup>
 

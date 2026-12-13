@@ -23,7 +23,7 @@
         <!-- Defining a MenuFlyout for shared usage -->
         <MenuFlyout x:Key="ToDoItemContextMenu" x:DataType="gui:SimpleRangeSessionViewModel">
             <MenuItem Header="Edit Item"
-                      Command="{Binding #Root.((listSimpleRangeSession:ListSimpleRangeSessionsViewModel)DataContext).EditSimpleRangeEventCommand}"
+                      Command="{Binding #Root.((listSimpleRangeSession:ListSimpleRangeSessionsViewModel)DataContext).EditSimpleRangeSessionCommand}"
                       CommandParameter="{Binding}">
                 <MenuItem.Icon>
                     <PathIcon Data="{DynamicResource PhosphorIcons.NotePencilLight}" />
@@ -31,7 +31,7 @@
             </MenuItem>
 
             <MenuItem Header="Delete Item"
-                      Command="{Binding #Root.((listSimpleRangeSession:ListSimpleRangeSessionsViewModel)DataContext).DeleteSimpleRangeEventCommand}"
+                      Command="{Binding #Root.((listSimpleRangeSession:ListSimpleRangeSessionsViewModel)DataContext).DeleteSimpleRangeSessionCommand}"
                       CommandParameter="{Binding}">
                 <MenuItem.Icon>
                     <PathIcon Data="{DynamicResource PhosphorIcons.TrashLight}" />
@@ -52,7 +52,7 @@
             <WrapPanel ItemSpacing="5">
                 <Button Classes="toolBar"
                         Content="{DynamicResource PhosphorIcons.ArrowCounterClockwiseLight}"
-                        Command="{Binding RefreshSimpleRangeEventsList}"
+                        Command="{Binding RefreshSimpleRangeSessionsList}"
                         ToolTip.Tip="Refresh the List" />
 
                 <Separator VerticalAlignment="Stretch" Width="1" Height="NaN"
@@ -60,18 +60,18 @@
 
                 <Button Classes="toolBar"
                         Content="{DynamicResource PhosphorIcons.PlusCircleLight}"
-                        Command="{Binding AddNewSimpleRangeEventCommand}"
-                        ToolTip.Tip="New Range Event" />
+                        Command="{Binding AddNewSimpleRangeSessionCommand}"
+                        ToolTip.Tip="New Range Session" />
                 <Button Classes="toolBar"
                         Content="{DynamicResource PhosphorIcons.NotePencilLight}"
-                        Command="{Binding EditSimpleRangeEventCommand}"
-                        CommandParameter="{Binding SelectedSimpleRangeEvent}"
-                        ToolTip.Tip="Edit Range Event" />
+                        Command="{Binding EditSimpleRangeSessionCommand}"
+                        CommandParameter="{Binding SelectedSimpleRangeSession}"
+                        ToolTip.Tip="Edit Range Session" />
                 <Button Classes="toolBar"
                         Content="{DynamicResource PhosphorIcons.TrashLight}"
-                        Command="{Binding DeleteSimpleRangeEventCommand}"
-                        CommandParameter="{Binding SelectedSimpleRangeEvent}"
-                        ToolTip.Tip="Delete Range Event" />
+                        Command="{Binding DeleteSimpleRangeSessionCommand}"
+                        CommandParameter="{Binding SelectedSimpleRangeSession}"
+                        ToolTip.Tip="Delete Range Session" />
 
                 <Separator VerticalAlignment="Stretch" Width="1" Height="NaN"
                            Margin="0,5" />
@@ -112,10 +112,10 @@
             </WrapPanel>
         </Border>
 
-        <!-- The Range Events list -->
+        <!-- The Range Sessions list -->
         <ListBox x:Name="ToDoItemsListBox"
-                 ItemsSource="{Binding SimpleRangeEvents}"
-                 SelectedItem="{Binding SelectedSimpleRangeEvent }">
+                 ItemsSource="{Binding SimpleRangeSessions}"
+                 SelectedItem="{Binding SelectedSimpleRangeSession }">
             <ListBox.ItemContainerTheme>
                 <ControlTheme TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                     <Setter Property="ContextFlyout" Value="{StaticResource ToDoItemContextMenu}" />

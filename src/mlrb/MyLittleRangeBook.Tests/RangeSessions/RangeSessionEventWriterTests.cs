@@ -1,7 +1,7 @@
 using MyLittleRangeBook.Firearms;
-using MyLittleRangeBook.RangeEvents;
+using MyLittleRangeBook.RangeSessions;
 
-namespace MyLittleRangeBook.Tests.RangeEvents
+namespace MyLittleRangeBook.Tests.RangeSessions
 {
     public class RangeSessionEventWriterTests
     {

@@ -1,7 +1,7 @@
 ﻿using Fisher;
 using Fisher.Projections;
 
-namespace MyLittleRangeBook.RangeEvents
+namespace MyLittleRangeBook.RangeSessions
 {
     public partial class SimpleRangeSessionProjector : EventProjection
     {

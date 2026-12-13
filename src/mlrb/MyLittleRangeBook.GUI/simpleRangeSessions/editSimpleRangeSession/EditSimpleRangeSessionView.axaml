@@ -15,7 +15,7 @@
              x:Class="MyLittleRangeBook.GUI.EditSimpleRangeSessionView"
              x:DataType="gui:EditSimpleRangeSessionViewModel">
 
-    <!--             Design.DataContext="{x:Static viewModels:_DesignData.EditSimpleRangeEventViewModel}"
+    <!--             Design.DataContext="{x:Static viewModels:_DesignData.EditSimpleRangeSessionViewModel}"
 -->
     <Grid Margin="10"
           RowDefinitions="*, Auto"

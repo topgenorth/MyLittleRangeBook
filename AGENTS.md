@@ -32,7 +32,7 @@ when it is available.
 ## Architecture
 
 - The core is organized by domain, not by technical layer. Relevant code lives
-  beside its domain in folders such as `Firearms/`, `RangeEvents/`,
+  beside its domain in folders such as `Firearms/`, `RangeSessions/`,
   `RangeSessions/`, and `Cartridges/`.
 - SQLite is the only implemented database provider. Persistence lives inside
   `src/mlrb/MyLittleRangeBook/`; there is no separate provider project.

@@ -1,5 +1,5 @@
 ﻿using System.Collections.Generic;
-using MyLittleRangeBook.RangeEvents;
+using MyLittleRangeBook.RangeSessions;
 
 namespace MyLittleRangeBook.GUI
 {

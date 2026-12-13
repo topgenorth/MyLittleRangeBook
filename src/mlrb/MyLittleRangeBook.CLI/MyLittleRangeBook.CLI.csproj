@@ -76,7 +76,7 @@
     </ItemGroup>
 
     <ItemGroup>
-      <Compile Remove="Firearms\SyncRangeEventsToFirearms.cs" />
+      <Compile Remove="Firearms\SyncRangeSessionsToFirearms.cs" />
     </ItemGroup>
 
 </Project>

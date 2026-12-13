@@ -69,12 +69,12 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Compile Update="SimpleRangeEvent\Views\EditSimpleRangeEventView.axaml.cs">
-            <DependentUpon>EditSimpleRangeEventView.axaml</DependentUpon>
+        <Compile Update="SimpleRangeSession\Views\EditSimpleRangeSessionView.axaml.cs">
+            <DependentUpon>EditSimpleRangeSessionView.axaml</DependentUpon>
             <SubType>Code</SubType>
         </Compile>
-        <Compile Update="SimpleRangeEvent\Views\ListSimpleRangeEventsView.axaml.cs">
-            <DependentUpon>ManageSimpleRangeEventsView.axaml</DependentUpon>
+        <Compile Update="SimpleRangeSession\Views\ListSimpleRangeSessionsView.axaml.cs">
+            <DependentUpon>ManageSimpleRangeSessionsView.axaml</DependentUpon>
             <SubType>Code</SubType>
         </Compile>
         <Compile Update="Main\Views\MainView.axaml.cs">

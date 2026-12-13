@@ -8,16 +8,16 @@ using Fisher;
 using Fisher.Linq;
 using FluentResults;
 using MyLittleRangeBook.Firearms;
-using MyLittleRangeBook.RangeEvents;
+using MyLittleRangeBook.RangeSessions;
 using SharedControls.Controls;
 using SharedControls.Services;
 
 namespace MyLittleRangeBook.GUI
 {
     /// <summary>
-    ///     ViewModel responsible for editing a simple range event.
+    ///     ViewModel responsible for editing a simple range session.
     ///     This class provides functionality for handling user inputs and interactions
-    ///     related to editing range events, as well as integrating with services for logging and persistence.
+    ///     related to editing range sessions, as well as integrating with services for logging and persistence.
     /// </summary>
     public partial class EditSimpleRangeSessionViewModel : ViewModelBase, IDialogParticipant
     {
@@ -213,7 +213,7 @@ namespace MyLittleRangeBook.GUI
             }
             catch (Exception e)
             {
-                _logger.Error(e, "Failed to save simple range event {Id}", Item.Id);
+                _logger.Error(e, "Failed to save simple range session {Id}", Item.Id);
                 await _dialogService.ShowOverlayDialogAsync<bool>("Error",
                                                                   "An error occured while trying to save the event.",
                                                                   DialogCommands.Ok);

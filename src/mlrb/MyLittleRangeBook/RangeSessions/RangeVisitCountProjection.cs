@@ -1,7 +1,7 @@
 ﻿using Fisher.Projections.Flattened;
 using MyLittleRangeBook.Firearms;
 
-namespace MyLittleRangeBook.RangeEvents
+namespace MyLittleRangeBook.RangeSessions
 {
 
     /// <summary>

@@ -5,11 +5,11 @@ using JasperFx.Events;
 
 namespace MyLittleRangeBook.Firearms
 {
-    public partial class CreateFirearmFromSimpleRangeEvent:EventProjection
+    public partial class CreateFirearmFromSimpleRangeSession:EventProjection
     {
         public async Task Project(SimpleRangeSessionCreatedFromCli evt, IDocumentSession session)
         {
-            Console.WriteLine($"---> CreateFirearmFromSimpleRangeEvent.Project called for {evt.FirearmName}");
+            Console.WriteLine($"---> CreateFirearmFromSimpleRangeSession.Project called for {evt.FirearmName}");
             if (string.IsNullOrWhiteSpace(evt.FirearmName))
             {
                 return;
