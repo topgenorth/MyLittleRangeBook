@@ -21,11 +21,11 @@ FROM main.asset_files_firearms
 WHERE firearm_id IN (SELECT id FROM temp_firearm_ids);
 
 DELETE
-FROM main.firearms_simple_range_events
+FROM main.firearms_simple_range_sessions
 WHERE firearm_id IN (SELECT id FROM temp_firearm_ids);
 
 DELETE
-FROM main.simple_range_events
+FROM main.simple_range_sessions
 WHERE firearm_name  LIKE 'Test Gun%';
 
 DELETE

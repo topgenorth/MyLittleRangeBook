@@ -132,19 +132,19 @@ namespace MyLittleRangeBook
         internal static class Commands
         {
             /// <summary>
-            ///     Insert records in the junction table between firearms and simple_range_events.
+            ///     Insert records in the junction table for sessions not yet associated with firearms.
             /// </summary>
             private const string SimpleRangeSessionsWithoutFirearmsSql = """
                                                                        SELECT f.id AS FirearmId, s.id AS SimpleRangeSessionId, s.firearm_name AS FirearmName,
                                                                               s.rounds_fired AS RoundsFired, s.created AS Created
-                                                                       FROM simple_range_events s
+                                                                       FROM simple_range_sessions s
                                                                                 LEFT JOIN firearms f ON f.name = s.firearm_name
-                                                                       WHERE s.id NOT IN (SELECT simple_range_event_id FROM firearms_simple_range_events)
+                                                                       WHERE s.id NOT IN (SELECT simple_range_session_id FROM firearms_simple_range_sessions)
                                                                        ORDER BY f.name;
                                                                        """;
 
             private const string InsertAssociationSql = """
-                                                        INSERT INTO firearms_simple_range_events (firearm_id, simple_range_event_id)
+                                                        INSERT INTO firearms_simple_range_sessions (firearm_id, simple_range_session_id)
                                                         VALUES (@firearmId, @simpleRangeSessionId);
                                                         """;
 
