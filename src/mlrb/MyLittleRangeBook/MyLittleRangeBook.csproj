@@ -14,7 +14,7 @@
         <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
             <_Parameter1>MyLittleRangeBook.Tests</_Parameter1>
         </AssemblyAttribute>
-        <PackageReference Include="Avalonia" Version="12.1.6" />
+        <PackageReference Include="Avalonia" Version="12.2.1" />
         <PackageReference Include="ByteAether.Ulid" Version="1.4.2" />
         <PackageReference Include="Dapper" Version="2.1.89" />
         <PackageReference Include="dbup-core" Version="6.1.1" />

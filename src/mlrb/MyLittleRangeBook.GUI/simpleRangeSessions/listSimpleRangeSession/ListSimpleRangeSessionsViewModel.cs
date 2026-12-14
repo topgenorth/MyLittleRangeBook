@@ -1,4 +1,5 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Reactive.Linq;
@@ -12,6 +13,7 @@ using DynamicData;
 using DynamicData.Binding;
 using DynamicData.Kernel;
 using Fisher;
+using Fisher.Linq;
 using MyLittleRangeBook.GUI.Messages;
 using MyLittleRangeBook.RangeSessions;
 using SharedControls.Controls;
@@ -80,7 +82,8 @@ namespace MyLittleRangeBook.GUI.listSimpleRangeSession
                  () => FilterString)
                .Throttle(TimeSpan.FromMilliseconds(300))
                .DistinctUntilChanged()
-               .Select(FilterByFirearmOrRangeObservable);
+               .Select(FilterByFirearmOrRangeObservable)
+               .StartWith(FilterByFirearmOrRangeObservable(FilterString));
 
             // Create a reactive observable for sorting with a three-level sort priority
             IObservable<SortExpressionComparer<SimpleRangeSessionViewModel>> sortObservable = this
@@ -120,8 +123,10 @@ namespace MyLittleRangeBook.GUI.listSimpleRangeSession
                                         .Subscribe();
 
             // Load initial data from database
-            _ = LoadSimpleRangeSessions();
+            InitialLoadTask = LoadSimpleRangeSessions();
         }
+
+        public Task InitialLoadTask { get; }
 
         /// <summary>
         ///     Public property exposing the filtered and sorted SimpleRangeSessions collection for UI binding.
@@ -198,8 +203,18 @@ namespace MyLittleRangeBook.GUI.listSimpleRangeSession
         ///     Loads SimpleRangeSessions from the database and populates the source cache.
         ///     Creates ManageSimpleRangeSessionsVM wrappers for each database item.
         /// </summary>
-        async Task LoadSimpleRangeSessions(CancellationToken cancellationToken = default) =>
+        async Task LoadSimpleRangeSessions(CancellationToken cancellationToken = default)
+        {
             _simpleRangeSessionSourceCache.Clear();
+
+            IReadOnlyList<SimpleRangeSession> rangeSessions = await _session.Query<SimpleRangeSession>()
+                                                                           .OrderByDescending(x => x.EventDate)
+                                                                           .ToListAsync(cancellationToken);
+
+            _simpleRangeSessionSourceCache.AddOrUpdate(
+                                                        rangeSessions.Select(x =>
+                                                            new SimpleRangeSessionViewModel(x)));
+        }
 
         [RelayCommand]
         async Task AddNewSimpleRangeSessionAsync() => await EditSimpleRangeSessionAsync(new SimpleRangeSessionViewModel());
@@ -285,12 +300,13 @@ namespace MyLittleRangeBook.GUI.listSimpleRangeSession
         [RelayCommand]
         async Task RefreshSimpleRangeSessionsList()
         {
-            Guid previousSelectedId = SelectedSimpleRangeSession.Id;
+            Guid? previousSelectedId = SelectedSimpleRangeSession?.Id;
             _simpleRangeSessionSourceCache.Clear();
             await LoadSimpleRangeSessions();
 
-            Optional<SimpleRangeSessionViewModel> previousEvent =
-                _simpleRangeSessionSourceCache.Lookup(previousSelectedId);
+            Optional<SimpleRangeSessionViewModel> previousEvent = previousSelectedId.HasValue
+                ? _simpleRangeSessionSourceCache.Lookup(previousSelectedId.Value)
+                : Optional<SimpleRangeSessionViewModel>.None;
 
             Dispatcher.UIThread.Post(() =>
                                          SelectedSimpleRangeSession =
