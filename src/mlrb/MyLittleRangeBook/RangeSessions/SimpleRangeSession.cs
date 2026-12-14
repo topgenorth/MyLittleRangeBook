@@ -1,6 +1,6 @@
 ﻿using JetBrains.Annotations;
 
-namespace MyLittleRangeBook.RangeEvents
+namespace MyLittleRangeBook.RangeSessions
 {
     /// <summary>
     ///     Represents an session that occurs at a shooting range, capturing details such as firearm, ammunition,
@@ -9,7 +9,7 @@ namespace MyLittleRangeBook.RangeEvents
     public class SimpleRangeSession
     {
         /// <summary>
-        ///     Represents a simple range event containing details such as firearm used, rounds fired, range name,
+        ///     Represents a simple range session containing details such as firearm used, rounds fired, range name,
         ///     ammunition details, and additional notes. Each instance is uniquely identified and automatically
         ///     timestamped upon creation.
         /// </summary>
@@ -24,14 +24,14 @@ namespace MyLittleRangeBook.RangeEvents
         public SimpleRangeSession(DateOnly eventDateOnly) : this(eventDateOnly.ToUtcDateTimeOffset()) { }
 
         /// <summary>
-        ///     Represents a basic range event containing information such as the event's unique identifier,
+        ///     Represents a basic range session containing information such as the event's unique identifier,
         ///     firearm name, range name, number of rounds fired, ammunition details, notes, timestamps,
         ///     and other metadata. Automatically timestamps creation and modification times.
         /// </summary>
         public SimpleRangeSession(DateTime eventDateTime) : this(eventDateTime.ToUtcDateTimeOffset()) { }
 
         /// <summary>
-        ///     Represents a shooting range event with details such as firearm name, ammunition description,
+        ///     Represents a shooting range session with details such as firearm name, ammunition description,
         ///     rounds fired, range name, and event-specific metadata. Includes functionality for generating
         ///     unique identifiers and capturing timestamps for creation and modification.
         /// </summary>
@@ -46,7 +46,7 @@ namespace MyLittleRangeBook.RangeEvents
 
 
         /// <summary>
-        ///     A Nanoid to uniquely identify the SimpleRangeEvent. Will be null for a new entity.
+        ///     A Nanoid to uniquely identify the SimpleRangeSession. Will be null for a new entity.
         /// </summary>
         public Guid Id { get; set; }
 
@@ -59,14 +59,14 @@ namespace MyLittleRangeBook.RangeEvents
 
         /// <summary>
         ///     A unique identifier representing the specific cause or source
-        ///     of this SimpleRangeEvent. Typically used to track the triggering
+        ///     of this SimpleRangeSession. Typically used to track the triggering
         ///     event in a sequence of related operations or processes.
         /// </summary>
         public Guid CausationId { get; set; }
 
 
         /// <summary>
-        ///     A string property used to store custom header information related to the range event in JSON.
+        ///     A string property used to store custom header information related to the range session in JSON.
         ///     This can include metadata or additional context necessary for processing or categorizing the event.
         /// </summary>
         public string Headers { get; set; } = "";
@@ -118,7 +118,7 @@ namespace MyLittleRangeBook.RangeEvents
         public DateTimeOffset Modified { get; set; } = DateTimeOffset.UtcNow;
 
         /// <summary>
-        ///     Indicates whether the range event is active. This property can be used to determine
+        ///     Indicates whether the range session is active. This property can be used to determine
         ///     if the event is currently valid and operational within the context of the application.
         ///     By default, it is set to true.
         /// </summary>
@@ -134,8 +134,8 @@ namespace MyLittleRangeBook.RangeEvents
             RoundsFired     = @event.RoundsFired;
             AmmoDescription = @event.AmmoDescription;
             Notes           = @event.Notes;
-            Modified        = @event.Modified;
-            Created         = @event.Created;
+            Modified        = @event.OccurredUtc;
+            Created         = @event.OccurredUtc;
             IsActive        = true;
             return this;
         }

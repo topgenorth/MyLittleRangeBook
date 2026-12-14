@@ -1,6 +1,4 @@
-﻿using Avalonia.Headless.XUnit;
-
-namespace MyLittleRangeBook.GUI.Tests
+﻿namespace MyLittleRangeBook.GUI.Tests
 {
     /// <summary>
     ///     Unit tests for MainViewModel.
@@ -32,7 +30,7 @@ namespace MyLittleRangeBook.GUI.Tests
         ///     - No exceptions thrown during construction
         ///     - Dispatcher jobs are processed before assertions
         /// </remarks>
-        [AvaloniaFact(Skip = "This test is not working properly. Need to investigate.")]
+        [Fact(Skip = "This test is not working properly. Need to investigate.")]
         public async Task MainViewModel_Constructor_InitializesChildViewModels()
         {
             // Arrange & Act - Create the MainViewModel and flush dispatcher jobs
@@ -41,7 +39,7 @@ namespace MyLittleRangeBook.GUI.Tests
             Dispatcher.UIThread.RunJobs();
             await Task.Delay(100); // wait some milliseconds to process the I/O operations
 
-            Assert.NotNull(vm.ManageSimpleRangeEventsVM);
+            Assert.NotNull(vm.ManageSimpleRangeSessionsVM);
             Assert.NotNull(vm.SettingsVM);
         */
         }

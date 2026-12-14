@@ -1,6 +1,6 @@
 using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.GUI.ViewModels;
-using MyLittleRangeBook.RangeEvents;
+using MyLittleRangeBook.RangeSessions;
 
 namespace MyLittleRangeBook.GUI
 {
@@ -32,7 +32,7 @@ namespace MyLittleRangeBook.GUI
             }
         ];
 
-        internal static readonly SimpleRangeSession[] TestRangeEvents =
+        internal static readonly SimpleRangeSession[] TestRangeSessions =
         [
             new()
             {
@@ -67,14 +67,14 @@ namespace MyLittleRangeBook.GUI
         /// </summary>
         static _DesignData()
         {
-            // EditSimpleRangeEventViewModel =
-            //     new EditSimpleRangeEventViewModel(new SimpleRangeEventViewModel(TestRangeEvents.First()));
+            // EditSimpleRangeSessionViewModel =
+            //     new EditSimpleRangeSessionViewModel(new SimpleRangeSessionViewModel(TestRangeSessions.First()));
         }
 
         /// <summary>
         ///     Gets the design-time data instance for the EditCategoryView.
         ///     Used by the visual designer to display a realistic category editing interface.
         /// </summary>
-        public static EditSimpleRangeSessionViewModel? EditSimpleRangeEventViewModel { get; }
+        public static EditSimpleRangeSessionViewModel? EditSimpleRangeSessionViewModel { get; }
     }
 }

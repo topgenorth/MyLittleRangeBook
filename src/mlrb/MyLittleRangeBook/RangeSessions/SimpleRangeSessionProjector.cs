@@ -1,7 +1,7 @@
 ﻿using Fisher;
 using Fisher.Projections;
 
-namespace MyLittleRangeBook.RangeEvents
+namespace MyLittleRangeBook.RangeSessions
 {
     public partial class SimpleRangeSessionProjector : EventProjection
     {
@@ -36,8 +36,8 @@ namespace MyLittleRangeBook.RangeEvents
                                          RoundsFired     = @event.RoundsFired,
                                          AmmoDescription = @event.AmmoDescription,
                                          Notes           = @event.Notes,
-                                         Created         = @event.Created,
-                                         Modified        = @event.Modified,
+                                         Created         = @event.OccurredUtc,
+                                         Modified        = @event.OccurredUtc,
                                          IsActive        = true,
                                      };
             ops.Store(srs);

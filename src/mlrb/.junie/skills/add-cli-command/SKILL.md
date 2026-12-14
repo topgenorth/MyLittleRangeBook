@@ -20,7 +20,7 @@ Use this skill when asked to add or modify a CLI command in MyLittleRangeBook.
 1. The CLI project is MyLittleRangeBook.CLI.
 2. Core logic exists in only the MyLittleRangebook project.
 3. Command classes should be sealed.
-4. The commands will be in directories that are named after the document.  For example `Firearms`, `RangeEvents`, and cartridges.
+4. The commands will be in directories that are named after the document.  For example `Firearms`, `RangeSessions`, and cartridges.
 5. Follow the existing namespace, DI, and command registration patterns.
 6. Create async command handlers returning `Task<int>`.
 7. Keep Spectre.Console command logic thin; move business logic into services.
@@ -35,6 +35,6 @@ Use this skill when asked to add or modify a CLI command in MyLittleRangeBook.
 - Prefer compilable code over pseudocode.
 
 # Examples
-- Add command: `mlrb rangeevent add --firearm "Glock 19" --rounds 50 --range "Bullseye"`
+- Add command: `mlrb rangesession add --firearm "Glock 19" --rounds 50 --range "Bullseye"`
 - Add command: `mlrb assets import --file "C:\Users\tom\Code\MyLittleRangeBook\src\mlrb\sample-fit\12-31-2025_12-19-19.fit"`
-- Add command: `mlrb rangeevent list`
+- Add command: `mlrb rangesession list`

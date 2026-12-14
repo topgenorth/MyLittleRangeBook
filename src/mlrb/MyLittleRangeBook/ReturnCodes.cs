@@ -27,14 +27,14 @@
         public const int SQL_SQLITE_DATABASE_FILE_NOT_FOUND = 301;
         #endregion
 
-        #region Range event return codes.
+        #region Range session return codes.
         /// <summary>
-        ///     Could not create the range event for some reason. This is a general catch-all error code for any failure that
-        ///     occurs during the creation of a range event, such as validation errors, database errors, etc.
+        ///     Could not create the range session for some reason. This is a general catch-all error code for any failure that
+        ///     occurs during the creation of a range session, such as validation errors, database errors, etc.
         /// </summary>
         public const int SIMPLE_RANGE_SESSION_FAILED_TO_CREATE = 401;
 
-        public const int RANGE_EVENT_CSV_FILE_NOT_FOUND = 402;
+        public const int RANGE_SESSION_CSV_FILE_NOT_FOUND = 402;
         #endregion
 
         #region General SQL return codes.
@@ -88,6 +88,6 @@
         public const int SHOTVIEW_FILE_READ_FAILURE = 502;
         #endregion
 
-        public const int RANGEEVENT_CSV_FILE_READ_FAILURE = 601;
+        public const int RANGE_SESSION_CSV_FILE_READ_FAILURE = 601;
     }
 }

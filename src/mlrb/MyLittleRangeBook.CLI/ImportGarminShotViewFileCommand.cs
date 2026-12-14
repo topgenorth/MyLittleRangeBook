@@ -39,7 +39,7 @@ namespace MyLittleRangeBook
 
             ## Parsing Rules
             - Each row in the CSV can have different meaning depending on the row number:
-                - Row 1 should have a description of the the simple range event. It is not comma separated.
+                - Row 1 should have a description of the the simple range session. It is not comma separated.
                 - Row 2 is a header row for the CSV values that hold the shot velocities.
             - Never guess at a value.  If it is unclear, then use "unknown" or 0 for missing values.
             - Format all date and time values for ISO-8601 in UTC.

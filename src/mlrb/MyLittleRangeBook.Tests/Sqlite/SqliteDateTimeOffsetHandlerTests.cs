@@ -1,7 +1,7 @@
 using Dapper;
 using Microsoft.Data.Sqlite;
 using MyLittleRangeBook.Models;
-using MyLittleRangeBook.RangeEvents;
+using MyLittleRangeBook.RangeSessions;
 
 namespace MyLittleRangeBook.Sqlite
 {
@@ -14,7 +14,7 @@ namespace MyLittleRangeBook.Sqlite
 
             await using ScopedSqliteConnection scopedConn = await GetSqliteConnectionAsync();
 
-            var rangeEvent = new SimpleRangeSession(DateTime.Now)
+            var rangeSession = new SimpleRangeSession(DateTime.Now)
             {
                 FirearmName = "Test Firearm",
                 RangeName = "Test Range",
@@ -26,18 +26,18 @@ namespace MyLittleRangeBook.Sqlite
             // Save using Dapper
             await scopedConn.Connection.ExecuteAsync(
                 """
-                INSERT INTO simple_range_events (id, event_date, firearm_name, range_name, rounds_fired, created, modified)
+                INSERT INTO simple_range_sessions (id, event_date, firearm_name, range_name, rounds_fired, created, modified)
                 VALUES (@Id, @EventDate, @FirearmName, @RangeName, @RoundsFired, @Created, @Modified)
-                """, rangeEvent);
+                """, rangeSession);
 
             // Query back - this is where it fails in the issue description
             var events =
                 (await scopedConn.Connection.QueryAsync<SimpleRangeSession>(
-                    "SELECT id AS Id, event_date AS EventDate, firearm_name AS FirearmName, created AS Created FROM simple_range_events WHERE firearm_name = 'Test Firearm'")).ToList();
+                    "SELECT id AS Id, event_date AS EventDate, firearm_name AS FirearmName, created AS Created FROM simple_range_sessions WHERE firearm_name = 'Test Firearm'")).ToList();
 
             Assert.Single(events);
-            Assert.Equal(rangeEvent.FirearmName, events[0].FirearmName);
-            Assert.Equal(rangeEvent.Created.ToString("O"), events[0].Created.ToString("O"));
+            Assert.Equal(rangeSession.FirearmName, events[0].FirearmName);
+            Assert.Equal(rangeSession.Created.ToString("O"), events[0].Created.ToString("O"));
         }
     }
 }

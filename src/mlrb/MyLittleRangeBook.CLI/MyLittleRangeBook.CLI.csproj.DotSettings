@@ -5,18 +5,18 @@
 	<s:String x:Key="/Default/CodeInspection/Daemon/ConfigureAwaitAnalysisMode/@EntryValue">Library</s:String>
     <s:Boolean x:Key="/Default/CodeInspection/NamespaceProvider/NamespaceFoldersToSkip/=commands/@EntryIndexedValue">True</s:Boolean>
     <s:Boolean
-            x:Key="/Default/CodeInspection/NamespaceProvider/NamespaceFoldersToSkip/=commands_005C_005Fsimplerangeevents/@EntryIndexedValue">True</s:Boolean>
+            x:Key="/Default/CodeInspection/NamespaceProvider/NamespaceFoldersToSkip/=commands_005C_005Fsimplerangesessions/@EntryIndexedValue">True</s:Boolean>
     <s:Boolean
-            x:Key="/Default/CodeInspection/NamespaceProvider/NamespaceFoldersToSkip/=console_005Csimplerangeevents/@EntryIndexedValue">True</s:Boolean>
+            x:Key="/Default/CodeInspection/NamespaceProvider/NamespaceFoldersToSkip/=console_005Csimplerangesessions/@EntryIndexedValue">True</s:Boolean>
     <s:Boolean
-            x:Key="/Default/CodeInspection/NamespaceProvider/NamespaceFoldersToSkip/=console_005C_005Fsimplerangeevents/@EntryIndexedValue">True</s:Boolean>
+            x:Key="/Default/CodeInspection/NamespaceProvider/NamespaceFoldersToSkip/=console_005C_005Fsimplerangesessions/@EntryIndexedValue">True</s:Boolean>
     <s:Boolean x:Key="/Default/CodeInspection/NamespaceProvider/NamespaceFoldersToSkip/=firearms/@EntryIndexedValue">True</s:Boolean>
     <s:Boolean
-            x:Key="/Default/CodeInspection/NamespaceProvider/NamespaceFoldersToSkip/=simplerangeevents/@EntryIndexedValue">True</s:Boolean>
+            x:Key="/Default/CodeInspection/NamespaceProvider/NamespaceFoldersToSkip/=simplerangesessions/@EntryIndexedValue">True</s:Boolean>
     <s:Boolean
             x:Key="/Default/CodeInspection/NamespaceProvider/NamespaceFoldersToSkip/=_005Fcommands_005C_005Ffirearms/@EntryIndexedValue">True</s:Boolean>
     <s:Boolean
-            x:Key="/Default/CodeInspection/NamespaceProvider/NamespaceFoldersToSkip/=_005Fcommands_005C_005Fsimplerangeevents/@EntryIndexedValue">True</s:Boolean>
+            x:Key="/Default/CodeInspection/NamespaceProvider/NamespaceFoldersToSkip/=_005Fcommands_005C_005Fsimplerangesessions/@EntryIndexedValue">True</s:Boolean>
     <s:Boolean
             x:Key="/Default/CodeInspection/NamespaceProvider/NamespaceFoldersToSkip/=_005Fcommands/@EntryIndexedValue">True</s:Boolean>
     <s:Boolean

@@ -46,7 +46,7 @@ this shape:
 
 ## Parsing Rules
 - Each row in the CSV can have different meaning depending on the row number:
-    - Row 1 should have a description of the the simple range event. It is not comma separated.
+    - Row 1 should have a description of the the simple range session. It is not comma separated.
     - Row 2 is a header row for a table that
     - GUIDs must be a Version 7 GUID.
 - Never guess at a value.  If it is unclear, then use "unknown" or 0 for missing values.

@@ -18,7 +18,7 @@ The main purpose of the application is to act as a marksman log book:
 - Import and process for Garmin Xero FIT files.
 - Import and process CSV files from the Garmin ShotView app.
 - Import and process pictures of target.
-- Store and query firearms, range events, and FIT-derived data.
+- Store and query firearms, range sessions, and FIT-derived data.
 - Use Event Sourcing for core aggregates (e.g., Firearms).
 
 ## Project priorities
@@ -72,7 +72,7 @@ When implementing CLI features:
 - Keep command handlers thin.
 - Put business logic in services/helpers, not directly in command methods.
 - Use Spectre.Console output conventions already present in the repo.
-- Reuse existing printers such as range event, firearms, and table printers when possible.
+- Reuse existing printers such as range session, firearms, and table printers when possible.
 - Return meaningful success/failure results instead of throwing for expected user errors.
 
 ### Data access rules
@@ -134,7 +134,7 @@ Before making changes, inspect relevant existing files and imitate their style.
 
 Look at examples such as:
 
-- `MyLittleRangeBook.CLI/RangeEvents/SimpleRangeEventCommandAddToSqlite.cs`
+- `MyLittleRangeBook.CLI/RangeSessions/SimpleRangeSessionCommandAddToSqlite.cs`
 - `MyLittleRangeBook.CLI/Commands/GarminFitFileCommands.cs`
 - `MyLittleRangeBook.CLI/Commands/ImportFitFileToSqliteCommand.cs`
 - `MyLittleRangeBook.CLI/Console/*.cs`
@@ -144,7 +144,7 @@ Look at examples such as:
 Look at:
 
 - `MyLittleRangeBook/Persistence/Sqlite/SqliteHelper.cs`
-- `MyLittleRangeBook/RangeEvents/SqliteSimpleRangeEventService.cs`
+- `MyLittleRangeBook/RangeSessions/SqliteSimpleRangeSessionService.cs`
 - `MyLittleRangeBook/MlrbAssets/Handlers/InsertAssetFileSqliteHandler.cs`
 - `MyLittleRangeBook/Persistence/Sqlite/Scripts/*.sql`
 
@@ -228,7 +228,7 @@ This skill is especially relevant for prompts like:
 - “Add SQLite or PostgreSQL persistence for a new entity.”
 - “Add a new Avalonia screen for an existing domain workflow.”
 - “Refactor this feature to follow async Dapper patterns.”
-- “Add tests for range-event or FIT-related workflows.”
+- “Add tests for range-session or FIT-related workflows.”
 
 ## Definition of done
 

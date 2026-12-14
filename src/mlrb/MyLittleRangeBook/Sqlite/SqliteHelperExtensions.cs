@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using MyLittleRangeBook.Cartridges;
 using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.Models;
-using MyLittleRangeBook.RangeEvents;
+using MyLittleRangeBook.RangeSessions;
 using MyLittleRangeBook.Recipes;
 using SQLitePCL;
 using ConfigurationExtensions = MyLittleRangeBook.Config.ConfigurationExtensions;
@@ -197,13 +197,12 @@ namespace MyLittleRangeBook.Sqlite
 
                                    opts.Projections.Snapshot<Firearm>(SnapshotLifecycle.Inline);
                                    opts.Projections.Add(new FirearmRoundCountProjection(), ProjectionLifecycle.Inline);
-                                   opts.Projections.Add<CreateFirearmFromSimpleRangeEvent>(ProjectionLifecycle.Inline);
-
                                    opts.Projections.Add<RangeVisitProjection>(ProjectionLifecycle.Inline);
                                })
                     .ApplyAllDatabaseChangesOnStartup();
 
             services.TryAddScoped<IFirearmsService, FisherFirearmsService>();
+            services.TryAddScoped<IRangeSessionEventWriter, RangeSessionEventWriter>();
             return services;
         }
 

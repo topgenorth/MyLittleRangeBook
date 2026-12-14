@@ -34,7 +34,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Avalonia" Version="12.1.6" />
+        <PackageReference Include="Avalonia" Version="12.2.1" />
         <PackageReference Include="CommunityToolkit.HighPerformance" Version="8.4.2" />
         <PackageReference Include="ConsoleAppFramework" Version="5.8.1">
             <PrivateAssets>all</PrivateAssets>
@@ -76,7 +76,7 @@
     </ItemGroup>
 
     <ItemGroup>
-      <Compile Remove="Firearms\SyncRangeEventsToFirearms.cs" />
+      <Compile Remove="Firearms\SyncRangeSessionsToFirearms.cs" />
     </ItemGroup>
 
 </Project>

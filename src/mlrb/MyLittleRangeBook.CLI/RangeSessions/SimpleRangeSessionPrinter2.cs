@@ -1,5 +1,4 @@
-﻿using MyLittleRangeBook.RangeEvents;
-using Spectre.Console.Rendering;
+﻿using Spectre.Console.Rendering;
 
 namespace MyLittleRangeBook.RangeSessions
 {

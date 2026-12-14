@@ -32,15 +32,16 @@ when it is available.
 ## Architecture
 
 - The core is organized by domain, not by technical layer. Relevant code lives
-  beside its domain in folders such as `Firearms/`, `RangeEvents/`,
-  `RangeSessions/`, and `Cartridges/`.
-- SQLite is the only implemented database provider. Persistence lives inside
+  beside its domain in folders such as `Firearms/`, `RangeSessions/`, and
+  `Cartridges/`.
+- SQLite is the implemented database provider. Persistence lives inside
   `src/mlrb/MyLittleRangeBook/`; there is no separate provider project.
 - The application uses Fisher/JasperFx for event-driven document and projection
   work, and Dapper for explicit SQL and read/write services.
 - CLI entry/DI: `src/mlrb/MyLittleRangeBook.CLI/Program.cs`
 - GUI entry/DI: `src/mlrb/MyLittleRangeBook.GUI/Program.cs`
-- Main persistence registration: `MyLittleRangeBook/Sqlite/SqliteHelperExtensions.cs`
+- Main persistence registration:
+  `MyLittleRangeBook/Sqlite/SqliteHelperExtensions.cs`
 - Dapper context: `MyLittleRangeBook/Persistence/DapperCommandContext.cs`
 
 ## Code rules

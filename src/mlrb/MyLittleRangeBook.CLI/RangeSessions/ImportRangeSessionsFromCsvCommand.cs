@@ -3,25 +3,27 @@ using System.Runtime.CompilerServices;
 using ConsoleAppFramework;
 using CsvHelper;
 using CsvHelper.Configuration;
+using FluentResults;
 using Fisher;
 using JetBrains.Annotations;
 using MyLittleRangeBook.Console;
-using MyLittleRangeBook.RangeEvents;
 
 namespace MyLittleRangeBook.RangeSessions
 {
-    [RegisterCommands("rangeevents")]
+    [RegisterCommands("rangesessions")]
     [UsedImplicitly]
-    public sealed class ImportRangeEventsFromCsvCommand
+    public sealed class ImportRangeSessionsFromCsvCommand
     {
         readonly ICliDisplay      _cliDisplay;
         readonly ILogger          _logger;
-        readonly IDocumentSession _session;
+        readonly IRangeSessionEventWriter _rangeSessionEventWriter;
 
-        public ImportRangeEventsFromCsvCommand(ILogger logger, ICliDisplay display, IDocumentSession session)
+        public ImportRangeSessionsFromCsvCommand(ILogger logger,
+                                               ICliDisplay display,
+                                               IRangeSessionEventWriter rangeSessionEventWriter)
         {
             _logger     = logger;
-            _session    = session;
+            _rangeSessionEventWriter = rangeSessionEventWriter;
             _cliDisplay = display;
         }
 
@@ -40,7 +42,7 @@ namespace MyLittleRangeBook.RangeSessions
             {
                 _cliDisplay.PrintFailure("The CSV file was not found.");
                 _logger.Error("The CSV file '{csvFileName}' was not found.", file);
-                return ReturnCodes.RANGE_EVENT_CSV_FILE_NOT_FOUND;
+                return ReturnCodes.RANGE_SESSION_CSV_FILE_NOT_FOUND;
             }
 
             _cliDisplay.PrintInfo($"Processing CSV file {file}...");
@@ -48,7 +50,8 @@ namespace MyLittleRangeBook.RangeSessions
             try
             {
                 int count = 0;
-                await foreach (CsvRow csvRow in LoadRangeEventsFromCsv(file, cancellationToken).ConfigureAwait(false))
+                List<SimpleRangeSessionCreatedFromCli> rangeSessionEvents = [];
+                await foreach (CsvRow csvRow in LoadRangeSessionsFromCsv(file, cancellationToken).ConfigureAwait(false))
                 {
                     Guid     id           = Guid.CreateVersion7();
                     Guid     correctionId = id;
@@ -64,11 +67,20 @@ namespace MyLittleRangeBook.RangeSessions
                                                              csvRow.Notes.Trim(),
                                                              DateTimeOffset.UtcNow);
 
-                    var stream = _session.Events.StartStream<SimpleRangeSession>(id, e);
-
+                    rangeSessionEvents.Add(e);
                     count++;
                 }
-                await _session.SaveChangesAsync(cancellationToken);
+
+                Result result = await _rangeSessionEventWriter
+                    .CreateAsync(rangeSessionEvents, cancellationToken)
+                    .ConfigureAwait(false);
+                if (result.IsFailed)
+                {
+                    _logger.Error("Could not import range sessions: {Errors}", result.Errors);
+                    _cliDisplay.PrintFailure("An error occurred while importing range sessions.");
+                    return ReturnCodes.RANGE_SESSION_CSV_FILE_READ_FAILURE;
+                }
+
                 _cliDisplay.PrintSuccess($"Successfully imported {count} range sessions from '{file}'.");
                 _logger.Information("Successfully imported {count} range sessions from '{csvFileName}'.", count,
                                     file);
@@ -78,17 +90,17 @@ namespace MyLittleRangeBook.RangeSessions
             {
                 _cliDisplay.PrintFailure($"An error occurred while importing range sessions from '{file}'.");
                 _logger.Error(ex, "An error occurred while importing range sessions from '{csvFileName}'.", file);
-                return ReturnCodes.RANGEEVENT_CSV_FILE_READ_FAILURE;
+                return ReturnCodes.RANGE_SESSION_CSV_FILE_READ_FAILURE;
             }
         }
 
         /// <summary>
-        ///     Loads SimpleRangeEvents from a CSV file.
+        ///     Loads SimpleRangeSessions from a CSV file.
         /// </summary>
         /// <param name="csvFileName">The path to the CSV file.</param>
         /// <param name="cancellationToken">A token to cancel the operation.</param>
-        /// <returns>An enumerable of SimpleRangeEvent objects.</returns>
-        async IAsyncEnumerable<CsvRow> LoadRangeEventsFromCsv(string csvFileName,
+        /// <returns>An enumerable of SimpleRangeSession objects.</returns>
+        async IAsyncEnumerable<CsvRow> LoadRangeSessionsFromCsv(string csvFileName,
                                                               [EnumeratorCancellation]
                                                               CancellationToken cancellationToken)
         {

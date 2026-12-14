@@ -11,7 +11,7 @@ using DynamicData;
 using DynamicData.Kernel;
 using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.GUI.Messages;
-using MyLittleRangeBook.RangeEvents;
+using MyLittleRangeBook.RangeSessions;
 using SharedControls.Controls;
 using SharedControls.Services;
 
@@ -130,7 +130,7 @@ namespace MyLittleRangeBook.GUI
             //     }
             //     else
             //     {
-            //         StringBuilder msg = new("There was a problem trying to get the range events.");
+            //         StringBuilder msg = new("There was a problem trying to get the range sessions.");
             //         result.Reasons.ForEach(x => msg.AppendLine(x.Message));
             //         _logger.Error(msg.ToString());
             //         _firearmViewModelCache.Clear();
@@ -151,14 +151,14 @@ namespace MyLittleRangeBook.GUI
         }
 
         [RelayCommand(CanExecute = nameof(CanEditOrDeleteFirearm))]
-        async Task AddRangeEventForFirearmAsync(FirearmViewModel? firearm)
+        async Task AddRangeSessionForFirearmAsync(FirearmViewModel? firearm)
         {
             //     if (firearm is null)
             //     {
             //         return;
             //     }
             //
-            //     SimpleRangeEvent rangeEvent = new()
+            //     SimpleRangeSession rangeSession = new()
             //                                   {
             //                                       FirearmName = firearm.Name,
             //                                       Created     = DateTimeOffset.UtcNow,
@@ -166,15 +166,15 @@ namespace MyLittleRangeBook.GUI
             //                                       EventDate   = DateTime.UtcNow,
             //                                   };
             //
-            //     EditSimpleRangeEventViewModel vm = new(new SimpleRangeEventViewModel(rangeEvent),
+            //     EditSimpleRangeSessionViewModel vm = new(new SimpleRangeSessionViewModel(rangeSession),
             //                                            _logger,
             //                                            _dialogServiceFactory,
             //                                            _sqliteHelper,
-            //                                            _simpleRangeEventService,
+            //                                            _simpleRangeSessionService,
             //                                            _firearmsDbService);
             //
-            //     await this.ShowOverlayDialogAsync<SimpleRangeEventViewModel>(
-            //                                                                  "Add Range Event",
+            //     await this.ShowOverlayDialogAsync<SimpleRangeSessionViewModel>(
+            //                                                                  "Add Range Session",
             //                                                                  vm);
         }
 
@@ -195,9 +195,9 @@ namespace MyLittleRangeBook.GUI
             {
                 try
                 {
-                    await using SqliteConnection connection =
-                        await _sqliteHelper.GetDatabaseConnectionAsync(cancellationToken);
-                    DapperCommandContext ctx = new(connection, null, cancellationToken);
+                    await using ScopedSqliteConnection scope =
+                        await _sqliteHelper.GetScopedDatabaseConnectionAsync(cancellationToken);
+                    DapperCommandContext ctx = new(scope, cancellationToken);
                     Result<bool>         r   = await _firearmsDbService.DeleteAsync(firearm.ToFirearm());
                     if (r.IsSuccess)
                     {
@@ -241,7 +241,7 @@ namespace MyLittleRangeBook.GUI
         }
 
         /// <summary>
-        ///     Creates a filter function for text-based filtering of SimpleRangeEvents.
+        ///     Creates a filter function for text-based filtering of SimpleRangeSessions.
         ///     Searches in both title and description fields using case-insensitive comparison.
         /// </summary>
         /// <param name="filterText">The text to search for (null/empty shows all items)</param>

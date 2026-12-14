@@ -1,4 +1,3 @@
-using System.Data;
 using System.Text.Json.Nodes;
 using Dapper;
 using DbUp;
@@ -7,35 +6,15 @@ using DbUp.Engine;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using MyLittleRangeBook.Config;
-using MyLittleRangeBook.Models;
-using MyLittleRangeBook.Persistence;
 
 namespace MyLittleRangeBook.Sqlite
 {
     /// <summary>
-    ///     An enumeration that represents the types of files that can be saved in SQlite.
-    /// </summary>
-    [Obsolete()]
-    public enum SqliteFileTable
-    {
-        FitFiles,
-        ShotViewCsvFiles,
-        ImageFiles,
-    }
-
-
-    /// <summary>
     ///     A helper class for managing SQLite database connections, initialization, and configuration.
     ///     Provides methods for setting up the database environment, getting connections, and generating connection strings.
     /// </summary>
-    public class SqliteHelper : ISqliteHelper, IDatabaseHelper
+    public class SqliteHelper : ISqliteHelper
     {
-        /// <summary>
-        ///     Kilobytes. If a file is larger than this warning threshold, it may cause performance issues when writing to the
-        ///     database.
-        /// </summary>
-        public const int FILE_LENGTH_THRESHOLD = 100 * 1024;
-
         readonly string  _connectionString;
         readonly ILogger _logger;
 
@@ -63,10 +42,6 @@ namespace MyLittleRangeBook.Sqlite
             }
         }
 
-        [Obsolete("Prefer GetScopedDatabaseConnectionAsync.")]
-        async Task<IDbConnection> IDatabaseHelper.GetDatabaseConnectionAsync(CancellationToken cancellationToken) =>
-            await GetDatabaseConnectionAsync(cancellationToken).ConfigureAwait(false);
-
         /// <summary>
         ///     Creates a new scoped SQLite connection and initializes it for usage.
         /// </summary>
@@ -78,7 +53,7 @@ namespace MyLittleRangeBook.Sqlite
         /// <param name="useTransaction">Specifies whether a transaction should be started with the scoped connection.</param>
         /// <returns>A scoped SQLite connection, optionally with an active transaction.</returns>
         public async Task<ScopedSqliteConnection> GetScopedDatabaseConnectionAsync(CancellationToken cancellationToken =
-                                                                                       default, bool useTransaction = false)
+            default, bool useTransaction = false)
         {
             SqliteConnection connection = new(_connectionString);
             connection.AddFunctions();
@@ -92,27 +67,6 @@ namespace MyLittleRangeBook.Sqlite
 
 
         public string DatabaseFile { get; }
-
-        /// <summary>
-        ///     Creates a new <see cref="SqliteConnection" /> and opens it for usage.
-        /// </summary>
-        /// <remarks>
-        ///     Ensure that the connection is disposed of after use. This will also adds the custom functions nanoid() and
-        ///     utcnow().
-        /// </remarks>
-        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
-        /// <returns>The opened connection.</returns>
-        [Obsolete("Maybe use the GetScopedDatabaseConnectionAsync?", true)]
-        public async Task<SqliteConnection> GetDatabaseConnectionAsync(CancellationToken cancellationToken = default)
-        {
-            SqliteConnection connection = new(_connectionString);
-            connection.AddFunctions();
-            await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
-
-            await InitializeConnectionAsync(connection).ConfigureAwait(false);
-
-            return connection;
-        }
 
         /// <summary>
         /// </summary>
@@ -236,62 +190,6 @@ namespace MyLittleRangeBook.Sqlite
             {
                 vacuum.CommandText = "VACUUM;";
                 vacuum.ExecuteNonQuery();
-            }
-        }
-
-        public async Task<Result<(string id, long rowId)>> WriteFileToTableAsync(SqliteConnection conn,
-            SqliteFileTable                                                                       table,
-            string                                                                                fileName,
-            byte[]                                                                                fileContents,
-            CancellationToken                                                                     cancellationToken)
-        {
-            string sql = table switch
-                         {
-                             SqliteFileTable.FitFiles => """
-                                                         INSERT INTO FitFiles (Id, FileName, Contents)
-                                                         VALUES (@Id, @FileName, @FileContents)
-                                                         RETURNING rowid;
-                                                         """,
-                             _ => throw new ArgumentOutOfRangeException(nameof(table), $"Unsupported table: {table}"),
-                         };
-
-            switch (fileContents.Length)
-            {
-                case 0:
-                    return Result.Ok((string.Empty, 0L))
-                                 .WithReason(
-                                             new Success("File contents are empty - nothing to write.")
-                                                .WithMetadata("Table", table));
-                case > FILE_LENGTH_THRESHOLD:
-                    _logger.Warning(
-                                    "File contents are larger than 100KB. This may cause performance issues when writing to the database. Table: {Table}, Size: {Size} bytes",
-                                    table, fileContents.Length);
-
-                    break;
-            }
-
-            string id = new MlrbId().ToString();
-            try
-            {
-                // TODO [TO20260503] It's possible to duplicate file contents; maybe file name should be unique in the database?
-                SqliteCommand cmd = new(sql, conn);
-                cmd.CommandType = CommandType.Text;
-                cmd.Parameters.AddWithValue("@Id",           id);
-                cmd.Parameters.AddWithValue("@FileContents", fileContents);
-                cmd.Parameters.AddWithValue("@FileName",     fileName);
-
-                object? l     = await cmd.ExecuteScalarAsync(cancellationToken);
-                long    rowId = l is null ? -1 : Convert.ToInt64(l);
-
-                return Result.Ok((id, rowId));
-            }
-            catch (Exception e)
-            {
-                Error? err = new Error($"Failed to write file to table {table}.").CausedBy(e);
-                err.Metadata.Add("Table",    table);
-                err.Metadata.Add("FileName", fileName);
-
-                return Result.Fail(err);
             }
         }
 

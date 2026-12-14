@@ -6,23 +6,25 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Fisher;
 using Fisher.Linq;
+using FluentResults;
 using MyLittleRangeBook.Firearms;
-using MyLittleRangeBook.RangeEvents;
+using MyLittleRangeBook.RangeSessions;
 using SharedControls.Controls;
 using SharedControls.Services;
 
 namespace MyLittleRangeBook.GUI
 {
     /// <summary>
-    ///     ViewModel responsible for editing a simple range event.
+    ///     ViewModel responsible for editing a simple range session.
     ///     This class provides functionality for handling user inputs and interactions
-    ///     related to editing range events, as well as integrating with services for logging and persistence.
+    ///     related to editing range sessions, as well as integrating with services for logging and persistence.
     /// </summary>
     public partial class EditSimpleRangeSessionViewModel : ViewModelBase, IDialogParticipant
     {
         readonly             IDialogService      _dialogService;
         readonly             ILogger             _logger;
         readonly             IDocumentSession    _session;
+        readonly             IRangeSessionEventWriter _rangeSessionEventWriter;
         [ObservableProperty] IEnumerable<string> _ammoDescription = [];
         string?                                  _firearmNameSearchText;
         [ObservableProperty] IEnumerable<string> _firearmNames = [];
@@ -31,6 +33,7 @@ namespace MyLittleRangeBook.GUI
         public EditSimpleRangeSessionViewModel(Func<IDialogParticipant, IDialogService> dialogServiceFactory,
                                                ILogger                                  logger,
                                                IDocumentSession                         session,
+                                               IRangeSessionEventWriter                 rangeSessionEventWriter,
                                                SimpleRangeSessionViewModel              simpleRangeSession)
         {
             Item = simpleRangeSession;
@@ -38,14 +41,18 @@ namespace MyLittleRangeBook.GUI
             _dialogService         = dialogServiceFactory(this);
             _logger                = logger;
             _session               = session;
+            _rangeSessionEventWriter = rangeSessionEventWriter;
             _firearmNameSearchText = simpleRangeSession.FirearmName;
 
-            _ = LoadFirearmNamesAsync();
-            _ = LoadAmmoDescriptionsAsync(simpleRangeSession.FirearmName);
-            _ = LoadRangeNamesAsync();
+            InitialLoadTask = Task.WhenAll(
+                LoadFirearmNamesAsync(),
+                LoadAmmoDescriptionsAsync(simpleRangeSession.FirearmName),
+                LoadRangeNamesAsync());
         }
 
         public SimpleRangeSessionViewModel Item { get; }
+
+        public Task InitialLoadTask { get; }
 
 
         public string? FirearmNameSearchText
@@ -68,12 +75,15 @@ namespace MyLittleRangeBook.GUI
         {
             try
             {
-                RangeNames = await _session.Query<SimpleRangeSession>()
-                                           .DistinctBy(s => s.RangeName)
-                                           .Where(s => !string.IsNullOrEmpty(s.RangeName))
-                                           .OrderBy(s => s.RangeName)
-                                           .Select(s => s.RangeName)
-                                           .ToListAsync();
+                IReadOnlyList<string> rangeNames = await _session.Query<SimpleRangeSession>()
+                                                                 .Select(s => s.RangeName)
+                                                                 .ToListAsync();
+
+                RangeNames = rangeNames.Where(name => !string.IsNullOrWhiteSpace(name))
+                                       .Select(name => name.Trim())
+                                       .Distinct(StringComparer.OrdinalIgnoreCase)
+                                       .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                                       .ToList();
             }
             catch (Exception e)
             {
@@ -153,11 +163,19 @@ namespace MyLittleRangeBook.GUI
         {
             try
             {
-                FirearmNames = await _session.Query<Firearm>()
-                                             .Where(f => f.IsActive)
-                                             .OrderBy(f => f.Name)
-                                             .Select(f => f.Name)
-                                             .ToListAsync();
+                IReadOnlyList<string> firearmRecordNames = await _session.Query<Firearm>()
+                                                                          .Select(f => f.Name)
+                                                                          .ToListAsync();
+                IReadOnlyList<string> sessionFirearmNames = await _session.Query<SimpleRangeSession>()
+                                                                          .Select(s => s.FirearmName)
+                                                                          .ToListAsync();
+
+                FirearmNames = firearmRecordNames.Concat(sessionFirearmNames)
+                                                 .Where(name => !string.IsNullOrWhiteSpace(name))
+                                                 .Select(name => name.Trim())
+                                                 .Distinct(StringComparer.OrdinalIgnoreCase)
+                                                 .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                                                 .ToList();
             }
             catch (Exception e)
             {
@@ -184,20 +202,46 @@ namespace MyLittleRangeBook.GUI
                 List<object> events = Item.GetEvents();
                 if (events.Count > 0)
                 {
-                    _session.Events.Append(Item.Id, events);
-                    await _session.SaveChangesAsync(cancellationToken);
+                    if (Item.IsNew)
+                    {
+                        SimpleRangeSessionCreatedFromGui rangeSessionEvent =
+                            (SimpleRangeSessionCreatedFromGui)events[0];
+                        Result result = await _rangeSessionEventWriter
+                            .CreateAsync(rangeSessionEvent, cancellationToken);
+                        if (result.IsFailed)
+                        {
+                            _logger.Error("Could not create the simple range session: {Errors}", result.Errors);
+                            await _dialogService.ShowOverlayDialogAsync<DialogResult>(
+                                "Error",
+                                string.Join(Environment.NewLine, result.Errors.Select(error => error.Message)),
+                                DialogCommands.Ok);
+                            return;
+                        }
+
+                        _dialogService.ReturnResultFromOverlayDialog(Item);
+                    }
+                    else
+                    {
+                        _session.Events.Append(Item.Id, events);
+                        await _session.SaveChangesAsync(cancellationToken);
+                    }
                 }
                 else
                 {
                     _logger.Verbose("Nothing was done with the simple range session {Id}", Item.Id);
                 }
             }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
             catch (Exception e)
             {
-                _logger.Error(e, "Failed to save simple range event {Id}", Item.Id);
-                await _dialogService.ShowOverlayDialogAsync<bool>("Error",
-                                                                  "An error occured while trying to save the event.",
-                                                                  DialogCommands.Ok);
+                _logger.Error(e, "Failed to save simple range session {Id}", Item.Id);
+                await _dialogService.ShowOverlayDialogAsync<bool>(
+                    "Error",
+                    $"An error occurred while saving the range session: {e.Message}",
+                    DialogCommands.Ok);
             }
         }
 

@@ -1,5 +1,4 @@
 ﻿using MyLittleRangeBook.Console;
-using MyLittleRangeBook.RangeEvents;
 
 namespace MyLittleRangeBook.RangeSessions
 {

@@ -20,8 +20,8 @@
     <UserControl.Resources>
         <!-- Defining a MenuFlyout for shared usage -->
         <MenuFlyout x:Key="ToDoItemContextMenu" x:DataType="gui:FirearmViewModel">
-            <MenuItem Header="Add Range Event"
-                      Command="{Binding #Root.((gui:ManageFirearmsViewModel)DataContext).AddRangeEventForFirearmCommand}"
+            <MenuItem Header="Add Range Session"
+                      Command="{Binding #Root.((gui:ManageFirearmsViewModel)DataContext).AddRangeSessionForFirearmCommand}"
                       CommandParameter="{Binding}">
                 <MenuItem.Icon>
                     <PathIcon Data="{DynamicResource PhosphorIcons.PlusCircleLight}" />
@@ -70,9 +70,9 @@
                         ToolTip.Tip="New Firearm" />
                 <Button Classes="toolBar"
                         Content="{DynamicResource PhosphorIcons.PlusCircleLight}"
-                        Command="{Binding AddRangeEventForFirearmCommand}"
+                        Command="{Binding AddRangeSessionForFirearmCommand}"
                         CommandParameter="{Binding SelectedFirearm}"
-                        ToolTip.Tip="Add Range Event" />
+                        ToolTip.Tip="Add Range Session" />
                 <Button Classes="toolBar"
                         Content="{DynamicResource PhosphorIcons.NotePencilLight}"
                         Command="{Binding EditFirearmCommand}"
@@ -106,15 +106,15 @@
                             <!--             Width="200"> -->
                             <!--     <controls:LabeledControl Header="Sort by:" HeaderPosition="Left"> -->
                             <!--         <ComboBox SelectedItem="{Binding SortExpression1}" -->
-                            <!--                   ItemsSource="{x:Static viewModels1:SimpleRangeEventsSortExpression.AvailableSortExpressions}" /> -->
+                            <!--                   ItemsSource="{x:Static viewModels1:SimpleRangeSessionsSortExpression.AvailableSortExpressions}" /> -->
                             <!--     </controls:LabeledControl> -->
                             <!--     <controls:LabeledControl Header="Then by:" HeaderPosition="Left"> -->
                             <!--         <ComboBox SelectedItem="{Binding SortExpression2}" -->
-                            <!--                   ItemsSource="{x:Static viewModels1:SimpleRangeEventsSortExpression.AvailableSortExpressions}" /> -->
+                            <!--                   ItemsSource="{x:Static viewModels1:SimpleRangeSessionsSortExpression.AvailableSortExpressions}" /> -->
                             <!--     </controls:LabeledControl> -->
                             <!--     <controls:LabeledControl Header="Then by:" HeaderPosition="Left"> -->
                             <!--         <ComboBox SelectedItem="{Binding SortExpression3}" -->
-                            <!--                   ItemsSource="{x:Static viewModels1:SimpleRangeEventsSortExpression.AvailableSortExpressions}" /> -->
+                            <!--                   ItemsSource="{x:Static viewModels1:SimpleRangeSessionsSortExpression.AvailableSortExpressions}" /> -->
                             <!--     </controls:LabeledControl> -->
                             <!-- </StackPanel> -->
                         </Flyout>
