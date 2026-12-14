@@ -1,7 +1,6 @@
 ﻿using ConsoleAppFramework;
 using FluentResults;
 using Fisher;
-using JasperFx.Events;
 using JetBrains.Annotations;
 using MyLittleRangeBook.Console;
 
@@ -31,27 +30,24 @@ namespace MyLittleRangeBook.RangeSessions
         ///     Add a new range trip.
         /// </summary>
         /// <param name="firearm">
-        ///     The name of the firearm. If this is omitted, then the CLI will promot for values based on what is
-        ///     in the database already.
+        ///     The name of the firearm. Required.
         /// </param>
-        /// <param name="rounds">How many rounds were used. Required. Must be zero or greater.</param>
-        /// <param name="range">The name of the shooting range.</param>
+        /// <param name="rounds">How many rounds were used. Defaults to zero and must be zero or greater.</param>
+        /// <param name="range">The name of the shooting range, if known.</param>
         /// <param name="ammo">A description of the ammo used. The recommended format is PROJECTILE[,|;]POWDER[</param>
         /// <param name="notes">Any notes or comments.  Optional</param>
         /// <param name="eventDate">The eventDate of the range trip in YYYY-MM-DD format. Default to today if omitted.</param>
-        /// <param name="quiet">If this parameter is provided, then the command will display minimal output to the console.</param>
         /// <param name="cancellationToken"></param>
         /// <returns></returns>
         [Command("add")]
         [UsedImplicitly]
         public async Task<int> AddSimpleRangeSessionAsync(string                          firearm,
-                                                        int                             rounds,
-                                                        string                          range,
-                                                        string                          ammo              = "",
-                                                        string                          notes             = "",
-                                                        [RangeTripDateParser] DateOnly? eventDate         = null,
-                                                        bool                            quiet             = false,
-                                                        CancellationToken               cancellationToken = default)
+                                                          int                             rounds            = 0,
+                                                          string                          range             = "",
+                                                          string                          ammo              = "",
+                                                          string                          notes             = "",
+                                                          [RangeTripDateParser] DateOnly? eventDate         = null,
+                                                          CancellationToken               cancellationToken = default)
         {
             int returnValue = -1;
             _cliDisplay.PrintCommandHeader("Add a range session.");
@@ -96,6 +92,10 @@ namespace MyLittleRangeBook.RangeSessions
 
                 returnValue = ReturnCodes.SUCCESS;
                 _cliDisplay.PrintSuccess("Simple range session created successfully.");
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
             }
             catch (Exception exception)
             {

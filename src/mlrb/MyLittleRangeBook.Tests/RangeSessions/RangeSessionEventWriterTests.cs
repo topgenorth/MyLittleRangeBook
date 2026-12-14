@@ -1,53 +1,89 @@
+using FluentResults;
+using Fisher;
+using Fisher.Linq;
+using JasperFx.Events.Projections;
+using Microsoft.Data.Sqlite;
 using MyLittleRangeBook.Firearms;
+using MyLittleRangeBook;
 using MyLittleRangeBook.RangeSessions;
+using NSubstitute;
+using Shouldly;
 
 namespace MyLittleRangeBook.Tests.RangeSessions
 {
-    public class RangeSessionEventWriterTests
+    public sealed class RangeSessionEventWriterTests
     {
         [Fact]
-        public void CollectFirearmSideEffects_WithRange_IncludesUsageAmmoAndNote()
+        public async Task CreateAsync_PropagatesCancellation()
         {
-            Guid correlationId = Guid.CreateVersion7();
-            Guid causationId = Guid.CreateVersion7();
+            CancellationToken cancellationToken = new(canceled: true);
+            IDocumentSession session = Substitute.For<IDocumentSession>();
+            session.SaveChangesAsync(cancellationToken).Returns(Task.FromCanceled(cancellationToken));
+            RangeSessionEventWriter writer = new(session, Substitute.For<ILogger>());
 
-            List<object> events = RangeSessionEventWriter.CollectFirearmSideEffects(
-                "Rifle",
-                "Local Range",
-                20,
-                "223 Rem",
-                "Zero confirmed",
-                correlationId,
-                causationId,
-                DateTimeOffset.UtcNow);
-
-            events.Count.ShouldBe(3);
-            events.OfType<FirearmUsedAtRange>().Count().ShouldBe(1);
-            events.OfType<FirearmUsedAmmo>().Count().ShouldBe(1);
-            events.OfType<FirearmNoteAdded>().Count().ShouldBe(1);
-            events.OfType<FirearmRoundCountAltered>().ShouldBeEmpty();
-
-            FirearmUsedAtRange usage = events.OfType<FirearmUsedAtRange>().Single();
-            usage.CorrelationId.ShouldBe(correlationId);
-            usage.CausationId.ShouldBe(causationId);
+            await Should.ThrowAsync<OperationCanceledException>(() =>
+                writer.CreateAsync(Array.Empty<SimpleRangeSessionCreatedFromCli>(), cancellationToken));
         }
 
         [Fact]
-        public void CollectFirearmSideEffects_WithoutRange_IncludesRoundDelta()
+        public async Task CreateAsync_CapturesTheSessionWithoutCreatingAFirearmAggregate()
         {
-            List<object> events = RangeSessionEventWriter.CollectFirearmSideEffects(
-                "Rifle",
-                "",
-                -5,
-                null,
-                null,
-                Guid.CreateVersion7(),
-                Guid.CreateVersion7(),
-                DateTimeOffset.UtcNow);
+            string databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-{Guid.NewGuid():N}.db");
+            string connectionString = new SqliteConnectionStringBuilder
+                                      {
+                                          DataSource = databasePath,
+                                          Pooling = false
+                                      }.ToString();
 
-            events.Count.ShouldBe(1);
-            FirearmRoundCountAltered roundCount = events.OfType<FirearmRoundCountAltered>().Single();
-            roundCount.RoundsDelta.ShouldBe(-5);
+            try
+            {
+                await using DocumentStore store = DocumentStore.For(opts =>
+                                                                   {
+                                                                       opts.Connection(connectionString);
+                                                                       opts.Schema.For<SimpleRangeSession>()
+                                                                           .UseNumericRevisions();
+                                                                       opts.Projections.Snapshot<SimpleRangeSession>(
+                                                                           SnapshotLifecycle.Inline);
+                                                                       opts.Schema.For<Firearm>()
+                                                                           .UniqueIndex(firearm => firearm.Name)
+                                                                           .UseNumericRevisions();
+                                                                       opts.Projections.Snapshot<Firearm>(
+                                                                           SnapshotLifecycle.Inline);
+                                                                   });
+                await store.ApplyAllConfiguredChangesToDatabaseAsync();
+
+                SimpleRangeSessionCreatedFromCli rangeSessionEvent = new(
+                    Guid.CreateVersion7(),
+                    Guid.CreateVersion7(),
+                    Guid.CreateVersion7(),
+                    new DateOnly(2026, 12, 13),
+                    "Rifle",
+                    "",
+                    0,
+                    null,
+                    null,
+                    DateTimeOffset.UtcNow);
+
+                await using (IDocumentSession session = store.IdentitySession())
+                {
+                    RangeSessionEventWriter writer = new(session, Substitute.For<ILogger>());
+                    Result result = await writer.CreateAsync(rangeSessionEvent);
+
+                    result.IsSuccess.ShouldBeTrue();
+                }
+
+                await using IQuerySession query = store.QuerySession();
+                (await query.Query<SimpleRangeSession>().ToListAsync()).ShouldHaveSingleItem();
+                (await query.Query<Firearm>().ToListAsync()).ShouldBeEmpty();
+            }
+            finally
+            {
+                SqliteConnection.ClearAllPools();
+                if (File.Exists(databasePath))
+                {
+                    File.Delete(databasePath);
+                }
+            }
         }
     }
 }
