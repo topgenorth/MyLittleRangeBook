@@ -49,6 +49,8 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                                                                                  ProjectionLifecycle.Inline);
                                                                         opts.Projections.Add<RangeVisitProjection>(
                                                                             ProjectionLifecycle.Inline);
+                                                                        opts.Projections.Add<RangeSessionDeletionProjection>(
+                                                                            ProjectionLifecycle.Inline);
                                                                         opts.Schema.For<AmmoDescriptionSentence>()
                                                                             .Metadata(m =>
                                                                                       {
@@ -232,6 +234,80 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                     "SELECT COUNT(*) FROM range_visit_counts;");
                 rangeVisitCount.ShouldBe(2);
                 rangeVisitRows.ShouldBe(1);
+
+                await using (IDocumentSession deleteSession = store.IdentitySession())
+                {
+                    RangeSessionEventWriter writer = new(deleteSession, Substitute.For<ILogger>());
+                    Result result = await writer.DeleteAsync(guiRangedSessionEvent.Id);
+                    result.IsSuccess.ShouldBeTrue();
+
+                    Result duplicateDeleteResult = await writer.DeleteAsync(guiRangedSessionEvent.Id);
+                    duplicateDeleteResult.IsFailed.ShouldBeTrue();
+                }
+
+                await using IQuerySession queryAfterDelete = store.QuerySession();
+                SimpleRangeSession deletedSession = (await queryAfterDelete.Query<SimpleRangeSession>()
+                    .Where(x => x.Id == guiRangedSessionEvent.Id)
+                    .ToListAsync()).Single();
+                deletedSession.IsActive.ShouldBeFalse();
+
+                await using SqliteConnection connectionAfterDelete = new(connectionString);
+                FirearmRoundCount carbineRoundCount = await connectionAfterDelete.QuerySingleAsync<FirearmRoundCount>(
+                    """
+                    SELECT firearm_name AS Name, round_count AS RoundCount
+                    FROM firearm_round_counts
+                    WHERE firearm_name = @FirearmName;
+                    """,
+                    new { FirearmName = "Carbine" });
+                carbineRoundCount.RoundCount.ShouldBe(17);
+
+                int remainingRangeVisitCount = await connectionAfterDelete.ExecuteScalarAsync<int>(
+                    "SELECT visit_count FROM range_visit_counts WHERE range_name = @RangeName;",
+                    new { RangeName = "North Range" });
+                remainingRangeVisitCount.ShouldBe(1);
+
+                IReadOnlyList<AmmoDescriptionRow> ammoDescriptionsAfterDelete =
+                    (await connectionAfterDelete.QueryAsync<AmmoDescriptionRow>(
+                        """
+                        SELECT firearm_name AS FirearmName,
+                               ammo_description AS AmmoDescription
+                        FROM firearm_ammo_descriptions
+                        ORDER BY firearm_name;
+                        """)).AsList();
+                ammoDescriptionsAfterDelete.Select(x => (x.FirearmName, x.AmmoDescription))
+                    .ShouldBe([("Carbine", "match load"), ("Rifle", "match load")]);
+
+                SimpleRangeSession legacyRangeSession = new(new DateTimeOffset(2025, 1, 2, 0, 0, 0, TimeSpan.Zero))
+                {
+                    FirearmName = "Legacy Rifle",
+                    RangeName = string.Empty,
+                    RoundsFired = 0,
+                    AmmoDescription = "legacy load",
+                    Notes = "legacy notes"
+                };
+                await using (IDocumentSession seedSession = store.IdentitySession())
+                {
+                    seedSession.Store(legacyRangeSession);
+                    await seedSession.SaveChangesAsync();
+                }
+
+                await using (IDocumentSession deleteLegacySession = store.IdentitySession())
+                {
+                    RangeSessionEventWriter writer = new(deleteLegacySession, Substitute.For<ILogger>());
+                    Result result = await writer.DeleteAsync(legacyRangeSession.Id);
+                    result.IsSuccess.ShouldBeTrue();
+                }
+
+                await using IQuerySession queryAfterLegacyDelete = store.QuerySession();
+                SimpleRangeSession deletedLegacySession = (await queryAfterLegacyDelete
+                    .Query<SimpleRangeSession>()
+                    .Where(x => x.Id == legacyRangeSession.Id)
+                    .ToListAsync()).Single();
+                deletedLegacySession.IsActive.ShouldBeFalse();
+                deletedLegacySession.EventDate.ShouldBe(legacyRangeSession.EventDate);
+                deletedLegacySession.FirearmName.ShouldBe("Legacy Rifle");
+                deletedLegacySession.AmmoDescription.ShouldBe("legacy load");
+                deletedLegacySession.Notes.ShouldBe("legacy notes");
             }
 
             finally

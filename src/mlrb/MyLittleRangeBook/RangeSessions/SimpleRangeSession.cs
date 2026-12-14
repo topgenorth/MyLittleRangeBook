@@ -140,6 +140,23 @@ namespace MyLittleRangeBook.RangeSessions
             return this;
         }
 
+        public SimpleRangeSession Apply(SimpleRangeSessionDeletedFromGui @event)
+        {
+            Id              = @event.Id;
+            CorrelationId   = @event.CorrelationId;
+            CausationId     = @event.CausationId;
+            EventDate       = @event.EventDate;
+            FirearmName     = @event.FirearmName;
+            RangeName       = @event.RangeName;
+            RoundsFired     = @event.RoundsFired;
+            AmmoDescription = @event.AmmoDescription;
+            Notes           = @event.Notes;
+            Created         = @event.Created;
+            Modified        = @event.OccurredUtc;
+            IsActive        = false;
+            return this;
+        }
+
         public SimpleRangeSession Apply(SimpleRangeSessionCreatedFromCli @event)
         {
             Id              = @event.Id;

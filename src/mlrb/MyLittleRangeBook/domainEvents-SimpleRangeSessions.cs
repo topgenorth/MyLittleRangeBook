@@ -73,6 +73,22 @@ namespace MyLittleRangeBook
         DateTimeOffset OccurredUtc);
 
     /// <summary>
+    ///     Raised by the GUI when a range session is deleted.
+    /// </summary>
+    public record struct SimpleRangeSessionDeletedFromGui(
+        Guid           Id,
+        Guid           CorrelationId,
+        Guid           CausationId,
+        DateTime       EventDate,
+        string         FirearmName,
+        string         RangeName,
+        int            RoundsFired,
+        string?        AmmoDescription,
+        string?        Notes,
+        DateTimeOffset Created,
+        DateTimeOffset OccurredUtc);
+
+    /// <summary>
     ///     This event is raised when we try to create the "simple range session" from the contents of a ShotView CSV file.
     /// </summary>
     /// <param name="FileContents">The contents of the ShotView CSV file.</param>
