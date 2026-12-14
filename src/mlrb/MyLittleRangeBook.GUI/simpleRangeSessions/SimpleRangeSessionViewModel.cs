@@ -103,13 +103,11 @@ namespace MyLittleRangeBook.GUI
         public partial string FirearmName { get; set; }
 
         [ObservableProperty]
-        [Required]
-        [NotifyDataErrorInfo]
         public partial string RangeName { get; set; }
 
         [ObservableProperty]
         [NotifyDataErrorInfo]
-        [Range(-10000, 10000)]
+        [Range(0, 10000)]
         [Required]
         public partial int RoundsFired { get; set; }
 
@@ -135,17 +133,15 @@ namespace MyLittleRangeBook.GUI
             if (IsNew)
             {
                 SimpleRangeSessionCreatedFromGui e = new SimpleRangeSessionCreatedFromGui(
-                 EventDate,
                     Id,
                     _correlationId,
                     _causationId,
-                    DateTimeOffset.UtcNow,
-                    FirearmName,
-                    RangeName,
+                    DateOnly.FromDateTime(EventDate),
+                    FirearmName.Trim(),
+                    RangeName.Trim(),
                     RoundsFired,
-                    AmmoDescription,
-                    Notes,
-                    DateTimeOffset.UtcNow,
+                    AmmoDescription.Trim(),
+                    Notes.Trim(),
                     DateTimeOffset.UtcNow);
                 events.Add(e);
             }

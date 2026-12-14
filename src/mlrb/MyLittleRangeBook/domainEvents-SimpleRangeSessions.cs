@@ -1,4 +1,8 @@
-﻿namespace MyLittleRangeBook
+﻿using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace MyLittleRangeBook
 {
     /// <summary>
     ///     This event is raised when a "simple range session" is created from the command line.
@@ -24,36 +28,49 @@
         string?        Notes,
         DateTimeOffset OccurredUtc);
 
+    public sealed class SimpleRangeSessionEventDateOnlyJsonConverter : JsonConverter<DateOnly>
+    {
+        public override DateOnly Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            string? value = reader.GetString();
+            if (DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind,
+                                  out DateTime dateTime))
+            {
+                return DateOnly.FromDateTime(dateTime);
+            }
+
+            throw new JsonException($"Invalid range-session event date: {value}");
+        }
+
+        public override void Write(Utf8JsonWriter writer, DateOnly value, JsonSerializerOptions options) =>
+            writer.WriteStringValue(value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+    }
+
     /// <summary>
     ///     Raised by the GUI when the user creates a new range session.
     /// </summary>
-    /// <param name="EventDate">
-    ///     The date of the event.  Format should be yyyy-MM-dd.  Time is not required.  Will default to
-    ///     today.
-    /// </param>
-    /// <param name="FirearmName"></param>
     /// <param name="Id"></param>
     /// <param name="CorrelationId"></param>
     /// <param name="CausationId"></param>
-    /// <param name="RangeName"></param>
-    /// <param name="RoundsFired"></param>
-    /// <param name="AmmoDescription"></param>
-    /// <param name="Notes"></param>
-    /// <param name="OccurredUtc"></param>
+    /// <param name="EventDate">The date of the event. Time is not required.</param>
+    /// <param name="FirearmName">The name of the firearm used.</param>
+    /// <param name="RangeName">The name of the range, if known.</param>
+    /// <param name="RoundsFired">The number of rounds fired, zero or greater.</param>
+    /// <param name="AmmoDescription">An optional description of the ammunition used.</param>
+    /// <param name="Notes">Optional notes about the range session.</param>
+    /// <param name="OccurredUtc">The UTC time when the event was recorded.</param>
     public record struct SimpleRangeSessionCreatedFromGui(
-        DateTime       EventDate,
         Guid           Id,
         Guid           CorrelationId,
         Guid           CausationId,
-        DateTimeOffset OccurredUtc,
+        [property: JsonConverter(typeof(SimpleRangeSessionEventDateOnlyJsonConverter))]
+        DateOnly       EventDate,
         string         FirearmName,
         string         RangeName,
         int            RoundsFired,
-        string         AmmoDescription,
-        string         Notes,
-        DateTimeOffset Created,
-        DateTimeOffset Modified
-    );
+        string?        AmmoDescription,
+        string?        Notes,
+        DateTimeOffset OccurredUtc);
 
     /// <summary>
     ///     This event is raised when we try to create the "simple range session" from the contents of a ShotView CSV file.

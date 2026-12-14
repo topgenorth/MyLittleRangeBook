@@ -102,17 +102,15 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                                                                          DateTimeOffset.UtcNow);
 
                 SimpleRangeSessionCreatedFromGui guiRangeSessionEvent = new(
-                                                                            new DateTime(2026, 12, 13),
                                                                             Guid.CreateVersion7(),
                                                                             Guid.CreateVersion7(),
                                                                             Guid.CreateVersion7(),
-                                                                            DateTimeOffset.UtcNow,
+                                                                            new DateOnly(2026, 12, 13),
                                                                             "Rifle",
                                                                             "",
                                                                             8,
                                                                             "match load",
                                                                             "",
-                                                                            DateTimeOffset.UtcNow,
                                                                             DateTimeOffset.UtcNow);
 
                 SimpleRangeSessionCreatedFromCli zeroRoundSessionEvent = new(
@@ -140,17 +138,15 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                                                                           DateTimeOffset.UtcNow);
 
                 SimpleRangeSessionCreatedFromGui guiRangedSessionEvent = new(
-                                                                             new DateTime(2026, 12, 13),
                                                                              Guid.CreateVersion7(),
                                                                              Guid.CreateVersion7(),
                                                                              Guid.CreateVersion7(),
-                                                                             DateTimeOffset.UtcNow,
+                                                                             new DateOnly(2026, 12, 13),
                                                                              "Carbine",
                                                                              "North Range",
                                                                              15,
                                                                              "match load",
                                                                              "",
-                                                                             DateTimeOffset.UtcNow,
                                                                              DateTimeOffset.UtcNow);
 
                 SimpleRangeSessionCreatedFromCli zeroRoundRangedSessionEvent = new(
@@ -166,17 +162,15 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                                                                                   DateTimeOffset.UtcNow);
 
                 SimpleRangeSessionCreatedFromGui unnamedRangeSessionEvent = new(
-                                                                                new DateTime(2026, 12, 13),
                                                                                 Guid.CreateVersion7(),
                                                                                 Guid.CreateVersion7(),
                                                                                 Guid.CreateVersion7(),
-                                                                                DateTimeOffset.UtcNow,
+                                                                                new DateOnly(2026, 12, 13),
                                                                                 "Carbine",
                                                                                 "   ",
                                                                                 7,
                                                                                 "",
                                                                                 "",
-                                                                                DateTimeOffset.UtcNow,
                                                                                 DateTimeOffset.UtcNow);
 
                 await using (IDocumentSession session = store.IdentitySession())
@@ -200,7 +194,13 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                 }
 
                 await using IQuerySession query = store.QuerySession();
-                (await query.Query<SimpleRangeSession>().ToListAsync()).Count.ShouldBe(7);
+                IReadOnlyList<SimpleRangeSession> sessions =
+                    await query.Query<SimpleRangeSession>().ToListAsync();
+                sessions.Count.ShouldBe(7);
+                SimpleRangeSession projectedGuiSession =
+                    sessions.Single(x => x.Id == guiRangeSessionEvent.Id);
+                projectedGuiSession.Created.ShouldBe(guiRangeSessionEvent.OccurredUtc);
+                projectedGuiSession.Modified.ShouldBe(guiRangeSessionEvent.OccurredUtc);
                 (await query.Query<Firearm>().ToListAsync()).ShouldBeEmpty();
 
                 await using SqliteConnection connection = new(connectionString);
@@ -233,6 +233,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                 rangeVisitCount.ShouldBe(2);
                 rangeVisitRows.ShouldBe(1);
             }
+
             finally
             {
                 SqliteConnection.ClearAllPools();
@@ -241,6 +242,34 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                     File.Delete(databasePath);
                 }
             }
+        }
+
+        [Fact]
+        public void GuiEventDateConverter_ReadsLegacyDateTimePayload()
+        {
+            DateTimeOffset occurredUtc = DateTimeOffset.UtcNow;
+            string json = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                Id = Guid.CreateVersion7(),
+                CorrelationId = Guid.CreateVersion7(),
+                CausationId = Guid.CreateVersion7(),
+                EventDate = new DateTime(2026, 12, 13),
+                FirearmName = "Rifle",
+                RangeName = "",
+                RoundsFired = 0,
+                AmmoDescription = "",
+                Notes = "",
+                OccurredUtc = occurredUtc,
+                Created = occurredUtc,
+                Modified = occurredUtc
+            });
+
+            SimpleRangeSessionCreatedFromGui? deserialized =
+                System.Text.Json.JsonSerializer.Deserialize<SimpleRangeSessionCreatedFromGui>(json);
+
+            deserialized.ShouldNotBeNull();
+            deserialized.Value.EventDate.ShouldBe(new DateOnly(2026, 12, 13));
+            deserialized.Value.OccurredUtc.ShouldBe(occurredUtc);
         }
 
         sealed class AmmoDescriptionRow

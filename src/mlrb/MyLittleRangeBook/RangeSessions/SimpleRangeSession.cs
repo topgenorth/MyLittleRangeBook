@@ -134,8 +134,8 @@ namespace MyLittleRangeBook.RangeSessions
             RoundsFired     = @event.RoundsFired;
             AmmoDescription = @event.AmmoDescription;
             Notes           = @event.Notes;
-            Modified        = @event.Modified;
-            Created         = @event.Created;
+            Modified        = @event.OccurredUtc;
+            Created         = @event.OccurredUtc;
             IsActive        = true;
             return this;
         }
