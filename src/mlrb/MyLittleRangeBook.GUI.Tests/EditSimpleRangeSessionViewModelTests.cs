@@ -13,7 +13,7 @@ namespace MyLittleRangeBook.GUI.Tests
     public class EditSimpleRangeSessionViewModelTests : TestBase
     {
         [Fact]
-        public async Task InitialLoad_IncludesFirearmRecordsAndSessionNamesOnlyOnce()
+        public async Task InitialLoad_IncludesFirearmAndRangeNamesOnlyOnce()
         {
             string databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-gui-{Guid.NewGuid():N}.db");
 
@@ -33,9 +33,26 @@ namespace MyLittleRangeBook.GUI.Tests
                     seedSession.Store(new Firearm { Name = "Shared" });
                     seedSession.Store(new Firearm { Name = "Record only" });
                     seedSession.Store(new Firearm { Name = "Inactive record", IsActive = false });
-                    seedSession.Store(new SimpleRangeSession { FirearmName = " Shared " });
-                    seedSession.Store(new SimpleRangeSession { FirearmName = "shared" });
-                    seedSession.Store(new SimpleRangeSession { FirearmName = "History only" });
+                    seedSession.Store(new SimpleRangeSession
+                    {
+                        FirearmName = " Shared ",
+                        RangeName = "Range One"
+                    });
+                    seedSession.Store(new SimpleRangeSession
+                    {
+                        FirearmName = "shared",
+                        RangeName = " range one "
+                    });
+                    seedSession.Store(new SimpleRangeSession
+                    {
+                        FirearmName = "History only",
+                        RangeName = "Outdoor Range"
+                    });
+                    seedSession.Store(new SimpleRangeSession
+                    {
+                        FirearmName = "History only",
+                        RangeName = " "
+                    });
                     await seedSession.SaveChangesAsync(TestContext.Current.CancellationToken);
                 }
 
@@ -53,6 +70,7 @@ namespace MyLittleRangeBook.GUI.Tests
                 Assert.Equal(
                     new[] { "History only", "Inactive record", "Record only", "Shared" },
                     viewModel.FirearmNames);
+                Assert.Equal(new[] { "Outdoor Range", "Range One" }, viewModel.RangeNames);
             }
             finally
             {

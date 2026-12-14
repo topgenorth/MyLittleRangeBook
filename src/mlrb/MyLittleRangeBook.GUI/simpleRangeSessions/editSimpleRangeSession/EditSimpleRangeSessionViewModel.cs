@@ -75,12 +75,15 @@ namespace MyLittleRangeBook.GUI
         {
             try
             {
-                RangeNames = await _session.Query<SimpleRangeSession>()
-                                           .DistinctBy(s => s.RangeName)
-                                           .Where(s => !string.IsNullOrEmpty(s.RangeName))
-                                           .OrderBy(s => s.RangeName)
-                                           .Select(s => s.RangeName)
-                                           .ToListAsync();
+                IReadOnlyList<string> rangeNames = await _session.Query<SimpleRangeSession>()
+                                                                 .Select(s => s.RangeName)
+                                                                 .ToListAsync();
+
+                RangeNames = rangeNames.Where(name => !string.IsNullOrWhiteSpace(name))
+                                       .Select(name => name.Trim())
+                                       .Distinct(StringComparer.OrdinalIgnoreCase)
+                                       .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                                       .ToList();
             }
             catch (Exception e)
             {
