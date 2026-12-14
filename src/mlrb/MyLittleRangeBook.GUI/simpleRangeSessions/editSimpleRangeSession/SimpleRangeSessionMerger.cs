@@ -34,18 +34,16 @@ namespace MyLittleRangeBook.GUI
                                      };
 
             List<object> events =
-                [new SimpleRangeSessionCreatedFromGui(doc.EventDate,
-                                                      doc.Id,
+                [new SimpleRangeSessionCreatedFromGui(doc.Id,
                                                       doc.CorrelationId,
                                                       doc.CausationId,
-                                                      DateTimeOffset.UtcNow,
+                                                      DateOnly.FromDateTime(doc.EventDate),
                                                       doc.FirearmName.Trim(),
                                                       doc.RangeName.Trim(),
                                                       doc.RoundsFired,
                                                       doc.AmmoDescription.Trim(),
                                                       doc.Notes.Trim(),
-                                                      doc.Modified,
-                                                      doc.Created
+                                                      DateTimeOffset.UtcNow
                                                       )];
 
             if (string.IsNullOrWhiteSpace(vm.RangeName))

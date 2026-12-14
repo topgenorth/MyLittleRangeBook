@@ -36,8 +36,8 @@ namespace MyLittleRangeBook.RangeSessions
                                          RoundsFired     = @event.RoundsFired,
                                          AmmoDescription = @event.AmmoDescription,
                                          Notes           = @event.Notes,
-                                         Created         = @event.Created,
-                                         Modified        = @event.Modified,
+                                         Created         = @event.OccurredUtc,
+                                         Modified        = @event.OccurredUtc,
                                          IsActive        = true,
                                      };
             ops.Store(srs);
