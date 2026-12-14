@@ -36,10 +36,9 @@ namespace MyLittleRangeBook.Database
 
             try
             {
-                await using SqliteConnection connection = await _sqliteHelper
-                                                               .GetDatabaseConnectionAsync(ct)
-                                                               .ConfigureAwait(false);
-                await using SqliteCommand    cmd = new(MIGRATIONS_SQL, connection);
+                await using ScopedSqliteConnection scope =
+                    await _sqliteHelper.GetScopedDatabaseConnectionAsync(ct).ConfigureAwait(false);
+                await using SqliteCommand cmd = new(MIGRATIONS_SQL, scope.Connection);
                 await using SqliteDataReader rdr = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
 
                 Table table = new Table().Expand().BorderColor(Color.White);

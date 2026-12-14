@@ -18,15 +18,6 @@ namespace MyLittleRangeBook.Sqlite
         ///     Ensure that the connection is disposed of after use.
         /// </remarks>
         /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
-        /// <returns>The opened connection.</returns>
-        Task<SqliteConnection> GetDatabaseConnectionAsync(CancellationToken cancellationToken = default);
-        /// <summary>
-        ///     Creates a new <see cref="SqliteConnection" /> and opens it for usage.
-        /// </summary>
-        /// <remarks>
-        ///     Ensure that the connection is disposed of after use.
-        /// </remarks>
-        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
         /// <param name="useTransaction">If true, a new <see cref="SqliteTransaction" /> will be created and exposed via the <see cref="ScopedSqliteConnection.Transaction" /> property.</param>
         /// <returns>The opened connection.</returns>
         Task<ScopedSqliteConnection> GetScopedDatabaseConnectionAsync(CancellationToken cancellationToken = default, bool useTransaction = false);
