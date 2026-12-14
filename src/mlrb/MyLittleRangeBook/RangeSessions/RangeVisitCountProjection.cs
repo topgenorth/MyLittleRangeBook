@@ -1,36 +1,31 @@
-﻿using Fisher.Projections.Flattened;
-using MyLittleRangeBook.Firearms;
+using Fisher;
+using Fisher.Projections;
 
 namespace MyLittleRangeBook.RangeSessions
 {
-
-    /// <summary>
-    /// Update the count of visits to a shooting range.
-    /// </summary>
-    public class RangeVisitProjection : FlatTableProjection
+    public sealed partial class RangeVisitProjection : EventProjection
     {
-        public RangeVisitProjection() : base("range_visit_counts")
+        const string IncrementVisitCountSql = """
+                                              INSERT INTO range_visit_counts (range_name, visit_count)
+                                              VALUES (?, 1)
+                                              ON CONFLICT(range_name) DO UPDATE SET
+                                                  visit_count = visit_count + 1;
+                                              """;
+
+        public void Project(SimpleRangeSessionCreatedFromCli rangeSessionEvent, IDocumentSession session) =>
+            Project(rangeSessionEvent.RangeName, rangeSessionEvent.RoundsFired, session);
+
+        public void Project(SimpleRangeSessionCreatedFromGui rangeSessionEvent, IDocumentSession session) =>
+            Project(rangeSessionEvent.RangeName, rangeSessionEvent.RoundsFired, session);
+
+        static void Project(string rangeName, int roundsFired, IDocumentSession session)
         {
-            // 1. Set the natural key column as the primary key
-            Table.AddColumn("range_name",  "TEXT").AsPrimaryKey();
-            Table.AddColumn("visit_count", "INTEGER").DefaultValue(0).NotNull();
-            Options.TeardownDataOnRebuild = true;
+            if (roundsFired == 0 || string.IsNullOrWhiteSpace(rangeName))
+            {
+                return;
+            }
 
-            // 2. Pass the natural key selector as the second parameter (primaryKeySource)
-            Project<FirearmUsedAtRange>(
-                                        map =>
-                                        {
-                                            map.Map(x => x.RangeName, "range_name");
-                                            map.Increment("visit_count"); // Or map.Increment(x => 1, "visit_count");
-                                        },
-                                        x => x.RangeName); // <-- Natural Key / Primary Key Source
-
-            Project<SimpleRangeSessionCreatedFromGui>(map =>
-                                                      {
-                                                          map.Map(x => x.RangeName, "range_name");
-                                                          map.Increment("visit_count");
-                                                      },
-                                                      x => x.RangeName);
+            session.QueueSqlCommand(IncrementVisitCountSql, rangeName.Trim());
         }
     }
 }
