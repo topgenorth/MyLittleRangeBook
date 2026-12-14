@@ -1,5 +1,6 @@
 using Fisher;
 using FluentResults;
+using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.GUI;
 using MyLittleRangeBook.RangeSessions;
 using NSubstitute;
@@ -9,8 +10,59 @@ using SharedControls.Services;
 
 namespace MyLittleRangeBook.GUI.Tests
 {
-    public class EditSimpleRangeSessionViewModelTests
+    public class EditSimpleRangeSessionViewModelTests : TestBase
     {
+        [Fact]
+        public async Task InitialLoad_IncludesFirearmRecordsAndSessionNamesOnlyOnce()
+        {
+            string databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-gui-{Guid.NewGuid():N}.db");
+
+            try
+            {
+                await using DocumentStore store = DocumentStore.For(options =>
+                                                                    {
+                                                                        options.Connection(
+                                                                            $"Data Source={databasePath};Pooling=False");
+                                                                        options.Schema.For<Firearm>();
+                                                                        options.Schema.For<SimpleRangeSession>();
+                                                                    });
+                await store.ApplyAllConfiguredChangesToDatabaseAsync(TestContext.Current.CancellationToken);
+
+                await using (IDocumentSession seedSession = store.IdentitySession())
+                {
+                    seedSession.Store(new Firearm { Name = "Shared" });
+                    seedSession.Store(new Firearm { Name = "Record only" });
+                    seedSession.Store(new Firearm { Name = "Inactive record", IsActive = false });
+                    seedSession.Store(new SimpleRangeSession { FirearmName = " Shared " });
+                    seedSession.Store(new SimpleRangeSession { FirearmName = "shared" });
+                    seedSession.Store(new SimpleRangeSession { FirearmName = "History only" });
+                    await seedSession.SaveChangesAsync(TestContext.Current.CancellationToken);
+                }
+
+                await using IDocumentSession session = store.IdentitySession();
+                SimpleRangeSessionViewModel item = NewRangeSession();
+                EditSimpleRangeSessionViewModel viewModel = new(
+                    _ => Substitute.For<IDialogService>(),
+                    Substitute.For<ILogger>(),
+                    session,
+                    Substitute.For<IRangeSessionEventWriter>(),
+                    item);
+
+                await viewModel.InitialLoadTask;
+
+                Assert.Equal(
+                    new[] { "History only", "Inactive record", "Record only", "Shared" },
+                    viewModel.FirearmNames);
+            }
+            finally
+            {
+                if (File.Exists(databasePath))
+                {
+                    File.Delete(databasePath);
+                }
+            }
+        }
+
         [Fact]
         public async Task SaveAsync_WhenCreateSucceeds_ReturnsItemAndUsesDateOnlyEvent()
         {

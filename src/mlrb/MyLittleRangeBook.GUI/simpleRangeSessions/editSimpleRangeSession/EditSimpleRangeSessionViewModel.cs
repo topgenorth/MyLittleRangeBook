@@ -44,12 +44,15 @@ namespace MyLittleRangeBook.GUI
             _rangeSessionEventWriter = rangeSessionEventWriter;
             _firearmNameSearchText = simpleRangeSession.FirearmName;
 
-            _ = LoadFirearmNamesAsync();
-            _ = LoadAmmoDescriptionsAsync(simpleRangeSession.FirearmName);
-            _ = LoadRangeNamesAsync();
+            InitialLoadTask = Task.WhenAll(
+                LoadFirearmNamesAsync(),
+                LoadAmmoDescriptionsAsync(simpleRangeSession.FirearmName),
+                LoadRangeNamesAsync());
         }
 
         public SimpleRangeSessionViewModel Item { get; }
+
+        public Task InitialLoadTask { get; }
 
 
         public string? FirearmNameSearchText
@@ -157,11 +160,19 @@ namespace MyLittleRangeBook.GUI
         {
             try
             {
-                FirearmNames = await _session.Query<Firearm>()
-                                             .Where(f => f.IsActive)
-                                             .OrderBy(f => f.Name)
-                                             .Select(f => f.Name)
-                                             .ToListAsync();
+                IReadOnlyList<string> firearmRecordNames = await _session.Query<Firearm>()
+                                                                          .Select(f => f.Name)
+                                                                          .ToListAsync();
+                IReadOnlyList<string> sessionFirearmNames = await _session.Query<SimpleRangeSession>()
+                                                                          .Select(s => s.FirearmName)
+                                                                          .ToListAsync();
+
+                FirearmNames = firearmRecordNames.Concat(sessionFirearmNames)
+                                                 .Where(name => !string.IsNullOrWhiteSpace(name))
+                                                 .Select(name => name.Trim())
+                                                 .Distinct(StringComparer.OrdinalIgnoreCase)
+                                                 .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                                                 .ToList();
             }
             catch (Exception e)
             {
