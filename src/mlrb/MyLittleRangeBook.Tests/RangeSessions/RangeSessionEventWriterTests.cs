@@ -5,7 +5,10 @@ using FluentResults;
 using JasperFx.Events.Projections;
 using Microsoft.Data.Sqlite;
 using MyLittleRangeBook.Firearms;
+using MyLittleRangeBook.Recipes;
 using MyLittleRangeBook.RangeSessions;
+using Weasel.Core.Identity;
+using Weasel.Core.Sequences;
 
 namespace MyLittleRangeBook.Tests.RangeSessions
 {
@@ -46,6 +49,20 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                                                                                  ProjectionLifecycle.Inline);
                                                                         opts.Projections.Add<RangeVisitProjection>(
                                                                             ProjectionLifecycle.Inline);
+                                                                        opts.Schema.For<AmmoDescriptionSentence>()
+                                                                            .Metadata(m =>
+                                                                                      {
+                                                                                          m.CreatedAt.Enabled = false;
+                                                                                          m.LastModifiedBy.Enabled = false;
+                                                                                          m.CorrelationId.Enabled = true;
+                                                                                          m.CausationId.Enabled = true;
+                                                                                      })
+                                                                            .Identity(x => x.Id)
+                                                                            .Index(x => x.AmmoDescription)
+                                                                            .IdStrategy(new AmmoDescriptionIdGenerator())
+                                                                            .UseNumericRevisions();
+                                                                        opts.Projections.Add<AmmoDescriptionProjection>(
+                                                                            ProjectionLifecycle.Inline);
                                                                         opts.Schema.For<Firearm>()
                                                                             .UniqueIndex(firearm => firearm.Name)
                                                                             .UseNumericRevisions();
@@ -63,6 +80,12 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                             range_name TEXT PRIMARY KEY NOT NULL,
                             visit_count INTEGER DEFAULT 0 NOT NULL
                         );
+                        CREATE TABLE firearm_ammo_descriptions
+                        (
+                            id TEXT NOT NULL PRIMARY KEY,
+                            firearm_name TEXT NOT NULL,
+                            ammo_description TEXT NOT NULL
+                        );
                         """);
                 }
 
@@ -74,7 +97,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                                                                          "Rifle",
                                                                          "",
                                                                          12,
-                                                                         null,
+                                                                         "match load",
                                                                          null,
                                                                          DateTimeOffset.UtcNow);
 
@@ -87,7 +110,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                                                                             "Rifle",
                                                                             "",
                                                                             8,
-                                                                            "",
+                                                                            "match load",
                                                                             "",
                                                                             DateTimeOffset.UtcNow,
                                                                             DateTimeOffset.UtcNow);
@@ -112,7 +135,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                                                                           "Carbine",
                                                                           "North Range",
                                                                           10,
-                                                                          null,
+                                                                          "match load",
                                                                           null,
                                                                           DateTimeOffset.UtcNow);
 
@@ -125,7 +148,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                                                                              "Carbine",
                                                                              "North Range",
                                                                              15,
-                                                                             "",
+                                                                             "match load",
                                                                              "",
                                                                              DateTimeOffset.UtcNow,
                                                                              DateTimeOffset.UtcNow);
@@ -191,6 +214,17 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                 roundCounts.Select(roundCount => (roundCount.Name, roundCount.RoundCount))
                            .ShouldBe([("Carbine", 32), ("Rifle", 20), ("Shotgun", 0)]);
 
+                IReadOnlyList<AmmoDescriptionRow> ammoDescriptions =
+                    (await connection.QueryAsync<AmmoDescriptionRow>(
+                                                                    """
+                                                                    SELECT firearm_name AS FirearmName,
+                                                                           ammo_description AS AmmoDescription
+                                                                    FROM firearm_ammo_descriptions
+                                                                    ORDER BY firearm_name;
+                                                                    """)).AsList();
+                ammoDescriptions.Select(x => (x.FirearmName, x.AmmoDescription))
+                                .ShouldBe([("Carbine", "match load"), ("Rifle", "match load")]);
+
                 int rangeVisitCount = await connection.ExecuteScalarAsync<int>(
                     "SELECT visit_count FROM range_visit_counts WHERE range_name = @RangeName;",
                     new { RangeName = "North Range" });
@@ -207,6 +241,12 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                     File.Delete(databasePath);
                 }
             }
+        }
+
+        sealed class AmmoDescriptionRow
+        {
+            public string FirearmName { get; set; } = string.Empty;
+            public string AmmoDescription { get; set; } = string.Empty;
         }
     }
 }

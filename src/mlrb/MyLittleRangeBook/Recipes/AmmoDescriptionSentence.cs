@@ -53,42 +53,59 @@ namespace MyLittleRangeBook.Recipes
         public void Project(FirearmUsedAtRange @event, IDocumentSession ops)
         {
             AmmoDescriptionSentence x = Create(@event);
-            ops.QueueSqlCommand(UPSERT_FIREARM_AMMO_DESCRIPTIONS_SQL,
-                                CreateAmmoDescriptionId(@event.FirearmName, x.AmmoDescription),
-                                @event.FirearmName,
-                                x.AmmoDescription);
-            ops.Store(x);
+            Store(x, @event.FirearmName, ops);
         }
 
         public void Project(FirearmUsedAmmo @event, IDocumentSession ops)
         {
             AmmoDescriptionSentence x = Create(@event);
-            ops.QueueSqlCommand(UPSERT_FIREARM_AMMO_DESCRIPTIONS_SQL,
-                                CreateAmmoDescriptionId(@event.FirearmName, x.AmmoDescription),
-                                @event.FirearmName,
-                                x.AmmoDescription);
-            ops.Store(x);
+            Store(x, @event.FirearmName, ops);
         }
 
         public void Project(SimpleRangeSessionCreatedFromGui @event, IDocumentSession ops)
         {
-            string                  id = CreateAmmoDescriptionId(@event.FirearmName, @event.AmmoDescription);
-            AmmoDescriptionSentence x  = new(id, @event.AmmoDescription, @event.CorrelationId, @event.CausationId);
-            ops.QueueSqlCommand(UPSERT_FIREARM_AMMO_DESCRIPTIONS_SQL,
-                                CreateAmmoDescriptionId(@event.FirearmName, x.AmmoDescription),
-                                @event.FirearmName,
-                                x.AmmoDescription);
-            ops.Store(x);
+            if (string.IsNullOrWhiteSpace(@event.AmmoDescription))
+            {
+                return;
+            }
+
+            AmmoDescriptionSentence x = Create(@event.FirearmName,
+                                               @event.AmmoDescription,
+                                               @event.CorrelationId,
+                                               @event.CausationId);
+            Store(x, @event.FirearmName, ops);
         }
+
         public void Project(SimpleRangeSessionCreatedFromCli @event, IDocumentSession ops)
         {
-            string                  id = CreateAmmoDescriptionId(@event.FirearmName, @event.AmmoDescription);
-            AmmoDescriptionSentence x  = new(id, @event.AmmoDescription, @event.CorrelationId, @event.CausationId);
+            if (string.IsNullOrWhiteSpace(@event.AmmoDescription))
+            {
+                return;
+            }
+
+            AmmoDescriptionSentence x = Create(@event.FirearmName,
+                                               @event.AmmoDescription,
+                                               @event.CorrelationId,
+                                               @event.CausationId);
+            Store(x, @event.FirearmName, ops);
+        }
+
+        AmmoDescriptionSentence Create(string firearmName,
+                                       string ammoDescription,
+                                       Guid correlationId,
+                                       Guid causationId) =>
+            new(CreateAmmoDescriptionId(firearmName, ammoDescription),
+                ammoDescription,
+                correlationId,
+                causationId);
+
+        void Store(AmmoDescriptionSentence sentence, string firearmName, IDocumentSession ops)
+        {
             ops.QueueSqlCommand(UPSERT_FIREARM_AMMO_DESCRIPTIONS_SQL,
-                                CreateAmmoDescriptionId(@event.FirearmName, x.AmmoDescription),
-                                @event.FirearmName,
-                                x.AmmoDescription);
-            ops.Store(x);
+                                sentence.Id,
+                                firearmName,
+                                sentence.AmmoDescription);
+            ops.Store(sentence);
         }
     }
 
