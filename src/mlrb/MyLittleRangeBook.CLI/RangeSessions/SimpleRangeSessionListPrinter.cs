@@ -1,33 +1,32 @@
 ﻿using MyLittleRangeBook.Console;
-using MyLittleRangeBook.RangeEvents;
 
 namespace MyLittleRangeBook.RangeSessions
 {
     /// <summary>
-    ///     Prints a list of SimpleRangeEvents to the console.
+    ///     Prints a list of SimpleRangeSessions to the console.
     /// </summary>
-    public interface ISimpleRangeEventListPrinter
+    public interface ISimpleRangeSessionListPrinter
     {
-        Task<ISimpleRangeEventListPrinter> Start();
-        Task<ISimpleRangeEventListPrinter> AddRow(SimpleRangeSession simpleRangeSession);
-        Task<ISimpleRangeEventListPrinter> Finish();
+        Task<ISimpleRangeSessionListPrinter> Start();
+        Task<ISimpleRangeSessionListPrinter> AddRow(SimpleRangeSession simpleRangeSession);
+        Task<ISimpleRangeSessionListPrinter> Finish();
     }
 
-    public class SimpleRangeEventListPrinter : ISimpleRangeEventListPrinter
+    public class SimpleRangeSessionListPrinter : ISimpleRangeSessionListPrinter
     {
         readonly ICliDisplay _cliDisplay;
-        Table? _simpleRangeeventTable;
+        Table? _simpleRangeSessionTable;
 
-        public SimpleRangeEventListPrinter(ICliDisplay cliDisplay)
+        public SimpleRangeSessionListPrinter(ICliDisplay cliDisplay)
         {
             _cliDisplay = cliDisplay;
         }
 
         internal IAnsiConsole Console => _cliDisplay.Console;
 
-        public async Task<ISimpleRangeEventListPrinter> Start()
+        public async Task<ISimpleRangeSessionListPrinter> Start()
         {
-            _simpleRangeeventTable = new Table()
+            _simpleRangeSessionTable = new Table()
                 .Border(TableBorder.DoubleEdge)
                 .ShowRowSeparators()
                 .Expand()
@@ -48,14 +47,14 @@ namespace MyLittleRangeBook.RangeSessions
             return this;
         }
 
-        public async Task<ISimpleRangeEventListPrinter> AddRow(SimpleRangeSession simpleRangeSession)
+        public async Task<ISimpleRangeSessionListPrinter> AddRow(SimpleRangeSession simpleRangeSession)
         {
-            if (_simpleRangeeventTable is null)
+            if (_simpleRangeSessionTable is null)
             {
                 return this;
             }
 
-            _simpleRangeeventTable.AddRow(
+            _simpleRangeSessionTable.AddRow(
                 simpleRangeSession.Id!.ToString(),
                 simpleRangeSession.EventDate.ToString("yyyy-MM-dd"),
                 simpleRangeSession.FirearmName,
@@ -68,19 +67,19 @@ namespace MyLittleRangeBook.RangeSessions
             return this;
         }
 
-        public async Task<ISimpleRangeEventListPrinter> Finish()
+        public async Task<ISimpleRangeSessionListPrinter> Finish()
         {
-            if (_simpleRangeeventTable is null)
+            if (_simpleRangeSessionTable is null)
             {
                 Console.PrintSuccess("Nothing was started.");
             }
             else
             {
-                Console.Write(_simpleRangeeventTable);
+                Console.Write(_simpleRangeSessionTable);
                 Console.PrintSuccess("Finished with list.");
             }
 
-            _simpleRangeeventTable = null;
+            _simpleRangeSessionTable = null;
 
             return this;
         }

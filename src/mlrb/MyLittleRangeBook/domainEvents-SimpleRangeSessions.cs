@@ -1,7 +1,7 @@
 ﻿namespace MyLittleRangeBook
 {
     /// <summary>
-    ///     This event is raised when a "simple range event" is created from the command line.
+    ///     This event is raised when a "simple range session" is created from the command line.
     /// </summary>
     /// <param name="EventDate">
     ///     The date of the event.  Format should be yyyy-MM-dd.  Time is not required.  Will default to
@@ -11,7 +11,7 @@
     /// <param name="RangeName">The unique name of the range.</param>
     /// <param name="RoundsFired"></param>
     /// <param name="AmmoDescription">A text description of the ammo that was used.</param>
-    /// <param name="Notes">A free-format entry of any notes from this range event.</param>
+    /// <param name="Notes">A free-format entry of any notes from this range session.</param>
     public record struct SimpleRangeSessionCreatedFromCli(
         Guid           Id,
         Guid           CorrelationId,
@@ -25,7 +25,7 @@
         DateTimeOffset OccurredUtc);
 
     /// <summary>
-    ///     Raised by the GUI when the user creates a new range event.
+    ///     Raised by the GUI when the user creates a new range session.
     /// </summary>
     /// <param name="EventDate">
     ///     The date of the event.  Format should be yyyy-MM-dd.  Time is not required.  Will default to
@@ -56,7 +56,7 @@
     );
 
     /// <summary>
-    ///     This event is raised when we try to create the "simple range event" from the contents of a ShotView CSV file.
+    ///     This event is raised when we try to create the "simple range session" from the contents of a ShotView CSV file.
     /// </summary>
     /// <param name="FileContents">The contents of the ShotView CSV file.</param>
     /// <param name="FirearmName">The unique name of the firearm used.</param>

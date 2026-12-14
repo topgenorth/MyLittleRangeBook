@@ -15,6 +15,6 @@ FROM events
 WHERE stream_type = 'firearm'
   AND stream_id IN ('5KR60EYQNZVCXGY505M8W9KFYD', '7GX9MA4B0GX469ZXNZ8TM01AET');
 
-DELETE FROM firearms_simple_range_events
+DELETE FROM firearms_simple_range_sessions
 WHERE firearm_id IN ('5KR60EYQNZVCXGY505M8W9KFYD', '7GX9MA4B0GX469ZXNZ8TM01AET');
 COMMIT;

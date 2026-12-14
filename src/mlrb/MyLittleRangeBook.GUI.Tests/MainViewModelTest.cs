@@ -41,7 +41,7 @@ namespace MyLittleRangeBook.GUI.Tests
             Dispatcher.UIThread.RunJobs();
             await Task.Delay(100); // wait some milliseconds to process the I/O operations
 
-            Assert.NotNull(vm.ManageSimpleRangeEventsVM);
+            Assert.NotNull(vm.ManageSimpleRangeSessionsVM);
             Assert.NotNull(vm.SettingsVM);
         */
         }

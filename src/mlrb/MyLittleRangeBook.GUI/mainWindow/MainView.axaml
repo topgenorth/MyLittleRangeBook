@@ -24,7 +24,7 @@
         <!-- The available Items -->
 
         <controls:HamburgerMenu.MenuItems>
-            <controls:HamburgerMenuItem Label="Range Events"
+            <controls:HamburgerMenuItem Label="Range Sessions"
                                         Icon="{DynamicResource PhosphorIcons.CirclesThreePlusThin}"
                                         Tag="{Binding ListSimpleRangeSessionsVm}" />
         </controls:HamburgerMenu.MenuItems>

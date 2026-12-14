@@ -8,7 +8,6 @@ using MyLittleRangeBook.Config;
 using MyLittleRangeBook.Console;
 using MyLittleRangeBook.FIT;
 using MyLittleRangeBook.IO;
-using MyLittleRangeBook.RangeEvents;
 using MyLittleRangeBook.RangeSessions;
 using MyLittleRangeBook.Sqlite;
 using Serilog.Exceptions;
@@ -43,7 +42,7 @@ builder.Services.AddTransient<ICliDisplay, CliDisplay>();
 builder.Services.AddTransient<SimpleAppHeader>();
 builder.Services.AddTransient<ICommandHeaderPrinter, SimpleAppHeaderWithLogging>();
 builder.Services.AddTransient<ISimpleRangeSessionPrinter, SimpleRangeSessionPrinter>();
-builder.Services.AddTransient<ISimpleRangeEventListPrinter, SimpleRangeEventListPrinter>();
+builder.Services.AddTransient<ISimpleRangeSessionListPrinter, SimpleRangeSessionListPrinter>();
 #endregion
 
 builder.Services.AddTransient<IXeroShotSessionParser, XeroShotSessionParser>();

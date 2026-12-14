@@ -2,12 +2,11 @@
 using Fisher;
 using JetBrains.Annotations;
 using MyLittleRangeBook.Console;
-using MyLittleRangeBook.RangeEvents;
 
 namespace MyLittleRangeBook.RangeSessions
 {
-    [RegisterCommands("rangeevents")]
-    public sealed class DisplaySingleRangeEventCommand
+    [RegisterCommands("rangesessions")]
+    public sealed class DisplaySingleRangeSessionCommand
     {
         readonly ICliDisplay _cliDisplay;
         readonly ILogger     _logger;
@@ -15,7 +14,7 @@ namespace MyLittleRangeBook.RangeSessions
         readonly IDocumentSession _session;
 
         // readonly ISimpleRangeSessionService _simpleRangeSessionService;
-        public DisplaySingleRangeEventCommand(ICliDisplay cliDisplay, ILogger logger, IDocumentSession session)
+        public DisplaySingleRangeSessionCommand(ICliDisplay cliDisplay, ILogger logger, IDocumentSession session)
         {
             _cliDisplay = cliDisplay;
             _logger     = logger;
@@ -23,7 +22,7 @@ namespace MyLittleRangeBook.RangeSessions
         }
 
         /// <summary>
-        ///     Display a single range event.
+        ///     Display a single range session.
         /// </summary>
         /// <param name="id"></param>
         /// <param name="quiet">If set to true, then less verbose, single line output.</param>
@@ -31,7 +30,7 @@ namespace MyLittleRangeBook.RangeSessions
         /// <returns></returns>
         [Command("show")]
         [UsedImplicitly]
-        public async Task<int> DisplayOneRangeEvent(string id, bool quiet = false, CancellationToken ct = default)
+        public async Task<int> DisplayOneRangeSession(string id, bool quiet = false, CancellationToken ct = default)
         {
             int returnCode;
 
@@ -41,12 +40,12 @@ namespace MyLittleRangeBook.RangeSessions
             }
             else
             {
-                _cliDisplay.PrintCommandHeader($"Show range event {id}");
+                _cliDisplay.PrintCommandHeader($"Show range session {id}");
             }
 
             if (!Guid.TryParse(id, out Guid eventId))
             {
-                _cliDisplay.PrintFailure("Invalid range event ID.");
+                _cliDisplay.PrintFailure("Invalid range session ID.");
                 return ReturnCodes.FAILURE;
             }
 
@@ -55,14 +54,14 @@ namespace MyLittleRangeBook.RangeSessions
                 SimpleRangeSession? sre = await _session.LoadAsync<SimpleRangeSession>(id, ct);
                 SimpleRangeSessionPrinter2 p = new();
                 p.Print(_cliDisplay.Console, sre!, quiet);
-                _cliDisplay.PrintSuccess("Range event displayed successfully.");
+                _cliDisplay.PrintSuccess("Range session displayed successfully.");
                 returnCode = ReturnCodes.SUCCESS;
             }
             catch (Exception e)
             {
                 returnCode = ReturnCodes.FAILURE;
                 _logger.Error(e, e.Message);
-                _cliDisplay.PrintFailure("An error occurred while displaying the range event.");
+                _cliDisplay.PrintFailure("An error occurred while displaying the range session.");
             }
 
             System.Console.ReadKey();

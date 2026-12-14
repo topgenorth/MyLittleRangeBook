@@ -53,53 +53,53 @@ namespace MyLittleRangeBook.EventSourcing
     }
     #endregion
 
-    #region Firearm/Range Event associations
+    #region Firearm/Range Session associations
     /// <summary>
-    ///     Reason indicating that a firearm has been successfully associated with a range event.
+    ///     Reason indicating that a firearm has been successfully associated with a range session.
     /// </summary>
     /// <param name="firearmId">The ID of the firearm.</param>
-    /// <param name="rangeEventId">The ID of the range event.</param>
-    public class FirearmAssociatedWithRangeEventSuccess(Guid firearmId, Guid rangeEventId)
-        : Success($"Associated firearm {firearmId} to range event {rangeEventId}.")
+    /// <param name="rangeSessionId">The ID of the range session.</param>
+    public class FirearmAssociatedWithRangeSessionSuccess(Guid firearmId, Guid rangeSessionId)
+        : Success($"Associated firearm {firearmId} to range session {rangeSessionId}.")
     {
         public Guid FirearmId    { get; } = firearmId;
-        public Guid RangeEventId { get; } = rangeEventId;
+        public Guid RangeSessionId { get; } = rangeSessionId;
     }
 
     /// <summary>
-    ///     Reason indicating that an error occurred while associating a firearm with a range event.
+    ///     Reason indicating that an error occurred while associating a firearm with a range session.
     /// </summary>
     /// <param name="firearmId">The ID of the firearm.</param>
-    /// <param name="rangeEventId">The ID of the range event.</param>
-    public class FirearmAssociatedToRangeEventError(Guid firearmId, Guid rangeEventId)
-        : Error($"Failed to associate firearm {firearmId} to range event {rangeEventId}.")
+    /// <param name="rangeSessionId">The ID of the range session.</param>
+    public class FirearmAssociatedToRangeSessionError(Guid firearmId, Guid rangeSessionId)
+        : Error($"Failed to associate firearm {firearmId} to range session {rangeSessionId}.")
     {
         public Guid FirearmId    { get; } = firearmId;
-        public Guid RangeEventId { get; } = rangeEventId;
+        public Guid RangeSessionId { get; } = rangeSessionId;
     }
 
     /// <summary>
-    ///     Reason indicating that a firearm has been successfully disassociated from a range event.
+    ///     Reason indicating that a firearm has been successfully disassociated from a range session.
     /// </summary>
     /// <param name="firearmId">The ID of the firearm.</param>
-    /// <param name="rangeEventId">The ID of the range event.</param>
-    public class FirearmDisassociatedFromRangeEventSuccess(Guid firearmId, Guid rangeEventId)
-        : Success($"Dissociated firearm {firearmId} from range event {rangeEventId}.")
+    /// <param name="rangeSessionId">The ID of the range session.</param>
+    public class FirearmDisassociatedFromRangeSessionSuccess(Guid firearmId, Guid rangeSessionId)
+        : Success($"Dissociated firearm {firearmId} from range session {rangeSessionId}.")
     {
         public Guid FirearmId    { get; } = firearmId;
-        public Guid RangeEventId { get; } = rangeEventId;
+        public Guid RangeSessionId { get; } = rangeSessionId;
     }
 
     /// <summary>
-    ///     Reason indicating that an error occurred while disassociating a firearm from a range event.
+    ///     Reason indicating that an error occurred while disassociating a firearm from a range session.
     /// </summary>
     /// <param name="firearmId">The ID of the firearm.</param>
-    /// <param name="rangeEventId">The ID of the range event.</param>
-    public class FirearmDisassociatedFromRangeEventError(Guid firearmId, Guid rangeEventId)
-        : Error($"Failed to disassociate firearm {firearmId} from range event {rangeEventId}.")
+    /// <param name="rangeSessionId">The ID of the range session.</param>
+    public class FirearmDisassociatedFromRangeSessionError(Guid firearmId, Guid rangeSessionId)
+        : Error($"Failed to disassociate firearm {firearmId} from range session {rangeSessionId}.")
     {
         public Guid FirearmId    { get; } = firearmId;
-        public Guid RangeEventId { get; } = rangeEventId;
+        public Guid RangeSessionId { get; } = rangeSessionId;
     }
     #endregion
 

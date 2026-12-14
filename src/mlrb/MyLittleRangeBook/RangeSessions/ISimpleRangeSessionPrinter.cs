@@ -1,11 +1,11 @@
 ﻿using Spectre.Console;
 
-namespace MyLittleRangeBook.RangeEvents
+namespace MyLittleRangeBook.RangeSessions
 {
     public interface ISimpleRangeSessionPrinter
     {
         /// <summary>
-        ///     Will display the single SimpleRangeEvent in the console.
+        ///     Will display the single SimpleRangeSession in the console.
         /// </summary>
         /// <param name="console"></param>
         /// <param name="sre"></param>

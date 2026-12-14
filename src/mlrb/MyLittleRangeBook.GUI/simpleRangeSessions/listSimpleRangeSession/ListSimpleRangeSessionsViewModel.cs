@@ -13,7 +13,7 @@ using DynamicData.Binding;
 using DynamicData.Kernel;
 using Fisher;
 using MyLittleRangeBook.GUI.Messages;
-using MyLittleRangeBook.RangeEvents;
+using MyLittleRangeBook.RangeSessions;
 using SharedControls.Controls;
 using SharedControls.Helper;
 using SharedControls.Services;
@@ -21,8 +21,8 @@ using SharedControls.Services;
 namespace MyLittleRangeBook.GUI.listSimpleRangeSession
 {
     /// <summary>
-    ///     ViewModel for managing the display and manipulation of SimpleRangeEvents.
-    ///     Handles filtering, sorting, CRUD operations, and real-time updates of SimpleRangeEvents.
+    ///     ViewModel for managing the display and manipulation of SimpleRangeSessions.
+    ///     Handles filtering, sorting, CRUD operations, and real-time updates of SimpleRangeSessions.
     ///     Implements reactive data binding using DynamicData for efficient UI updates.
     /// </summary>
     [UnconditionalSuppressMessage("Trimming", "IL2112",
@@ -39,29 +39,32 @@ namespace MyLittleRangeBook.GUI.listSimpleRangeSession
         readonly Func<IDialogParticipant, IDialogService> _dialogServiceFactory;
         readonly ILogger                                  _logger;
         readonly IDocumentSession                         _session;
+        readonly IRangeSessionEventWriter                 _rangeSessionEventWriter;
 
         /// <summary>
-        ///     Source cache for managing ManageSimpleRangeEventsVM instances with reactive updates.
-        ///     Uses the SimpleRangeEvent ID as the key for efficient lookups and updates.
+        ///     Source cache for managing ManageSimpleRangeSessionsVM instances with reactive updates.
+        ///     Uses the SimpleRangeSession ID as the key for efficient lookups and updates.
         /// </summary>
-        readonly SourceCache<SimpleRangeSessionViewModel, Guid> _simpleRangeEventSourceCache = new(x => x.Id);
+        readonly SourceCache<SimpleRangeSessionViewModel, Guid> _simpleRangeSessionSourceCache = new(x => x.Id);
 
         /// <summary>
-        ///     Read-only collection bound to the UI for displaying filtered and sorted SimpleRangeEvents.
+        ///     Read-only collection bound to the UI for displaying filtered and sorted SimpleRangeSessions.
         ///     Automatically updated through the reactive pipeline.
         /// </summary>
-        readonly ReadOnlyObservableCollection<SimpleRangeSessionViewModel> _simpleRangeEvents;
+        readonly ReadOnlyObservableCollection<SimpleRangeSessionViewModel> _simpleRangeSessions;
 
 
         public ListSimpleRangeSessionsViewModel(ILogger logger,
                                                 Func<IDialogParticipant,
                                                     IDialogService> dialogServiceFactory,
-                                                IDocumentSession session)
+                                                IDocumentSession session,
+                                                IRangeSessionEventWriter rangeSessionEventWriter)
         {
             _dialogServiceFactory = dialogServiceFactory;
             _dialogService        = dialogServiceFactory(this);
             _logger               = logger;
             _session              = session;
+            _rangeSessionEventWriter = rangeSessionEventWriter;
 
             // Register for message notifications from other ViewModels
             WeakReferenceMessenger.Default.Register(this);
@@ -107,33 +110,33 @@ namespace MyLittleRangeBook.GUI.listSimpleRangeSession
                .Select(x => x);
 
             // Set up a reactive data pipeline: auto-refresh firearm name changes, apply filters and sorting
-            _simpleRangeEventSourceCache.Connect()
+            _simpleRangeSessionSourceCache.Connect()
                                         .AutoRefresh(
                                                      x => x.FirearmName,
                                                      propertyChangeThrottle: TimeSpan.FromMilliseconds(500))
                                         .Filter(filterByFirearmOrRangeObservable)
                                         .ObserveOn(syncContext)
-                                        .SortAndBind(out _simpleRangeEvents, sortObservable)
+                                        .SortAndBind(out _simpleRangeSessions, sortObservable)
                                         .Subscribe();
 
             // Load initial data from database
-            _ = LoadSimpleRangeEvents();
+            _ = LoadSimpleRangeSessions();
         }
 
         /// <summary>
-        ///     Public property exposing the filtered and sorted SimpleRangeEvents collection for UI binding.
+        ///     Public property exposing the filtered and sorted SimpleRangeSessions collection for UI binding.
         /// </summary>
-        public ReadOnlyObservableCollection<SimpleRangeSessionViewModel> SimpleRangeEvents => _simpleRangeEvents;
+        public ReadOnlyObservableCollection<SimpleRangeSessionViewModel> SimpleRangeSessions => _simpleRangeSessions;
 
         /// <summary>
-        ///     Filter text for searching SimpleRangeEvents by firearm name or ange name.
+        ///     Filter text for searching SimpleRangeSessions by firearm name or ange name.
         ///     Changes trigger reactive filtering with 300ms throttle.
         /// </summary>
         [ObservableProperty]
         public partial string? FilterString { get; set; }
 
         /// <summary>
-        ///     Primary sort expression for SimpleRangeEvents (defaults to Event Date).
+        ///     Primary sort expression for SimpleRangeSessions (defaults to Event Date).
         ///     Changes trigger immediate re-sorting of the displayed items.
         /// </summary>
         [ObservableProperty]
@@ -141,7 +144,7 @@ namespace MyLittleRangeBook.GUI.listSimpleRangeSession
             SimpleRangeSessionsSortExpression.SortBySessionDateExpression;
 
         /// <summary>
-        ///     Secondary sort expression for SimpleRangeEvents (defaults to Firearm Name).
+        ///     Secondary sort expression for SimpleRangeSessions (defaults to Firearm Name).
         ///     Changes trigger immediate re-sorting of the displayed items.
         /// </summary>
         [ObservableProperty]
@@ -149,7 +152,7 @@ namespace MyLittleRangeBook.GUI.listSimpleRangeSession
             SimpleRangeSessionsSortExpression.SortByFirearmNameExpression;
 
         /// <summary>
-        ///     Tertiary sort expression for SimpleRangeEvents (defaults to Range Name).
+        ///     Tertiary sort expression for SimpleRangeSessions (defaults to Range Name).
         ///     Changes trigger immediate re-sorting of the displayed items.
         /// </summary>
         [ObservableProperty]
@@ -157,8 +160,8 @@ namespace MyLittleRangeBook.GUI.listSimpleRangeSession
             SimpleRangeSessionsSortExpression.SortByRangeNameExpression;
 
         [ObservableProperty]
-        [NotifyCanExecuteChangedFor(nameof(DeleteSimpleRangeEventCommand), nameof(EditSimpleRangeEventCommand))]
-        public partial SimpleRangeSessionViewModel? SelectedSimpleRangeEvent { get; set; }
+        [NotifyCanExecuteChangedFor(nameof(DeleteSimpleRangeSessionCommand), nameof(EditSimpleRangeSessionCommand))]
+        public partial SimpleRangeSessionViewModel? SelectedSimpleRangeSession { get; set; }
 
 
         public void Receive(UpdateDataMessage<SimpleRangeSession> message)
@@ -168,13 +171,13 @@ namespace MyLittleRangeBook.GUI.listSimpleRangeSession
             {
                 case UpdateAction.Added:
                 case UpdateAction.Updated:
-                    _simpleRangeEventSourceCache.AddOrUpdate(
+                    _simpleRangeSessionSourceCache.AddOrUpdate(
                                                              updatedEvents
                                                                 .Select(x => new SimpleRangeSessionViewModel(x)));
 
                     break;
                 case UpdateAction.Removed:
-                    _simpleRangeEventSourceCache.Remove(
+                    _simpleRangeSessionSourceCache.Remove(
                                                         updatedEvents.Select(x => new SimpleRangeSessionViewModel(x)));
 
                     break;
@@ -188,34 +191,34 @@ namespace MyLittleRangeBook.GUI.listSimpleRangeSession
                     throw new ArgumentException($"Unknown Update action: {message.Action}");
             }
 
-            _ = RefreshSimpleRangeEventsList();
+            _ = RefreshSimpleRangeSessionsList();
         }
 
         /// <summary>
-        ///     Loads SimpleRangeEvents from the database and populates the source cache.
-        ///     Creates ManageSimpleRangeEventsVM wrappers for each database item.
+        ///     Loads SimpleRangeSessions from the database and populates the source cache.
+        ///     Creates ManageSimpleRangeSessionsVM wrappers for each database item.
         /// </summary>
-        async Task LoadSimpleRangeEvents(CancellationToken cancellationToken = default) =>
-            _simpleRangeEventSourceCache.Clear();
+        async Task LoadSimpleRangeSessions(CancellationToken cancellationToken = default) =>
+            _simpleRangeSessionSourceCache.Clear();
 
         [RelayCommand]
-        async Task AddNewSimpleRangeEventAsync() => await EditSimpleRangeEventAsync(new SimpleRangeSessionViewModel());
+        async Task AddNewSimpleRangeSessionAsync() => await EditSimpleRangeSessionAsync(new SimpleRangeSessionViewModel());
 
-        bool CanEditOrDeleteSimpleRangeEvent(SimpleRangeSessionViewModel? simpleRangeEvent) =>
-            simpleRangeEvent is not null;
+        bool CanEditOrDeleteSimpleRangeSession(SimpleRangeSessionViewModel? simpleRangeSession) =>
+            simpleRangeSession is not null;
 
 
-        [RelayCommand(CanExecute = nameof(CanEditOrDeleteSimpleRangeEvent))]
-        async Task DeleteSimpleRangeEventAsync(SimpleRangeSessionViewModel? simpleRangeEvent,
+        [RelayCommand(CanExecute = nameof(CanEditOrDeleteSimpleRangeSession))]
+        async Task DeleteSimpleRangeSessionAsync(SimpleRangeSessionViewModel? simpleRangeSession,
                                                CancellationToken            cancellationToken = default)
         {
-            if (simpleRangeEvent is null)
+            if (simpleRangeSession is null)
             {
                 return;
             }
 
-            DialogResult result = await this.ShowOverlayDialogAsync<DialogResult>("Delete the Range Event",
-                                      "Are you sure you want to delete this range event?",
+            DialogResult result = await this.ShowOverlayDialogAsync<DialogResult>("Delete the Range Session",
+                                      "Are you sure you want to delete this range session?",
                                       DialogCommands.YesNo);
 
 
@@ -223,26 +226,26 @@ namespace MyLittleRangeBook.GUI.listSimpleRangeSession
             {
                 // await using DapperCommandContext context =
                 //     await DapperCommandContext.NewAsync(_sqliteHelper, cancellationToken, true);
-                // SimpleRangeEvent sre       = simpleRangeEvent.ToSimpleRangeEvent();
+                // SimpleRangeSession sre       = simpleRangeSession.ToSimpleRangeSession();
                 // var              firearmId = MlrbId.FromString(sre.FirearmName);
 
-                // var r = await _simpleRangeEventDataProcessor
-                //     .DeleteSimpleRangeEvent(context, sre)
+                // var r = await _simpleRangeSessionDataProcessor
+                //     .DeleteSimpleRangeSession(context, sre)
                 //     .ConfigureAwait(false);
                 //
                 //
                 // if (r.IsSuccess)
                 // {
-                //     _simpleRangeEventSourceCache.Remove(simpleRangeEvent);
+                //     _simpleRangeSessionSourceCache.Remove(simpleRangeSession);
                 //     await context.CommitAsync().ConfigureAwait(false);
-                //     WeakReferenceMessenger.Default.Send(new UpdateDataMessage<SimpleRangeEvent>(
+                //     WeakReferenceMessenger.Default.Send(new UpdateDataMessage<SimpleRangeSession>(
                 //                                          UpdateAction.Removed, sre));
-                //     _logger.Error("Range event deleted successfully.");
+                //     _logger.Error("Range session deleted successfully.");
                 //
                 // }
                 // else
                 // {
-                //     StringBuilder message = new("Could not delete the range event.");
+                //     StringBuilder message = new("Could not delete the range session.");
                 //     r.Reasons.ForEach(reason => message.AppendLine(reason.Message));
                 //     _logger.Error(message.ToString());
                 //
@@ -251,46 +254,51 @@ namespace MyLittleRangeBook.GUI.listSimpleRangeSession
             }
         }
 
-        [RelayCommand(CanExecute = nameof(CanEditOrDeleteSimpleRangeEvent))]
-        async Task EditSimpleRangeEventAsync(SimpleRangeSessionViewModel? simpleRangeEvent)
+        [RelayCommand(CanExecute = nameof(CanEditOrDeleteSimpleRangeSession))]
+        async Task EditSimpleRangeSessionAsync(SimpleRangeSessionViewModel? simpleRangeSession)
         {
-            if (simpleRangeEvent is null)
+            if (simpleRangeSession is null)
             {
                 return;
             }
 
-            EditSimpleRangeSessionViewModel vm = new(_dialogServiceFactory, _logger, _session, simpleRangeEvent);
+            EditSimpleRangeSessionViewModel vm = new(
+                _dialogServiceFactory,
+                _logger,
+                _session,
+                _rangeSessionEventWriter,
+                simpleRangeSession);
 
             SimpleRangeSessionViewModel? result = await this.ShowOverlayDialogAsync<SimpleRangeSessionViewModel>(
-                                                   simpleRangeEvent.IsNew
-                                                       ? "Add Range Event"
-                                                       : "Edit the Range Event",
+                                                   simpleRangeSession.IsNew
+                                                       ? "Add Range Session"
+                                                       : "Edit the Range Session",
                                                    vm);
 
             if (result != null)
             {
                 // Update the item in the cache
-                _simpleRangeEventSourceCache.AddOrUpdate(result);
+                _simpleRangeSessionSourceCache.AddOrUpdate(result);
             }
         }
 
         [RelayCommand]
-        async Task RefreshSimpleRangeEventsList()
+        async Task RefreshSimpleRangeSessionsList()
         {
-            Guid previousSelectedId = SelectedSimpleRangeEvent.Id;
-            _simpleRangeEventSourceCache.Clear();
-            await LoadSimpleRangeEvents();
+            Guid previousSelectedId = SelectedSimpleRangeSession.Id;
+            _simpleRangeSessionSourceCache.Clear();
+            await LoadSimpleRangeSessions();
 
             Optional<SimpleRangeSessionViewModel> previousEvent =
-                _simpleRangeEventSourceCache.Lookup(previousSelectedId);
+                _simpleRangeSessionSourceCache.Lookup(previousSelectedId);
 
             Dispatcher.UIThread.Post(() =>
-                                         SelectedSimpleRangeEvent =
+                                         SelectedSimpleRangeSession =
                                              previousEvent.HasValue ? previousEvent.Value : null);
         }
 
         /// <summary>
-        ///     Creates a filter function for text-based filtering of SimpleRangeEvents.
+        ///     Creates a filter function for text-based filtering of SimpleRangeSessions.
         ///     Searches in both title and description fields using case-insensitive comparison.
         /// </summary>
         /// <param name="filterText">The text to search for (null/empty shows all items)</param>

@@ -19,7 +19,7 @@ namespace MyLittleRangeBook.GUI
         : ViewModelBase, IDialogParticipant
     {
         /// <summary>
-        ///     The ViewModel that manages the SimpleRangeEvents and CRUD operations.
+        ///     The ViewModel that manages the SimpleRangeSessions and CRUD operations.
         /// </summary>
         public ListSimpleRangeSessionsViewModel ListSimpleRangeSessionsVm { get; set; } = listSimpleRangeSessionsVm;
 

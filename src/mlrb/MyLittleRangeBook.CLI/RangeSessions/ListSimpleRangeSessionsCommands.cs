@@ -5,19 +5,19 @@ using MyLittleRangeBook.Console;
 namespace MyLittleRangeBook.RangeSessions
 {
     /// <summary>
-    ///     This class will display all the simple range events in a table to the console.
+    ///     This class will display all the simple range sessions in a table to the console.
     /// </summary>
-    [RegisterCommands("rangeevents")]
+    [RegisterCommands("rangesessions")]
     [UsedImplicitly]
-    public sealed class ListSimpleRangeEventsCommands
+    public sealed class ListSimpleRangeSessionsCommands
     {
         readonly ICliDisplay                  _cliDisplay;
         readonly ILogger                      _logger;
-        readonly ISimpleRangeEventListPrinter _printer;
+        readonly ISimpleRangeSessionListPrinter _printer;
 
-        public ListSimpleRangeEventsCommands(ICliDisplay                  cliDisplay,
+        public ListSimpleRangeSessionsCommands(ICliDisplay                  cliDisplay,
                                              ILogger                      logger,
-                                             ISimpleRangeEventListPrinter printer)
+                                             ISimpleRangeSessionListPrinter printer)
         {
             _cliDisplay                   = cliDisplay;
             _logger                       = logger;
@@ -25,21 +25,21 @@ namespace MyLittleRangeBook.RangeSessions
         }
 
         /// <summary>
-        ///     List all the range events in the database.
+        ///     List all the range sessions in the database.
         /// </summary>
         /// <param name="cancellationToken"></param>
         /// <returns></returns>
         [Command("list")]
         [UsedImplicitly]
-        public async Task<int> ListRangeEvents(CancellationToken cancellationToken)
+        public async Task<int> ListRangeSessions(CancellationToken cancellationToken)
         {
             throw new NotImplementedException();
             // int returnCode;
-            // _cliDisplay.PrintCommandHeader("List range events.");
-            // Result<IEnumerable<SimpleRangeSession>> rangeEvents = await _simpleRangeSessionService
-            //                                                          .GetSimpleRangeEventsAsync(cancellationToken)
+            // _cliDisplay.PrintCommandHeader("List range sessions.");
+            // Result<IEnumerable<SimpleRangeSession>> rangeSessions = await _simpleRangeSessionService
+            //                                                          .GetSimpleRangeSessionsAsync(cancellationToken)
             //                                                        .ConfigureAwait(false);
-            // if (rangeEvents.IsFailed)
+            // if (rangeSessions.IsFailed)
             // {
             //     _cliDisplay.PrintFailure("Could not retrieve the list.");
             //     _logger.Warning("Failed to retrieve list from database.");
@@ -49,7 +49,7 @@ namespace MyLittleRangeBook.RangeSessions
             // }
             //
             // await _printer.Start().ConfigureAwait(false);
-            // foreach (SimpleRangeSession sre in rangeEvents.Value)
+            // foreach (SimpleRangeSession sre in rangeSessions.Value)
             // {
             //     if (cancellationToken.IsCancellationRequested)
             //     {
