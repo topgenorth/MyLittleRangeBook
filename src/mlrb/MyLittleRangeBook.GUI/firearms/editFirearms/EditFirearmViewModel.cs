@@ -48,8 +48,9 @@ namespace MyLittleRangeBook.GUI
              var f = Item.ToFirearm();
             try
             {
-                SqliteConnection connection = await _sqliteHelper.GetDatabaseConnectionAsync(cancellationToken);
-                var ctx = new DapperCommandContext(connection, null, cancellationToken);
+                await using ScopedSqliteConnection scope =
+                    await _sqliteHelper.GetScopedDatabaseConnectionAsync(cancellationToken);
+                var ctx = new DapperCommandContext(scope, cancellationToken);
                 Result<EntityId> result = await _firearmsDbService.UpsertAsync(ctx, f);
                 if (result.IsSuccess)
                 {

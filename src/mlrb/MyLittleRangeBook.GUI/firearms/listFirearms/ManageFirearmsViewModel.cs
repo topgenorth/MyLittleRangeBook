@@ -195,9 +195,9 @@ namespace MyLittleRangeBook.GUI
             {
                 try
                 {
-                    await using SqliteConnection connection =
-                        await _sqliteHelper.GetDatabaseConnectionAsync(cancellationToken);
-                    DapperCommandContext ctx = new(connection, null, cancellationToken);
+                    await using ScopedSqliteConnection scope =
+                        await _sqliteHelper.GetScopedDatabaseConnectionAsync(cancellationToken);
+                    DapperCommandContext ctx = new(scope, cancellationToken);
                     Result<bool>         r   = await _firearmsDbService.DeleteAsync(firearm.ToFirearm());
                     if (r.IsSuccess)
                     {

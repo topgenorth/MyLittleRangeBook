@@ -1,4 +1,3 @@
-using System.Data;
 using System.Text.Json.Nodes;
 using Dapper;
 using DbUp;
@@ -7,7 +6,6 @@ using DbUp.Engine;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using MyLittleRangeBook.Config;
-using MyLittleRangeBook.Persistence;
 
 namespace MyLittleRangeBook.Sqlite
 {
@@ -15,7 +13,7 @@ namespace MyLittleRangeBook.Sqlite
     ///     A helper class for managing SQLite database connections, initialization, and configuration.
     ///     Provides methods for setting up the database environment, getting connections, and generating connection strings.
     /// </summary>
-    public class SqliteHelper : ISqliteHelper, IDatabaseHelper
+    public class SqliteHelper : ISqliteHelper
     {
         readonly string  _connectionString;
         readonly ILogger _logger;
@@ -44,10 +42,6 @@ namespace MyLittleRangeBook.Sqlite
             }
         }
 
-        [Obsolete("Prefer GetScopedDatabaseConnectionAsync.")]
-        async Task<IDbConnection> IDatabaseHelper.GetDatabaseConnectionAsync(CancellationToken cancellationToken) =>
-            await GetDatabaseConnectionAsync(cancellationToken).ConfigureAwait(false);
-
         /// <summary>
         ///     Creates a new scoped SQLite connection and initializes it for usage.
         /// </summary>
@@ -59,7 +53,7 @@ namespace MyLittleRangeBook.Sqlite
         /// <param name="useTransaction">Specifies whether a transaction should be started with the scoped connection.</param>
         /// <returns>A scoped SQLite connection, optionally with an active transaction.</returns>
         public async Task<ScopedSqliteConnection> GetScopedDatabaseConnectionAsync(CancellationToken cancellationToken =
-                                                                                       default, bool useTransaction = false)
+            default, bool useTransaction = false)
         {
             SqliteConnection connection = new(_connectionString);
             connection.AddFunctions();
@@ -73,27 +67,6 @@ namespace MyLittleRangeBook.Sqlite
 
 
         public string DatabaseFile { get; }
-
-        /// <summary>
-        ///     Creates a new <see cref="SqliteConnection" /> and opens it for usage.
-        /// </summary>
-        /// <remarks>
-        ///     Ensure that the connection is disposed of after use. This will also adds the custom functions nanoid() and
-        ///     utcnow().
-        /// </remarks>
-        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
-        /// <returns>The opened connection.</returns>
-        [Obsolete("Maybe use the GetScopedDatabaseConnectionAsync?", true)]
-        public async Task<SqliteConnection> GetDatabaseConnectionAsync(CancellationToken cancellationToken = default)
-        {
-            SqliteConnection connection = new(_connectionString);
-            connection.AddFunctions();
-            await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
-
-            await InitializeConnectionAsync(connection).ConfigureAwait(false);
-
-            return connection;
-        }
 
         /// <summary>
         /// </summary>
