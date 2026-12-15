@@ -115,7 +115,8 @@
         <!-- The Range Sessions list -->
         <ListBox x:Name="ToDoItemsListBox"
                  ItemsSource="{Binding SimpleRangeSessions}"
-                 SelectedItem="{Binding SelectedSimpleRangeSession }">
+                 SelectedItem="{Binding SelectedSimpleRangeSession }"
+                 DoubleTapped="ToDoItemsListBox_OnDoubleTapped">
             <ListBox.ItemContainerTheme>
                 <ControlTheme TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                     <Setter Property="ContextFlyout" Value="{StaticResource ToDoItemContextMenu}" />

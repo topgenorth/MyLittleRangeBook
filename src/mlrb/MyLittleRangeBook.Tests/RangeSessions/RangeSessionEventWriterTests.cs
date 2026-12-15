@@ -394,10 +394,17 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                     (await writer.UpdateAsync(modifiedEvent)).IsSuccess.ShouldBeTrue();
                 }
 
+                SimpleRangeSessionModifiedFromGui retryEvent = modifiedEvent with
+                {
+                    CausationId = Guid.CreateVersion7(),
+                    OccurredUtc = modifiedEvent.OccurredUtc.AddTicks(1)
+                };
                 await using (IDocumentSession staleUpdateSession = store.IdentitySession())
                 {
                     RangeSessionEventWriter writer = new(staleUpdateSession, Substitute.For<ILogger>());
-                    (await writer.UpdateAsync(modifiedEvent)).IsFailed.ShouldBeTrue();
+                    Result staleUpdateResult = await writer.UpdateAsync(retryEvent);
+                    staleUpdateResult.IsSuccess.ShouldBeTrue(
+                        string.Join(Environment.NewLine, staleUpdateResult.Errors.Select(error => error.Message)));
                 }
 
                 await using IQuerySession query = store.QuerySession();
@@ -406,6 +413,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                     .ToListAsync()).Single();
                 updatedSession.RangeName.ShouldBe("South Range");
                 updatedSession.RoundsFired.ShouldBe(18);
+                updatedSession.Modified.ShouldBe(retryEvent.OccurredUtc);
 
                 await using SqliteConnection countsConnection = new(connectionString);
                 int rifleRoundCount = await countsConnection.ExecuteScalarAsync<int>(

@@ -74,14 +74,14 @@ namespace MyLittleRangeBook.RangeSessions
                     return Result.Fail($"Active range session {rangeSessionEvent.Id} was not found.");
                 }
 
-                if (rangeSession.FirearmName != rangeSessionEvent.PreviousFirearmName
-                    || rangeSession.RangeName != rangeSessionEvent.PreviousRangeName
-                    || rangeSession.RoundsFired != rangeSessionEvent.PreviousRoundsFired)
+                SimpleRangeSessionModifiedFromGui updateEvent = rangeSessionEvent with
                 {
-                    return Result.Fail($"Range session {rangeSessionEvent.Id} changed while it was being edited.");
-                }
+                    PreviousFirearmName = rangeSession.FirearmName,
+                    PreviousRangeName = rangeSession.RangeName,
+                    PreviousRoundsFired = rangeSession.RoundsFired
+                };
 
-                _session.Events.Append(rangeSessionEvent.Id, rangeSessionEvent);
+                _session.Events.Append(updateEvent.Id, updateEvent);
                 await _session.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
                 return Result.Ok();
             }
