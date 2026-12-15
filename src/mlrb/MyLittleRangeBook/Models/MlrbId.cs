@@ -1,46 +1,33 @@
 ﻿using System.Text.Json.Serialization;
-using ByteAether.Ulid;
 
 namespace MyLittleRangeBook.Models
 {
     /// <summary>
-    ///     This is a unique ID value that is sortable by time.
+    ///     A unique ID backed by a UUID version 7 and displayed as a ULID.
     /// </summary>
     [JsonConverter(typeof(MlrbIdJsonConverter))]
     public readonly record struct MlrbId : IComparable<MlrbId>, IEquatable<MlrbId>
     {
-        // --- Constants & Static Fields ---
-        internal static readonly Ulid.GenerationOptions s_defaultOptions = new()
-                                                                           {
-                                                                               Monotonicity = Ulid.GenerationOptions
-                                                                                  .MonotonicityOptions
-                                                                                  .MonotonicIncrement,
-                                                                           };
+        const string ULID_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
-        public static readonly MlrbId Empty = new(Ulid.Empty);
+        public static readonly MlrbId Empty = new(Guid.Empty);
 
-        // --- State ---
-        readonly Ulid _id;
-
-        // --- Constructors ---
-        internal MlrbId(Ulid id) => _id = id;
+        readonly Guid _id;
 
         public MlrbId() : this(Guid.CreateVersion7()) { }
 
-        public MlrbId(Guid guid) : this(Ulid.New(guid.ToByteArray())) { }
+        public MlrbId(Guid guid) => _id = guid;
 
-        public MlrbId(DateTimeOffset dto) : this(Ulid.New(dto, s_defaultOptions)) { }
+        public MlrbId(DateTimeOffset dto) : this(Guid.CreateVersion7(dto)) { }
 
         public MlrbId(byte[] sha256, DateTimeOffset? utcNow = null)
-            : this(Ulid.New(utcNow ?? DateTimeOffset.UtcNow, sha256)) { }
+            : this(CreateDeterministicVersion7(sha256, utcNow ?? DateTimeOffset.UtcNow)) { }
 
-        // --- Properties ---
-        public Ulid           Value                   => _id;
-        public DateTime       DateTimeLocal           => _id.Time.ToLocalTime().DateTime;
-        public DateTimeOffset DateTimeOffset          => _id.Time;
-        public int            CompareTo(MlrbId other) => _id.CompareTo(other._id);
+        public Guid            Value          => _id;
+        public DateTime        DateTimeLocal  => DateTimeOffset.ToLocalTime().DateTime;
+        public DateTimeOffset  DateTimeOffset => System.DateTimeOffset.FromUnixTimeMilliseconds(GetUnixMilliseconds(_id));
+        public int             CompareTo(MlrbId other) => _id.CompareTo(other._id);
 
-        // --- Factory Methods ---
         /// <summary>
         ///     Creates a new <see cref="MlrbId" /> instance based on a given <see cref="DateOnly" /> value.
         /// </summary>
@@ -57,7 +44,7 @@ namespace MyLittleRangeBook.Models
 
             if (timeZone.IsInvalidTime(dt))
             {
-                dt = dt.AddHours(1); // Adjust past DST transition gap
+                dt = dt.AddHours(1);
             }
 
             TimeSpan offset = timeZone.GetUtcOffset(dt);
@@ -70,34 +57,130 @@ namespace MyLittleRangeBook.Models
         public static MlrbId From(DateTime dateTime) => new(new DateTimeOffset(dateTime));
 
         /// <summary>
-        ///     Converts the provided string value into an instance of <see cref="MlrbId" />.
-        ///     If the string is a valid ULID, it is directly converted; otherwise, a deterministic ULID is generated from its
-        ///     SHA-256 hash.
+        ///     Parses a ULID or GUID string into an <see cref="MlrbId" />. Other strings are converted into
+        ///     deterministic IDs using their SHA-256 hash.
         /// </summary>
         public static MlrbId FromString(string? stringValue, DateTimeOffset? dateTimeOffset = null)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(stringValue);
-            if (Ulid.TryParse(stringValue, null, out Ulid parsedUlid))
+            if (TryParseUlid(stringValue, out Guid parsedGuid))
             {
-                return new MlrbId(parsedUlid);
+                return new MlrbId(parsedGuid);
+            }
+
+            if (Guid.TryParse(stringValue, out parsedGuid))
+            {
+                return new MlrbId(parsedGuid);
             }
 
             return DeterministicUlid.MlrbIdFromString(stringValue, null, dateTimeOffset);
         }
 
+        public Guid ToGuid() => _id;
 
-        // --- Conversions & Formatting ---
-        public          byte[] ToByteArray() => _id.ToByteArray();
-        public override string ToString()    => _id.ToString();
+        public string ToUlidString()
+        {
+            Span<byte> bytes = stackalloc byte[16];
+            _id.TryWriteBytes(bytes, bigEndian: true, out _);
 
-        // --- Operators ---
-        public static implicit operator Guid(MlrbId d) => d._id.ToGuid();
+            Span<char> characters = stackalloc char[26];
+            for (int i = 0; i < characters.Length; i++)
+            {
+                int value = 0;
+                for (int bit = 0; bit < 5; bit++)
+                {
+                    int sourceBit = i * 5 + bit - 2;
+                    value <<= 1;
+                    if (sourceBit is >= 0 and < 128)
+                    {
+                        value |= (bytes[sourceBit / 8] >> (7 - sourceBit % 8)) & 1;
+                    }
+                }
 
-        public static implicit operator string(MlrbId d)          => d._id.ToString();
-        public static implicit operator byte[](MlrbId d)          => d._id.ToByteArray();
-        public static implicit operator Ulid(MlrbId   d)          => d._id;
-        public static implicit operator MlrbId(string someString) => FromString(someString);
-        public static implicit operator MlrbId(Ulid   ulid)       => new(ulid);
-        public static explicit operator MlrbId(Guid   guid)       => new(guid);
+                characters[i] = ULID_ALPHABET[value];
+            }
+
+            return new string(characters);
+        }
+
+        public byte[] ToByteArray() => _id.ToByteArray(bigEndian: true);
+
+        public override string ToString() => ToUlidString();
+
+        public static explicit operator Guid(MlrbId id) => id.ToGuid();
+
+        public static explicit operator MlrbId(Guid guid) => new(guid);
+
+        static Guid CreateDeterministicVersion7(byte[] entropy, DateTimeOffset timestamp)
+        {
+            ArgumentNullException.ThrowIfNull(entropy);
+            if (entropy.Length < 16)
+            {
+                throw new ArgumentException("At least 16 bytes of entropy are required.", nameof(entropy));
+            }
+
+            long unixMilliseconds = timestamp.ToUnixTimeMilliseconds();
+            if (unixMilliseconds is < 0 or > 0xFFFFFFFFFFFF)
+            {
+                throw new ArgumentOutOfRangeException(nameof(timestamp), "UUID version 7 timestamps must fit in 48 bits.");
+            }
+
+            Span<byte> bytes = stackalloc byte[16];
+            entropy.AsSpan(0, 16).CopyTo(bytes);
+            bytes[0] = (byte)(unixMilliseconds >> 40);
+            bytes[1] = (byte)(unixMilliseconds >> 32);
+            bytes[2] = (byte)(unixMilliseconds >> 24);
+            bytes[3] = (byte)(unixMilliseconds >> 16);
+            bytes[4] = (byte)(unixMilliseconds >> 8);
+            bytes[5] = (byte)unixMilliseconds;
+            bytes[6] = (byte)((bytes[6] & 0x0F) | 0x70);
+            bytes[8] = (byte)((bytes[8] & 0x3F) | 0x80);
+            return new Guid(bytes, bigEndian: true);
+        }
+
+        static long GetUnixMilliseconds(Guid guid)
+        {
+            Span<byte> bytes = stackalloc byte[16];
+            guid.TryWriteBytes(bytes, bigEndian: true, out _);
+
+            long unixMilliseconds = 0;
+            for (int i = 0; i < 6; i++)
+            {
+                unixMilliseconds = (unixMilliseconds << 8) | bytes[i];
+            }
+
+            return unixMilliseconds;
+        }
+
+        static bool TryParseUlid(string value, out Guid guid)
+        {
+            guid = Guid.Empty;
+            if (value.Length != 26)
+            {
+                return false;
+            }
+
+            Span<byte> bytes = stackalloc byte[16];
+            for (int i = 0; i < value.Length; i++)
+            {
+                int ulidDigit = ULID_ALPHABET.IndexOf(char.ToUpperInvariant(value[i]));
+                if (ulidDigit < 0 || (i == 0 && ulidDigit > 7))
+                {
+                    return false;
+                }
+
+                for (int bit = 0; bit < 5; bit++)
+                {
+                    int destinationBit = i * 5 + bit - 2;
+                    if (destinationBit >= 0 && (ulidDigit & (1 << (4 - bit))) != 0)
+                    {
+                        bytes[destinationBit / 8] |= (byte)(1 << (7 - destinationBit % 8));
+                    }
+                }
+            }
+
+            guid = new Guid(bytes, bigEndian: true);
+            return true;
+        }
     }
 }

@@ -10,9 +10,9 @@ namespace MyLittleRangeBook.Models
     {
         public override MlrbId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
-            string ulidString = reader.GetString() ?? throw new JsonException("Expected a string value for MlrbId.");
+            string idString = reader.GetString() ?? throw new JsonException("Expected a string value for MlrbId.");
 
-            return MlrbId.FromString(ulidString);
+            return MlrbId.FromString(idString);
         }
 
         public override void Write(Utf8JsonWriter writer, MlrbId value, JsonSerializerOptions options) =>

@@ -1,5 +1,4 @@
 ﻿using System.Text.Json;
-using ByteAether.Ulid;
 using MyLittleRangeBook.Persistence;
 
 namespace MyLittleRangeBook.Models
@@ -20,10 +19,53 @@ namespace MyLittleRangeBook.Models
         [Fact]
         public void FromEntityId_creates_a_valid_MlrbId()
         {
-            MlrbId mlrbid = new MlrbId();
+            MlrbId mlrbid = new();
 
             Assert.NotEqual(MlrbId.Empty, mlrbid);
-            Assert.True(Ulid.IsValid(mlrbid.ToString()));
+            Assert.Equal(26, mlrbid.ToUlidString().Length);
+            Assert.Equal(mlrbid.ToGuid(), (Guid)mlrbid);
+            Assert.Equal(mlrbid, (MlrbId)mlrbid.ToGuid());
+        }
+
+        [Fact]
+        public void ToUlidString_uses_standard_ULID_encoding_for_GUID_bytes()
+        {
+            MlrbId id = new(Guid.Parse("01890f3e-7c00-7000-8000-000000000000"));
+
+            Assert.Equal("01H47KWZ00E008000000000000", id.ToUlidString());
+            Assert.Equal(id.ToGuid(), MlrbId.FromString(id.ToUlidString()).ToGuid());
+        }
+
+        [Fact]
+        public void DateTimeOffset_is_read_from_the_GUID_v7_timestamp()
+        {
+            DateTimeOffset timestamp = new(2026, 12, 14, 20, 0, 0, TimeSpan.Zero);
+            MlrbId id = new(Guid.CreateVersion7(timestamp));
+
+            Assert.Equal(timestamp.ToUnixTimeMilliseconds(), id.DateTimeOffset.ToUnixTimeMilliseconds());
+        }
+
+        [Fact]
+        public void FromString_without_a_timestamp_is_deterministic_and_returns_UUID_v7()
+        {
+            MlrbId first = MlrbId.FromString("repeatable");
+            MlrbId second = MlrbId.FromString("repeatable");
+
+            Assert.Equal(first, second);
+            Assert.Equal('7', first.ToGuid().ToString("D")[14]);
+            Assert.True("89ab".Contains(first.ToGuid().ToString("D")[19]));
+            Assert.Equal(DateTimeOffset.UnixEpoch, first.DateTimeOffset);
+        }
+
+        [Fact]
+        public void FromString_with_a_timestamp_is_deterministic_for_that_timestamp()
+        {
+            DateTimeOffset timestamp = new(2026, 12, 14, 20, 0, 0, TimeSpan.Zero);
+            MlrbId first = MlrbId.FromString("repeatable", timestamp);
+            MlrbId second = MlrbId.FromString("repeatable", timestamp);
+
+            Assert.Equal(first, second);
+            Assert.Equal(timestamp.ToUnixTimeMilliseconds(), first.DateTimeOffset.ToUnixTimeMilliseconds());
         }
 
         [Fact]

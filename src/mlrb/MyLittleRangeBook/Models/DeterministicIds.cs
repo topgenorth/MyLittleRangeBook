@@ -4,9 +4,7 @@ using System.Text;
 namespace MyLittleRangeBook.Models
 {
     /// <summary>
-    ///     Provides methods to create deterministic ULIDs (Universally Unique Lexicographically Sortable Identifiers).
-    ///     This static class leverages hashing and timestamp-based generation mechanisms
-    ///     to create identifiers that are both reproducible and conform to specified versioning standards like Guid V7.
+    ///     Provides methods to create deterministic <see cref="MlrbId" /> values from input strings.
     /// </summary>
     public static class DeterministicUlid
     {
@@ -51,7 +49,7 @@ namespace MyLittleRangeBook.Models
         /// </summary>
         /// <param name="value"></param>
         /// <param name="namespace">This is used to help reduce collisions.  The value will be "scoped" to a particular namespace.</param>
-        /// <param name="dateTimeOffset">If missing then DateTimeOffset.UtcNow will be used.</param>
+        /// <param name="dateTimeOffset">If missing, the Unix epoch is used as a fixed timestamp.</param>
         /// <returns></returns>
         public static MlrbId MlrbIdFromString(string          value,
                                               string?         @namespace     = null,
@@ -68,7 +66,7 @@ namespace MyLittleRangeBook.Models
             }
 
             byte[] bytes = GetBytes(category, value);
-            return new MlrbId(bytes, dateTimeOffset ?? DateTimeOffset.UtcNow);
+            return new MlrbId(bytes, dateTimeOffset ?? DateTimeOffset.UnixEpoch);
         }
 
         /// <summary>
@@ -81,8 +79,8 @@ namespace MyLittleRangeBook.Models
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(firearmName);
             string s  = $"mlrb.firearm.{firearmName.Trim().ToLower()}";
-            MlrbId id = MlrbId.FromString(s, DateTimeOffset.UtcNow);
-            return id;
+            MlrbId id = MlrbId.FromString(s);
+            return id.ToGuid();
         }
 
         /// <summary>

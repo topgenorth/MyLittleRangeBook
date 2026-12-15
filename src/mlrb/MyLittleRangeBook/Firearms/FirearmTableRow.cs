@@ -7,7 +7,7 @@ namespace MyLittleRangeBook.Firearms
         public FirearmTableRow(string firearmName)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(firearmName);
-            Id   = MlrbId.FromString(firearmName);
+            Id   = MlrbId.FromString(firearmName).ToGuid();
             Name = firearmName;
         }
 
@@ -20,7 +20,7 @@ namespace MyLittleRangeBook.Firearms
         /// <summary>
         ///     An id to uniquely identify the Firearm. Will be null for a new entity. Should be same as stream id.
         /// </summary>
-        public Guid Id { get; set; } = new MlrbId();
+        public Guid Id { get; set; } = new MlrbId().ToGuid();
 
         /// <summary>
         ///     The common name of the Firearm.

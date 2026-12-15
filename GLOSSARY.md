@@ -13,3 +13,8 @@ An occurrence that records the creation of a range session and the channel throu
 
 **Creation source**:
 The interface through which a range session was recorded, such as the graphical application or command line.
+
+## Identity
+
+**MLRB ID**:
+A single identity for an MLRB record across the application and connected systems, with human-readable and integration-compatible representations.

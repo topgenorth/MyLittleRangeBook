@@ -20,7 +20,9 @@ namespace MyLittleRangeBook.Sqlite
         public override MlrbId Parse(object value)
         {
             string? str = value.ToString();
-            return string.IsNullOrWhiteSpace(str) ? throw new InvalidCastException($"Cannot convert value to a MlrbId: {value}") : new MlrbId(str!);
+            return string.IsNullOrWhiteSpace(str)
+                       ? throw new InvalidCastException($"Cannot convert value to a MlrbId: {value}")
+                       : MlrbId.FromString(str);
         }
     }
     /// <summary>

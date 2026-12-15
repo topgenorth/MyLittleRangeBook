@@ -1,4 +1,3 @@
-using ByteAether.Ulid;
 using CommunityToolkit.HighPerformance;
 using Dynastream.Fit;
 using FluentResults;
@@ -294,7 +293,7 @@ namespace MyLittleRangeBook.FIT
         }
 
         static ShotSession CreateShotSession(DateTimeOffset timeCreated) =>
-            new(Ulid.New(timeCreated).ToString())
+            new(Guid.CreateVersion7(timeCreated).ToString())
             {
                 TimeCreated = timeCreated,
             };

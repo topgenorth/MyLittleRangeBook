@@ -39,14 +39,14 @@ namespace MyLittleRangeBook.Recipes
         /// <summary>
         ///     Creates a unique ID for an ammo description based on its name and the firearm it's associated with.
         /// </summary>
-        /// <remarks>All of these are assumed to be created at DateTimeOffset.MinValue.</remarks>
+        /// <remarks>These IDs use the Unix epoch as a fixed UUID v7 timestamp.</remarks>
         /// <param name="firearmName"></param>
         /// <param name="ammoDescription"></param>
         /// <returns></returns>
         string CreateAmmoDescriptionId(string firearmName, string ammoDescription)
         {
             string s  = $"{firearmName}->{ammoDescription}";
-            string id = MlrbId.FromString(s, DateTimeOffset.MinValue);
+            string id = MlrbId.FromString(s, DateTimeOffset.UnixEpoch).ToUlidString();
             return id;
         }
 
@@ -113,13 +113,14 @@ namespace MyLittleRangeBook.Recipes
     public class AmmoDescriptionIdGenerator : IIdentification<AmmoDescriptionSentence, string>
     {
         const  string NAMESPACE = "ammo-description";
-        public string Identity(AmmoDescriptionSentence document) => DeterministicUlid.MlrbIdFromString(document.Id, NAMESPACE);
+        public string Identity(AmmoDescriptionSentence document) =>
+            DeterministicUlid.MlrbIdFromString(document.Id, NAMESPACE).ToUlidString();
 
         public string AssignIfMissing(AmmoDescriptionSentence document, ISequenceSource sequences)
         {
             if (string.IsNullOrWhiteSpace(document.Id))
             {
-                return DeterministicUlid.MlrbIdFromString(document.AmmoDescription, NAMESPACE);
+                return DeterministicUlid.MlrbIdFromString(document.AmmoDescription, NAMESPACE).ToUlidString();
             }
 
             return document.Id;
