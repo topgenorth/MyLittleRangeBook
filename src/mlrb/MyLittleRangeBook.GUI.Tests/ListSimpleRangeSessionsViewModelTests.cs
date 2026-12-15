@@ -28,10 +28,15 @@ namespace MyLittleRangeBook.GUI.Tests
                     new(new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero));
                 SimpleRangeSession newerSession =
                     new(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+                SimpleRangeSession deletedSession = new(new DateTimeOffset(2025, 6, 1, 0, 0, 0, TimeSpan.Zero))
+                {
+                    IsActive = false
+                };
                 await using (IDocumentSession seedSession = store.IdentitySession())
                 {
                     seedSession.Store(olderSession);
                     seedSession.Store(newerSession);
+                    seedSession.Store(deletedSession);
                     await seedSession.SaveChangesAsync(TestContext.Current.CancellationToken);
                 }
 
@@ -48,6 +53,7 @@ namespace MyLittleRangeBook.GUI.Tests
                 Assert.Equal(
                     new[] { newerSession.Id, olderSession.Id },
                     viewModel.SimpleRangeSessions.Select(x => x.Id));
+                Assert.DoesNotContain(deletedSession.Id, viewModel.SimpleRangeSessions.Select(x => x.Id));
             }
             finally
             {

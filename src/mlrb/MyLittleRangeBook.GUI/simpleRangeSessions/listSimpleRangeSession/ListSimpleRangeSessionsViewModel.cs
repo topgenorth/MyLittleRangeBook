@@ -14,6 +14,7 @@ using DynamicData.Binding;
 using DynamicData.Kernel;
 using Fisher;
 using Fisher.Linq;
+using FluentResults;
 using MyLittleRangeBook.GUI.Messages;
 using MyLittleRangeBook.RangeSessions;
 using SharedControls.Controls;
@@ -208,6 +209,7 @@ namespace MyLittleRangeBook.GUI.listSimpleRangeSession
             _simpleRangeSessionSourceCache.Clear();
 
             IReadOnlyList<SimpleRangeSession> rangeSessions = await _session.Query<SimpleRangeSession>()
+                                                                           .Where(x => x.IsActive)
                                                                            .OrderByDescending(x => x.EventDate)
                                                                            .ToListAsync(cancellationToken);
 
@@ -239,33 +241,29 @@ namespace MyLittleRangeBook.GUI.listSimpleRangeSession
 
             if (result == DialogResult.Yes)
             {
-                // await using DapperCommandContext context =
-                //     await DapperCommandContext.NewAsync(_sqliteHelper, cancellationToken, true);
-                // SimpleRangeSession sre       = simpleRangeSession.ToSimpleRangeSession();
-                // var              firearmId = MlrbId.FromString(sre.FirearmName);
+                Result deleteResult = await _rangeSessionEventWriter.DeleteAsync(
+                    simpleRangeSession.Id,
+                    cancellationToken);
+                if (deleteResult.IsFailed)
+                {
+                    string errorMessage = string.Join(
+                        Environment.NewLine,
+                        deleteResult.Errors.Select(error => error.Message));
+                    _logger.Error("Could not delete range session {RangeSessionId}: {Errors}",
+                                  simpleRangeSession.Id,
+                                  errorMessage);
+                    await this.ShowOverlayDialogAsync<DialogResult>(
+                        "Error",
+                        errorMessage,
+                        DialogCommands.Ok);
+                    return;
+                }
 
-                // var r = await _simpleRangeSessionDataProcessor
-                //     .DeleteSimpleRangeSession(context, sre)
-                //     .ConfigureAwait(false);
-                //
-                //
-                // if (r.IsSuccess)
-                // {
-                //     _simpleRangeSessionSourceCache.Remove(simpleRangeSession);
-                //     await context.CommitAsync().ConfigureAwait(false);
-                //     WeakReferenceMessenger.Default.Send(new UpdateDataMessage<SimpleRangeSession>(
-                //                                          UpdateAction.Removed, sre));
-                //     _logger.Error("Range session deleted successfully.");
-                //
-                // }
-                // else
-                // {
-                //     StringBuilder message = new("Could not delete the range session.");
-                //     r.Reasons.ForEach(reason => message.AppendLine(reason.Message));
-                //     _logger.Error(message.ToString());
-                //
-                //     await context.RollbackAsync().ConfigureAwait(false);
-                // }
+                _simpleRangeSessionSourceCache.Remove(simpleRangeSession);
+                if (SelectedSimpleRangeSession?.Id == simpleRangeSession.Id)
+                {
+                    SelectedSimpleRangeSession = null;
+                }
             }
         }
 
