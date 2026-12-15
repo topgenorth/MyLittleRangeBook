@@ -32,24 +32,25 @@ namespace MyLittleRangeBook.Firearms
         public Task<Result<MlrbId>> UpsertAsync(FirearmTableRow firearmTableRow) => throw new NotImplementedException();
 
 
-
         /// <summary>
-        /// Adds a new reloading recipe to the specified firearm's event stream.
+        ///     Adds a new reloading recipe to the specified firearm's event stream.
         /// </summary>
         /// <param name="firearmName">The name of the firearm to which the recipe is being added.</param>
         /// <param name="cartridgeName">The name of the cartridge used in the recipe.</param>
         /// <param name="ammoDescription">A description of the ammunition used in the recipe.</param>
         /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
-        /// <returns>A <see cref="Result"/> representing the outcome of the operation.</returns>
+        /// <returns>A <see cref="Result" /> representing the outcome of the operation.</returns>
         public async Task<Result> AddNewRecipe(string firearmName, string cartridgeName, string ammoDescription,
                                                CancellationToken cancellationToken = default)
         {
-            var r = await FetchStreamIdForFirearm(firearmName, cancellationToken);
+            Result<Guid> r = await FetchStreamIdForFirearm(firearmName, cancellationToken);
             if (r.IsFailed)
             {
                 return Result.Fail(r.Errors);
             }
-            var e = new NewReloadingRecipeForFirearm(Guid.NewGuid(), firearmName, cartridgeName, ammoDescription, DateTimeOffset.UtcNow);
+
+            NewReloadingRecipeForFirearm e = new(Guid.NewGuid(), firearmName, cartridgeName, ammoDescription,
+                                                 DateTimeOffset.UtcNow);
 
             _session.Events.Append(r.Value, e);
             await _session.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -63,7 +64,7 @@ namespace MyLittleRangeBook.Firearms
         /// <param name="cancellationToken"></param>
         /// <returns></returns>
         public async Task<Result<Guid>> FetchStreamIdForFirearm(string            firearmName,
-                                                         CancellationToken cancellationToken)
+                                                                CancellationToken cancellationToken)
         {
             Guid firearmId;
             bool create = false;
@@ -71,7 +72,7 @@ namespace MyLittleRangeBook.Firearms
             {
                 IEventStream<Firearm> stream =
                     await _session.Events.FetchForWritingByNaturalKey<Firearm, string>(firearmName,
-                             cancellationToken);
+                        cancellationToken);
                 firearmId = stream.Id;
             }
             catch (UnknownNaturalKeyException)

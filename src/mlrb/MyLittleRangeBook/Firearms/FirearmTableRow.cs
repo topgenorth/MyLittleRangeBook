@@ -14,8 +14,7 @@ namespace MyLittleRangeBook.Firearms
         /// <summary>
         ///     prefer to use to firearmName constructor.
         /// </summary>
-        public FirearmTableRow()
-        {}
+        public FirearmTableRow() { }
 
         /// <summary>
         ///     An id to uniquely identify the Firearm. Will be null for a new entity. Should be same as stream id.
@@ -48,10 +47,7 @@ namespace MyLittleRangeBook.Firearms
         /// <param name="name">The name of the firearm. Must not be null, empty, or whitespace.</param>
         /// <returns>A new <see cref="FirearmTableRow" /> instance with the specified name and an ID generated from the name.</returns>
         /// <exception cref="ArgumentException">Thrown when the <paramref name="name" /> is null, empty, or whitespace.</exception>
-        public static FirearmTableRow New(string name)
-        {
-            return new FirearmTableRow(name);
-        }
+        public static FirearmTableRow New(string name) => new(name);
 
         public override string ToString() => $"{Id} {Name}";
     }

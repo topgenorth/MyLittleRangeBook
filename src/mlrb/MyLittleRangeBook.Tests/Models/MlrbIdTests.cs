@@ -1,5 +1,6 @@
 ﻿using System.Text.Json;
 using MyLittleRangeBook.Persistence;
+using Weasel.Core.Sequences;
 
 namespace MyLittleRangeBook.Models
 {
@@ -83,6 +84,21 @@ namespace MyLittleRangeBook.Models
 
             Assert.Equal(first, second);
             Assert.Equal(timestamp.ToUnixTimeMilliseconds(), first.DateTimeOffset.ToUnixTimeMilliseconds());
+        }
+
+        [Fact]
+        public void MlrbId_identification_returns_existing_guid_and_generates_guid_v7_when_empty()
+        {
+            MlrbIdIdentification identification = new();
+            ISequenceSource sequences = Substitute.For<ISequenceSource>();
+            Guid existingGuid = Guid.CreateVersion7();
+
+            Assert.Equal(existingGuid, identification.Identity(new MlrbId(existingGuid)));
+            Assert.Equal(existingGuid, identification.AssignIfMissing(new MlrbId(existingGuid), sequences));
+
+            Guid generatedGuid = identification.AssignIfMissing(MlrbId.Empty, sequences);
+            Assert.NotEqual(Guid.Empty, generatedGuid);
+            Assert.Equal('7', generatedGuid.ToString("D")[14]);
         }
 
         [Fact]

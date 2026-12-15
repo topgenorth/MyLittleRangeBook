@@ -1,34 +1,16 @@
 ﻿using System.Text;
-using JasperFx;
 using JasperFx.Events.Aggregation;
 using MyLittleRangeBook.Models;
-using Weasel.Core.Identity;
-using Weasel.Core.Sequences;
 
 namespace MyLittleRangeBook.Firearms
 {
-    // public class FirearmIdGenerator : IIdentification<Firearm, string>
-    // {
-    //     const  string NAMESPACE = "firearm";
-    //     public string Identity(Firearm document) => DeterministicUlid.MlrbIdFromString(document.Id, NAMESPACE);
-    //
-    //     public string AssignIfMissing(Firearm document, ISequenceSource sequences)
-    //     {
-    //         if (string.IsNullOrWhiteSpace(document.Id))
-    //         {
-    //             return DeterministicUlid.MlrbIdFromString(document.Name, NAMESPACE);
-    //         }
-    //
-    //         return document.Id;
-    //     }
-    // }
 
     public class Firearm
     {
         /// <summary>
         ///     Represents the unique identifier for a firearm entity.
         /// </summary>
-        public Guid Id            { get; set; } = Guid.Empty;
+        public Guid Id { get; set; } = Guid.Empty;
 
         public Guid CorrelationId { get; set; } = Guid.Empty;
         public Guid CausationId   { get; set; } = Guid.Empty;
