@@ -145,8 +145,30 @@ namespace MyLittleRangeBook.GUI
                     DateTimeOffset.UtcNow);
                 events.Add(e);
             }
+            else if (DateOnly.FromDateTime(EventDate) != DateOnly.FromDateTime(_originalEventDate)
+                     || !string.Equals(FirearmName.Trim(), _originalFirearm.Trim(), StringComparison.Ordinal)
+                     || !string.Equals(RangeName.Trim(), _originalRange.Trim(), StringComparison.Ordinal)
+                     || RoundsFired != _originalRoundCount
+                     || !string.Equals(AmmoDescription.Trim(), _originalAmmoDescription.Trim(), StringComparison.Ordinal)
+                     || !string.Equals(Notes.Trim(), _originalNotes.Trim(), StringComparison.Ordinal))
+            {
+                SimpleRangeSessionModifiedFromGui e = new(
+                    Id,
+                    _correlationId,
+                    Guid.CreateVersion7(),
+                    DateOnly.FromDateTime(EventDate),
+                    _originalFirearm,
+                    _originalRange,
+                    _originalRoundCount,
+                    FirearmName.Trim(),
+                    RangeName.Trim(),
+                    RoundsFired,
+                    AmmoDescription.Trim(),
+                    Notes.Trim(),
+                    DateTimeOffset.UtcNow);
+                events.Add(e);
+            }
 
-            // TODO [TO20261005]
             return events;
         }
     }

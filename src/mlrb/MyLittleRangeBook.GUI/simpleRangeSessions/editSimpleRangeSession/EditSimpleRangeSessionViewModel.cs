@@ -218,12 +218,26 @@ namespace MyLittleRangeBook.GUI
                             return;
                         }
 
+                        Item.Modified = rangeSessionEvent.OccurredUtc;
                         _dialogService.ReturnResultFromOverlayDialog(Item);
                     }
                     else
                     {
-                        _session.Events.Append(Item.Id, events);
-                        await _session.SaveChangesAsync(cancellationToken);
+                        SimpleRangeSessionModifiedFromGui rangeSessionEvent =
+                            (SimpleRangeSessionModifiedFromGui)events[0];
+                        Result result = await _rangeSessionEventWriter
+                            .UpdateAsync(rangeSessionEvent, cancellationToken);
+                        if (result.IsFailed)
+                        {
+                            _logger.Error("Could not update the simple range session: {Errors}", result.Errors);
+                            await _dialogService.ShowOverlayDialogAsync<DialogResult>(
+                                "Error",
+                                string.Join(Environment.NewLine, result.Errors.Select(error => error.Message)),
+                                DialogCommands.Ok);
+                            return;
+                        }
+
+                        _dialogService.ReturnResultFromOverlayDialog(Item);
                     }
                 }
                 else

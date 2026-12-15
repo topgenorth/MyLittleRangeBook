@@ -134,6 +134,42 @@ namespace MyLittleRangeBook.GUI.Tests
         }
 
         [Fact]
+        public async Task SaveAsync_WhenEditing_UpdatesEventStreamAndReturnsItem()
+        {
+            SimpleRangeSessionViewModel item = new(new SimpleRangeSession(new DateTime(2026, 12, 13))
+            {
+                Id = Guid.CreateVersion7(),
+                FirearmName = "Rifle",
+                RangeName = "North Range",
+                RoundsFired = 12
+            })
+            {
+                RangeName = "South Range",
+                RoundsFired = 18
+            };
+            IRangeSessionEventWriter eventWriter = Substitute.For<IRangeSessionEventWriter>();
+            eventWriter.UpdateAsync(
+                    Arg.Any<SimpleRangeSessionModifiedFromGui>(),
+                    Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult(Result.Ok()));
+            IDialogService dialogService = Substitute.For<IDialogService>();
+            EditSimpleRangeSessionViewModel viewModel =
+                CreateViewModel(item, eventWriter, dialogService);
+
+            await viewModel.SaveCommand.ExecuteAsync(null);
+
+            await eventWriter.Received(1).UpdateAsync(
+                Arg.Is<SimpleRangeSessionModifiedFromGui>(rangeSessionEvent =>
+                    rangeSessionEvent.Id == item.Id
+                    && rangeSessionEvent.PreviousRangeName == "North Range"
+                    && rangeSessionEvent.PreviousRoundsFired == 12
+                    && rangeSessionEvent.RangeName == "South Range"
+                    && rangeSessionEvent.RoundsFired == 18),
+                Arg.Any<CancellationToken>());
+            dialogService.Received(1).ReturnResultFromOverlayDialog(item);
+        }
+
+        [Fact]
         public void NewRangeSession_AllowsNoRangeAndEnforcesRoundBounds()
         {
             SimpleRangeSessionViewModel item = NewRangeSession();

@@ -8,6 +8,9 @@ namespace MyLittleRangeBook.RangeSessions
         Task<Result> CreateAsync(SimpleRangeSessionCreatedFromGui rangeSessionEvent,
                                  CancellationToken cancellationToken = default);
 
+        Task<Result> UpdateAsync(SimpleRangeSessionModifiedFromGui rangeSessionEvent,
+                                 CancellationToken cancellationToken = default);
+
         Task<Result> DeleteAsync(Guid rangeSessionId, CancellationToken cancellationToken = default);
 
         Task<Result> CreateAsync(IEnumerable<SimpleRangeSessionCreatedFromCli> rangeSessionEvents,

@@ -49,6 +49,53 @@ namespace MyLittleRangeBook.RangeSessions
             }
         }
 
+        public async Task<Result> UpdateAsync(SimpleRangeSessionModifiedFromGui rangeSessionEvent,
+                                              CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrWhiteSpace(rangeSessionEvent.FirearmName))
+            {
+                return Result.Fail("A firearm name is required.");
+            }
+
+            if (rangeSessionEvent.RoundsFired < 0)
+            {
+                return Result.Fail("Rounds fired must be zero or greater.");
+            }
+
+            try
+            {
+                IReadOnlyList<SimpleRangeSession> rangeSessions = await _session.Query<SimpleRangeSession>()
+                    .Where(x => x.Id == rangeSessionEvent.Id)
+                    .ToListAsync(cancellationToken)
+                    .ConfigureAwait(false);
+                SimpleRangeSession? rangeSession = rangeSessions.SingleOrDefault();
+                if (rangeSession is null || !rangeSession.IsActive)
+                {
+                    return Result.Fail($"Active range session {rangeSessionEvent.Id} was not found.");
+                }
+
+                if (rangeSession.FirearmName != rangeSessionEvent.PreviousFirearmName
+                    || rangeSession.RangeName != rangeSessionEvent.PreviousRangeName
+                    || rangeSession.RoundsFired != rangeSessionEvent.PreviousRoundsFired)
+                {
+                    return Result.Fail($"Range session {rangeSessionEvent.Id} changed while it was being edited.");
+                }
+
+                _session.Events.Append(rangeSessionEvent.Id, rangeSessionEvent);
+                await _session.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                return Result.Ok();
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.Error(ex, "Failed to update range session {RangeSessionId}.", rangeSessionEvent.Id);
+                return Result.Fail(ex.ToError());
+            }
+        }
+
         public async Task<Result> DeleteAsync(Guid rangeSessionId, CancellationToken cancellationToken = default)
         {
             try

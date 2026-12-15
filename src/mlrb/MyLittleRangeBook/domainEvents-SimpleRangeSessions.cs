@@ -73,6 +73,25 @@ namespace MyLittleRangeBook
         DateTimeOffset OccurredUtc);
 
     /// <summary>
+    ///     Raised by the GUI when an existing range session is modified.
+    /// </summary>
+    public record struct SimpleRangeSessionModifiedFromGui(
+        Guid           Id,
+        Guid           CorrelationId,
+        Guid           CausationId,
+        [property: JsonConverter(typeof(SimpleRangeSessionEventDateOnlyJsonConverter))]
+        DateOnly       EventDate,
+        string         PreviousFirearmName,
+        string         PreviousRangeName,
+        int            PreviousRoundsFired,
+        string         FirearmName,
+        string         RangeName,
+        int            RoundsFired,
+        string?        AmmoDescription,
+        string?        Notes,
+        DateTimeOffset OccurredUtc);
+
+    /// <summary>
     ///     Raised by the GUI when a range session is deleted.
     /// </summary>
     public record struct SimpleRangeSessionDeletedFromGui(

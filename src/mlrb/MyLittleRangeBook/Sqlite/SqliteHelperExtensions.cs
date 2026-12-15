@@ -198,6 +198,7 @@ namespace MyLittleRangeBook.Sqlite
                                    opts.Projections.Snapshot<Firearm>(SnapshotLifecycle.Inline);
                                    opts.Projections.Add(new FirearmRoundCountProjection(), ProjectionLifecycle.Inline);
                                    opts.Projections.Add<RangeVisitProjection>(ProjectionLifecycle.Inline);
+                                   opts.Projections.Add<RangeSessionModificationProjection>(ProjectionLifecycle.Inline);
                                    opts.Projections.Add<RangeSessionDeletionProjection>(ProjectionLifecycle.Inline);
                                })
                     .ApplyAllDatabaseChangesOnStartup();

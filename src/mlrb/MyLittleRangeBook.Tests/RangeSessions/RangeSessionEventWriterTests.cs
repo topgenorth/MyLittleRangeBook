@@ -321,6 +321,114 @@ namespace MyLittleRangeBook.Tests.RangeSessions
         }
 
         [Fact]
+        public async Task UpdateAsync_UpdatesSessionAndRoundAndRangeVisitCounts()
+        {
+            string databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-{Guid.NewGuid():N}.db");
+            string connectionString = new SqliteConnectionStringBuilder
+            {
+                DataSource = databasePath,
+                Pooling = false
+            }.ToString();
+
+            try
+            {
+                await using DocumentStore store = DocumentStore.For(opts =>
+                {
+                    opts.Connection(connectionString);
+                    opts.Schema.For<SimpleRangeSession>().UseNumericRevisions();
+                    opts.Projections.Snapshot<SimpleRangeSession>(SnapshotLifecycle.Inline);
+                    opts.Projections.Add(new FirearmRoundCountProjection(), ProjectionLifecycle.Inline);
+                    opts.Projections.Add<RangeVisitProjection>(ProjectionLifecycle.Inline);
+                    opts.Projections.Add<RangeSessionModificationProjection>(ProjectionLifecycle.Inline);
+                });
+                await store.ApplyAllConfiguredChangesToDatabaseAsync();
+
+                await using (SqliteConnection connection = new(connectionString))
+                {
+                    await connection.ExecuteAsync(
+                        """
+                        CREATE TABLE range_visit_counts
+                        (
+                            range_name TEXT PRIMARY KEY NOT NULL,
+                            visit_count INTEGER DEFAULT 0 NOT NULL
+                        );
+                        """);
+                }
+
+                Guid rangeSessionId = Guid.CreateVersion7();
+                DateTimeOffset occurredUtc = DateTimeOffset.UtcNow;
+                SimpleRangeSessionCreatedFromGui createdEvent = new(
+                    rangeSessionId,
+                    rangeSessionId,
+                    rangeSessionId,
+                    new DateOnly(2026, 12, 13),
+                    "Rifle",
+                    "North Range",
+                    12,
+                    null,
+                    null,
+                    occurredUtc);
+                await using (IDocumentSession createSession = store.IdentitySession())
+                {
+                    RangeSessionEventWriter writer = new(createSession, Substitute.For<ILogger>());
+                    (await writer.CreateAsync(createdEvent)).IsSuccess.ShouldBeTrue();
+                }
+
+                SimpleRangeSessionModifiedFromGui modifiedEvent = new(
+                    rangeSessionId,
+                    rangeSessionId,
+                    Guid.CreateVersion7(),
+                    new DateOnly(2026, 12, 13),
+                    "Rifle",
+                    "North Range",
+                    12,
+                    "Rifle",
+                    "South Range",
+                    18,
+                    null,
+                    null,
+                    DateTimeOffset.UtcNow);
+                await using (IDocumentSession updateSession = store.IdentitySession())
+                {
+                    RangeSessionEventWriter writer = new(updateSession, Substitute.For<ILogger>());
+                    (await writer.UpdateAsync(modifiedEvent)).IsSuccess.ShouldBeTrue();
+                }
+
+                await using (IDocumentSession staleUpdateSession = store.IdentitySession())
+                {
+                    RangeSessionEventWriter writer = new(staleUpdateSession, Substitute.For<ILogger>());
+                    (await writer.UpdateAsync(modifiedEvent)).IsFailed.ShouldBeTrue();
+                }
+
+                await using IQuerySession query = store.QuerySession();
+                SimpleRangeSession updatedSession = (await query.Query<SimpleRangeSession>()
+                    .Where(x => x.Id == rangeSessionId)
+                    .ToListAsync()).Single();
+                updatedSession.RangeName.ShouldBe("South Range");
+                updatedSession.RoundsFired.ShouldBe(18);
+
+                await using SqliteConnection countsConnection = new(connectionString);
+                int rifleRoundCount = await countsConnection.ExecuteScalarAsync<int>(
+                    "SELECT round_count FROM firearm_round_counts WHERE firearm_name = 'Rifle';");
+                rifleRoundCount.ShouldBe(18);
+
+                IReadOnlyList<(string RangeName, int VisitCount)> visitCounts =
+                    (await countsConnection.QueryAsync<(string RangeName, int VisitCount)>(
+                        "SELECT range_name AS RangeName, visit_count AS VisitCount FROM range_visit_counts ORDER BY range_name;"))
+                    .AsList();
+                visitCounts.ShouldBe([("North Range", 0), ("South Range", 1)]);
+            }
+            finally
+            {
+                SqliteConnection.ClearAllPools();
+                if (File.Exists(databasePath))
+                {
+                    File.Delete(databasePath);
+                }
+            }
+        }
+
+        [Fact]
         public void GuiEventDateConverter_ReadsLegacyDateTimePayload()
         {
             DateTimeOffset occurredUtc = DateTimeOffset.UtcNow;
