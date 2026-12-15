@@ -13,7 +13,6 @@ namespace MyLittleRangeBook.RangeSessions
 
         readonly IDocumentSession _session;
 
-        // readonly ISimpleRangeSessionService _simpleRangeSessionService;
         public DisplaySingleRangeSessionCommand(ICliDisplay cliDisplay, ILogger logger, IDocumentSession session)
         {
             _cliDisplay = cliDisplay;
