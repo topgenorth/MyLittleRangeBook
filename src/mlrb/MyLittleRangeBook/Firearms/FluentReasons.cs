@@ -1,4 +1,4 @@
-﻿using MyLittleRangeBook.Models;
+﻿
 
 // ReSharper disable once CheckNamespace
 namespace MyLittleRangeBook.EventSourcing
@@ -62,7 +62,7 @@ namespace MyLittleRangeBook.EventSourcing
     public class FirearmAssociatedWithRangeSessionSuccess(Guid firearmId, Guid rangeSessionId)
         : Success($"Associated firearm {firearmId} to range session {rangeSessionId}.")
     {
-        public Guid FirearmId    { get; } = firearmId;
+        public Guid FirearmId      { get; } = firearmId;
         public Guid RangeSessionId { get; } = rangeSessionId;
     }
 
@@ -74,7 +74,7 @@ namespace MyLittleRangeBook.EventSourcing
     public class FirearmAssociatedToRangeSessionError(Guid firearmId, Guid rangeSessionId)
         : Error($"Failed to associate firearm {firearmId} to range session {rangeSessionId}.")
     {
-        public Guid FirearmId    { get; } = firearmId;
+        public Guid FirearmId      { get; } = firearmId;
         public Guid RangeSessionId { get; } = rangeSessionId;
     }
 
@@ -86,7 +86,7 @@ namespace MyLittleRangeBook.EventSourcing
     public class FirearmDisassociatedFromRangeSessionSuccess(Guid firearmId, Guid rangeSessionId)
         : Success($"Dissociated firearm {firearmId} from range session {rangeSessionId}.")
     {
-        public Guid FirearmId    { get; } = firearmId;
+        public Guid FirearmId      { get; } = firearmId;
         public Guid RangeSessionId { get; } = rangeSessionId;
     }
 
@@ -98,7 +98,7 @@ namespace MyLittleRangeBook.EventSourcing
     public class FirearmDisassociatedFromRangeSessionError(Guid firearmId, Guid rangeSessionId)
         : Error($"Failed to disassociate firearm {firearmId} from range session {rangeSessionId}.")
     {
-        public Guid FirearmId    { get; } = firearmId;
+        public Guid FirearmId      { get; } = firearmId;
         public Guid RangeSessionId { get; } = rangeSessionId;
     }
     #endregion
@@ -163,7 +163,7 @@ namespace MyLittleRangeBook.EventSourcing
         : Success($"Updated the firearms table from event stream: {name} (ID: {firearmId})")
     {
         public string Name      { get; } = name;
-        public Guid FirearmId { get; } = firearmId;
+        public Guid   FirearmId { get; } = firearmId;
     }
 
     /// <summary>
@@ -184,7 +184,7 @@ namespace MyLittleRangeBook.EventSourcing
     public class FailedToGetFirearmEventStream(string name, Guid firearmId)
         : Error($"Failed to get the firearm event stream for {name} (ID: {firearmId})")
     {
-        public Guid FirearmId = firearmId;
+        public Guid   FirearmId = firearmId;
         public string Name { get; } = name;
     }
 
@@ -197,7 +197,7 @@ namespace MyLittleRangeBook.EventSourcing
         : Success($"Created new firearm event stream: {name} (ID: {firearmId})")
     {
         public string Name      { get; } = name;
-        public Guid FirearmId { get; } = firearmId;
+        public Guid   FirearmId { get; } = firearmId;
     }
 
     /// <summary>

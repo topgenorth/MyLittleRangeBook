@@ -36,18 +36,18 @@ namespace MyLittleRangeBook.Firearms
         /// <param name="firearmName"></param>
         /// <param name="cancellationToken"></param>
         /// <returns></returns>
-        Task<Result<Guid>> FetchStreamIdForFirearm(string                       firearmName,
+        Task<Result<Guid>> FetchStreamIdForFirearm(string            firearmName,
                                                    CancellationToken cancellationToken);
 
         /// <summary>
-        /// Adds a new reloading recipe to the specified firearm's event stream.
+        ///     Adds a new reloading recipe to the specified firearm's event stream.
         /// </summary>
         /// <param name="firearmName">The name of the firearm to which the recipe is being added.</param>
         /// <param name="cartridgeName">The name of the cartridge used in the recipe.</param>
         /// <param name="ammoDescription">A description of the ammunition used in the recipe.</param>
         /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
-        /// <returns>A <see cref="Result"/> representing the outcome of the operation.</returns>
-        Task<Result> AddNewRecipe(string                       firearmName, string cartridgeName, string ammoDescription,
+        /// <returns>A <see cref="Result" /> representing the outcome of the operation.</returns>
+        Task<Result> AddNewRecipe(string            firearmName, string cartridgeName, string ammoDescription,
                                   CancellationToken cancellationToken = default);
     }
 }

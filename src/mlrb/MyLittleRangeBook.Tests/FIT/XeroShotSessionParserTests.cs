@@ -15,10 +15,12 @@ namespace MyLittleRangeBook.Tests.FIT
             using MemoryStream firstInput = CreateFitFile(123);
             var firstResult = parser.Decode(firstInput);
             firstResult.IsSuccess.ShouldBeTrue();
+            Guid.Parse(firstResult.Value.Id).ToString("D")[14].ShouldBe('7');
 
             using MemoryStream secondInput = CreateFitFile(456);
             var secondResult = parser.Decode(secondInput);
             secondResult.IsSuccess.ShouldBeTrue();
+            Guid.Parse(secondResult.Value.Id).ToString("D")[14].ShouldBe('7');
 
             secondResult.Value.ShouldNotBeSameAs(firstResult.Value);
             firstResult.Value.SerialNumber.ShouldBe(123u);

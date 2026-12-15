@@ -1,13 +1,11 @@
-﻿using ByteAether.Ulid;
-
-namespace MyLittleRangeBook.FIT.Model
+﻿namespace MyLittleRangeBook.FIT.Model
 {
     /// <summary>
     ///     Represents a single shot that has be recorded by a Xero.
     /// </summary>
     public class Shot
     {
-        public Shot() => Id = Ulid.New(DateTimeOffset.UtcNow);
+        public Shot() => Id = Guid.CreateVersion7().ToString();
 
         public Shot(string shotId) => Id = shotId;
 

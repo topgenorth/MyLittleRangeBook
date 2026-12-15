@@ -46,6 +46,7 @@ Session Note,This is a test session,,,,,
                 // Assert
                 result.IsSuccess.ShouldBeTrue();
                 ShotSession? session = result.Value;
+                Guid.Parse(session.Id).ToString("D")[14].ShouldBe('7');
                 session.ProjectileType.ShouldBe("Rifle Bullet");
                 session.ProjectileWeight.ShouldBe(36);
                 session.ProjectileUnits.ShouldBe("gr");
@@ -58,6 +59,7 @@ Session Note,This is a test session,,,,,
 
                 // Check first shot
                 Shot firstShot = session.Shots[1];
+                Guid.Parse(firstShot.Id).ToString("D")[14].ShouldBe('7');
                 firstShot.Speed.Value.ShouldBe(1370); // Rounded 1369.8
                 firstShot.Speed.Units.ShouldBe("fps");
 

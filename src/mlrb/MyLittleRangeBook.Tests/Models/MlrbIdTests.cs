@@ -1,6 +1,6 @@
 ﻿using System.Text.Json;
-using ByteAether.Ulid;
 using MyLittleRangeBook.Persistence;
+using Weasel.Core.Sequences;
 
 namespace MyLittleRangeBook.Models
 {
@@ -14,16 +14,91 @@ namespace MyLittleRangeBook.Models
             MlrbId deserialized = JsonSerializer.Deserialize(json, MlrbJsonSerializerContext.Default.MlrbId);
 
             Assert.Equal(id,          deserialized);
-            Assert.Equal($"\"{id}\"", json);
+            Assert.Equal($"\"{id.ToGuid():D}\"", json);
+
+            string defaultJson = JsonSerializer.Serialize(id);
+            MlrbId defaultDeserialized = JsonSerializer.Deserialize<MlrbId>(defaultJson);
+
+            Assert.Equal(json, defaultJson);
+            Assert.Equal(id, defaultDeserialized);
+        }
+
+        [Fact]
+        public void Can_deserialize_legacy_ULID_JSON()
+        {
+            const string ulidJson = "\"01AN4Z07BY79KA1307SR9X4MV3\"";
+            MlrbId expected = MlrbId.FromString("01AN4Z07BY79KA1307SR9X4MV3");
+
+            MlrbId actual = JsonSerializer.Deserialize(ulidJson, MlrbJsonSerializerContext.Default.MlrbId);
+
+            Assert.Equal(expected, actual);
         }
 
         [Fact]
         public void FromEntityId_creates_a_valid_MlrbId()
         {
-            MlrbId mlrbid = new MlrbId();
+            MlrbId mlrbid = new();
 
             Assert.NotEqual(MlrbId.Empty, mlrbid);
-            Assert.True(Ulid.IsValid(mlrbid.ToString()));
+            Assert.Equal(26, mlrbid.ToUlidString().Length);
+            Assert.Equal(mlrbid.ToGuid(), (Guid)mlrbid);
+            Assert.Equal(mlrbid, (MlrbId)mlrbid.ToGuid());
+        }
+
+        [Fact]
+        public void ToUlidString_uses_standard_ULID_encoding_for_GUID_bytes()
+        {
+            MlrbId id = new(Guid.Parse("01890f3e-7c00-7000-8000-000000000000"));
+
+            Assert.Equal("01H47KWZ00E008000000000000", id.ToUlidString());
+            Assert.Equal(id.ToGuid(), MlrbId.FromString(id.ToUlidString()).ToGuid());
+        }
+
+        [Fact]
+        public void DateTimeOffset_is_read_from_the_GUID_v7_timestamp()
+        {
+            DateTimeOffset timestamp = new(2026, 12, 14, 20, 0, 0, TimeSpan.Zero);
+            MlrbId id = new(Guid.CreateVersion7(timestamp));
+
+            Assert.Equal(timestamp.ToUnixTimeMilliseconds(), id.DateTimeOffset.ToUnixTimeMilliseconds());
+        }
+
+        [Fact]
+        public void FromString_without_a_timestamp_is_deterministic_and_returns_UUID_v7()
+        {
+            MlrbId first = MlrbId.FromString("repeatable");
+            MlrbId second = MlrbId.FromString("repeatable");
+
+            Assert.Equal(first, second);
+            Assert.Equal('7', first.ToGuid().ToString("D")[14]);
+            Assert.True("89ab".Contains(first.ToGuid().ToString("D")[19]));
+            Assert.Equal(DateTimeOffset.UnixEpoch, first.DateTimeOffset);
+        }
+
+        [Fact]
+        public void FromString_with_a_timestamp_is_deterministic_for_that_timestamp()
+        {
+            DateTimeOffset timestamp = new(2026, 12, 14, 20, 0, 0, TimeSpan.Zero);
+            MlrbId first = MlrbId.FromString("repeatable", timestamp);
+            MlrbId second = MlrbId.FromString("repeatable", timestamp);
+
+            Assert.Equal(first, second);
+            Assert.Equal(timestamp.ToUnixTimeMilliseconds(), first.DateTimeOffset.ToUnixTimeMilliseconds());
+        }
+
+        [Fact]
+        public void MlrbId_identification_returns_existing_guid_and_generates_guid_v7_when_empty()
+        {
+            MlrbIdIdentification identification = new();
+            ISequenceSource sequences = Substitute.For<ISequenceSource>();
+            Guid existingGuid = Guid.CreateVersion7();
+
+            Assert.Equal(existingGuid, identification.Identity(new MlrbId(existingGuid)));
+            Assert.Equal(existingGuid, identification.AssignIfMissing(new MlrbId(existingGuid), sequences));
+
+            Guid generatedGuid = identification.AssignIfMissing(MlrbId.Empty, sequences);
+            Assert.NotEqual(Guid.Empty, generatedGuid);
+            Assert.Equal('7', generatedGuid.ToString("D")[14]);
         }
 
         [Fact]

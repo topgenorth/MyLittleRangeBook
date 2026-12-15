@@ -1,5 +1,4 @@
 using System.Globalization;
-using ByteAether.Ulid;
 using CsvHelper;
 using CsvHelper.Configuration;
 using FluentResults;
@@ -201,7 +200,7 @@ namespace MyLittleRangeBook.FIT
                     session.TimeCreated = creationTime;
                 }
 
-                session.Id = Ulid.New(session.TimeCreated).ToString();
+                session.Id = Guid.CreateVersion7(session.TimeCreated).ToString();
 
                 return Result.Ok(session);
             }
