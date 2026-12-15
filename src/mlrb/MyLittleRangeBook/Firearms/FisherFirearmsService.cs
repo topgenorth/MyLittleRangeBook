@@ -25,9 +25,6 @@ namespace MyLittleRangeBook.Firearms
         [Obsolete("Not in use.")]
         public Task<Result<FirearmTableRow>> GetFirearmAsync(MlrbId id) => throw new NotImplementedException();
 
-        public Task<Result<IEnumerable<FirearmTableRow>>> GetFirearmsAsync(bool activeOnly = true) =>
-            throw new NotImplementedException();
-
         [Obsolete("Not in use.")]
         public Task<Result<MlrbId>> UpsertAsync(FirearmTableRow firearmTableRow) => throw new NotImplementedException();
 

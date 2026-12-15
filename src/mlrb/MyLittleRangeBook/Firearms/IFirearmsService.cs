@@ -24,9 +24,6 @@ namespace MyLittleRangeBook.Firearms
         Task<Result<FirearmTableRow>> GetFirearmAsync(MlrbId id);
 
         [Obsolete("Not in use.")]
-        Task<Result<IEnumerable<FirearmTableRow>>> GetFirearmsAsync(bool activeOnly = true);
-
-        [Obsolete("Not in use.")]
         Task<Result<MlrbId>> UpsertAsync(FirearmTableRow firearmTableRow);
 
 

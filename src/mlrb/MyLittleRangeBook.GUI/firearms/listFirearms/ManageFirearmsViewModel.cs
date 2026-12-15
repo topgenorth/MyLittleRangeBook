@@ -122,8 +122,6 @@ namespace MyLittleRangeBook.GUI
             // try
             // {
             //
-            //     Result<IEnumerable<FirearmTableRow>> result = await _firearmsDbService.GetFirearmsAsync();
-            //
             //     if (result.IsSuccess)
             //     {
             //         _firearmViewModelCache.AddOrUpdate(result.Value.Select(x => new FirearmViewModel(x)));
