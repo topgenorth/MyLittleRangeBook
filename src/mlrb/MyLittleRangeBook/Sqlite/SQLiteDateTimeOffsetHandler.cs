@@ -5,24 +5,22 @@ using MyLittleRangeBook.Models;
 namespace MyLittleRangeBook.Sqlite
 {
     /// <summary>
-    /// A custom type handler for the MlrbId type, enabling seamless conversion between the MlrbId C# struct
-    /// and its string representation in SQLite. This handler manages the serialization of MlrbId values into
-    /// string format for storage in the database and deserialization back into MlrbId instances when retrieving
-    /// values from the database.
+    /// A custom type handler for the MlrbId type, storing GUID values and parsing existing ULID strings.
     /// </summary>
     public class SqliteMlrbIdHandler : SqlMapper.TypeHandler<MlrbId>
     {
         public override void SetValue(IDbDataParameter parameter, MlrbId value)
         {
-            parameter.Value = value.ToString();
+            parameter.DbType = DbType.Guid;
+            parameter.Value = value.ToGuid();
         }
 
         public override MlrbId Parse(object value)
         {
-            string? str = value.ToString();
-            return string.IsNullOrWhiteSpace(str)
+            string? id = value.ToString();
+            return string.IsNullOrWhiteSpace(id)
                        ? throw new InvalidCastException($"Cannot convert value to a MlrbId: {value}")
-                       : MlrbId.FromString(str);
+                       : MlrbId.FromString(id);
         }
     }
     /// <summary>

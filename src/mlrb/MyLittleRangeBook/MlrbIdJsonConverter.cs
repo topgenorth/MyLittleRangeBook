@@ -16,6 +16,6 @@ namespace MyLittleRangeBook.Models
         }
 
         public override void Write(Utf8JsonWriter writer, MlrbId value, JsonSerializerOptions options) =>
-            writer.WriteStringValue(value.ToString());
+            writer.WriteStringValue(value.ToGuid());
     }
 }

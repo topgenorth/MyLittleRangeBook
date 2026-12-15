@@ -13,7 +13,24 @@ namespace MyLittleRangeBook.Models
             MlrbId deserialized = JsonSerializer.Deserialize(json, MlrbJsonSerializerContext.Default.MlrbId);
 
             Assert.Equal(id,          deserialized);
-            Assert.Equal($"\"{id}\"", json);
+            Assert.Equal($"\"{id.ToGuid():D}\"", json);
+
+            string defaultJson = JsonSerializer.Serialize(id);
+            MlrbId defaultDeserialized = JsonSerializer.Deserialize<MlrbId>(defaultJson);
+
+            Assert.Equal(json, defaultJson);
+            Assert.Equal(id, defaultDeserialized);
+        }
+
+        [Fact]
+        public void Can_deserialize_legacy_ULID_JSON()
+        {
+            const string ulidJson = "\"01AN4Z07BY79KA1307SR9X4MV3\"";
+            MlrbId expected = MlrbId.FromString("01AN4Z07BY79KA1307SR9X4MV3");
+
+            MlrbId actual = JsonSerializer.Deserialize(ulidJson, MlrbJsonSerializerContext.Default.MlrbId);
+
+            Assert.Equal(expected, actual);
         }
 
         [Fact]
