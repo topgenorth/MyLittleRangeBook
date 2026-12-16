@@ -8,7 +8,7 @@ namespace MyLittleRangeBook.Sqlite
         const string SelectRoundCountsSql = """
                                             SELECT firearm_name AS Name, round_count AS RoundCount
                                             FROM firearm_round_counts
-                                            ORDER BY firearm_name;
+                                            ORDER BY firearm_name COLLATE NOCASE;
                                             """;
 
         static readonly DapperCommand SelectRoundCounts = new(SelectRoundCountsSql);

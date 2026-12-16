@@ -82,6 +82,11 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                             range_name TEXT PRIMARY KEY NOT NULL,
                             visit_count INTEGER DEFAULT 0 NOT NULL
                         );
+                        CREATE TABLE firearm_round_counts
+                        (
+                            firearm_name TEXT PRIMARY KEY NOT NULL,
+                            round_count INTEGER DEFAULT 0 NOT NULL
+                        );
                         CREATE TABLE firearm_ammo_descriptions
                         (
                             id TEXT NOT NULL PRIMARY KEY,
@@ -351,6 +356,11 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                         (
                             range_name TEXT PRIMARY KEY NOT NULL,
                             visit_count INTEGER DEFAULT 0 NOT NULL
+                        );
+                        CREATE TABLE firearm_round_counts
+                        (
+                            firearm_name TEXT PRIMARY KEY NOT NULL,
+                            round_count INTEGER DEFAULT 0 NOT NULL
                         );
                         """);
                 }

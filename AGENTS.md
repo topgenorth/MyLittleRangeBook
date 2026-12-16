@@ -71,6 +71,23 @@ For schema changes:
 3. Run the migration test through `SqliteConnectionTestBase`.
 4. Verify that generated scripts and existing databases migrate cleanly.
 
+Never create a DBUp migration for a table that Fisher manages. Fisher manages:
+
+- every `fi_*` table, including events, streams, natural keys, and documents
+  (`fi_doc_*`) with their indexes
+- every table that a Fisher projection declares, such as a
+  `FlatTableProjection`
+
+Change those through the Fisher configuration in
+`RegisterFisherForMyLittleRangeBook` (`Sqlite/SqliteHelperExtensions.cs`).
+`ApplyAllDatabaseChangesOnStartup` applies the change. If DBUp also changes one
+of these tables, Fisher's schema comparison can fight it, for example by
+rebuilding the table on every startup.
+
+DBUp migrations are only for tables that the application writes with explicit
+SQL, such as tables an `EventProjection` writes through `QueueSqlCommand`.
+Script `00004` predates this rule. Do not copy it.
+
 SQLite test base: `MyLittleRangeBook.Tests/Sqlite/SqliteConnectionTestBase.cs`.
 It creates a temporary on-disk database and applies DBUp migrations.
 
@@ -78,13 +95,18 @@ It creates a temporary on-disk database and applies DBUp migrations.
 
 When changing aggregate behavior, follow the existing Firearm pattern:
 
-- `MyLittleRangeBook/Firearms/Firearm.cs`
-- `MyLittleRangeBook/Firearms/IFirearmsService.cs`
-- `MyLittleRangeBook/Firearms/FisherFirearmsService.cs`
+- `MyLittleRangeBook/Firearms/Firearm.cs`: the aggregate, its natural key
+  (`NameKey`), and the name rule (`Firearm.NormalizeName`).
+- `MyLittleRangeBook/Firearms/FirearmStreams.cs`: `IDocumentSession` extensions
+  that find or start a stream. They queue events but never save; the caller
+  appends its own events and calls `SaveChangesAsync`.
+
+There is no service layer over Fisher. Callers use `IDocumentSession` directly.
+Put reusable stream rules in a static helper beside the aggregate.
 
 Keep aggregate state transitions in domain events and keep read-model updates in
-projectors. Do not bypass the aggregate/service boundary just to update a
-projection directly.
+projectors. Do not update a projection's table directly to skip appending an
+event.
 
 ## CLI work
 

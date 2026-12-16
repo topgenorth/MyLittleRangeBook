@@ -51,6 +51,8 @@
         <EmbeddedResource Include="Sqlite\dbup_migration_scripts\00003-range-visit-counts_table.sql" />
         <None Remove="Sqlite\dbup_migration_scripts\00004-rename-range-events-to-sessions.sql" />
         <EmbeddedResource Include="Sqlite\dbup_migration_scripts\00004-rename-range-events-to-sessions.sql" />
+        <None Remove="Sqlite\dbup_migration_scripts\00005-firearm-name-case-insensitive.sql" />
+        <EmbeddedResource Include="Sqlite\dbup_migration_scripts\00005-firearm-name-case-insensitive.sql" />
     </ItemGroup>
 
     <ItemGroup>

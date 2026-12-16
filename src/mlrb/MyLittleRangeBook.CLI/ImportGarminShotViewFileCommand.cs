@@ -83,17 +83,14 @@ namespace MyLittleRangeBook
             """;
 
         readonly ICliDisplay      _cliDisplay;
-        readonly IFirearmsService _firearmsService;
         readonly ILogger          _logger;
         readonly IDocumentSession _session;
 
-        public ImportGarminShotViewFileCommand(ICliDisplay      cliDisplay,      IDocumentSession session,
-                                               IFirearmsService firearmsService, ILogger          logger)
+        public ImportGarminShotViewFileCommand(ICliDisplay cliDisplay, IDocumentSession session, ILogger logger)
         {
-            _cliDisplay      = cliDisplay;
-            _session         = session;
-            _firearmsService = firearmsService;
-            _logger          = logger;
+            _cliDisplay = cliDisplay;
+            _session    = session;
+            _logger     = logger;
         }
 
         /// <summary>
@@ -116,10 +113,10 @@ namespace MyLittleRangeBook
                 goto Exit;
             }
 
-            Result<Guid> rFirearmId = await _firearmsService.FetchStreamIdForFirearm(firearm, cancellationToken);
+            Result<Guid> rFirearmId = await _session.FetchOrStartFirearmAsync(firearm, cancellationToken);
             if (rFirearmId.IsFailed)
             {
-                _cliDisplay.PrintFailure($"Firearm {firearm} not found.");
+                _cliDisplay.PrintFailure("A firearm name is required.");
                 returnCode = ReturnCodes.SHOTVIEW_FILE_READ_FAILURE;
                 goto Exit;
             }

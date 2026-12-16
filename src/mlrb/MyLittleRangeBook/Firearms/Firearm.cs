@@ -16,11 +16,18 @@ namespace MyLittleRangeBook.Firearms
         public Guid CausationId   { get; set; } = Guid.Empty;
 
         /// <summary>
-        ///     The name of the firearm.  This must be unique to all the firearms that belong to you (including firearms that are
-        ///     "inactive").
+        ///     The name of the firearm, trimmed, with the casing it was created with.  It must be unique to all the
+        ///     firearms that belong to you (including firearms that are "inactive"), ignoring case and surrounding
+        ///     whitespace.  See <see cref="NameKey" />.
+        /// </summary>
+        public string Name { get; set; } = string.Empty;
+
+        /// <summary>
+        ///     The natural key of the firearm: <see cref="Name" /> normalized by <see cref="NormalizeName" />.  This is
+        ///     what makes "Glock 19", "glock 19" and " GLOCK 19 " the same firearm.
         /// </summary>
         [NaturalKey]
-        public string Name { get; set; } = string.Empty;
+        public string NameKey { get; set; } = string.Empty;
 
         /// <summary>
         ///     Gets or sets the date and time when the firearm was created.
@@ -60,8 +67,25 @@ namespace MyLittleRangeBook.Firearms
         public void Apply(FirearmCleaned e) =>
             AppendTextAsNote("Fiearm was cleaned.");
 
+        public void Apply(FirearmCreated e)
+        {
+            Name    = e.FirearmName.Trim();
+            NameKey = NormalizeName(e.FirearmName);
+        }
+
+        /// <summary>
+        ///     Derives the natural key from the event alone, which is what Fisher needs to maintain the natural key
+        ///     lookup at append time.
+        /// </summary>
         [NaturalKeySource]
-        public void Apply(FirearmCreated e) => Name = e.FirearmName;
+        public static string NaturalKeyFor(FirearmCreated e) => NormalizeName(e.FirearmName);
+
+        /// <summary>
+        ///     Normalizes a firearm name for comparison: surrounding whitespace is removed and case is ignored.
+        /// </summary>
+        /// <param name="firearmName">The name as the user entered it.</param>
+        /// <returns>The normalized name, used as the natural key.</returns>
+        public static string NormalizeName(string firearmName) => firearmName.Trim().ToLowerInvariant();
 
         public void Apply(FirearmDeactivated e) => IsActive = false;
 

@@ -1,23 +1,11 @@
 using Fisher;
 using Fisher.Projections;
+using MyLittleRangeBook.Firearms;
 
 namespace MyLittleRangeBook.RangeSessions
 {
     public sealed partial class RangeSessionModificationProjection : EventProjection
     {
-        const string AdjustFirearmRoundCountSql = """
-                                                  UPDATE firearm_round_counts
-                                                  SET round_count = round_count + ?
-                                                  WHERE firearm_name = ?;
-                                                  """;
-
-        const string UpsertFirearmRoundCountSql = """
-                                                  INSERT INTO firearm_round_counts (firearm_name, round_count)
-                                                  VALUES (?, ?)
-                                                  ON CONFLICT(firearm_name) DO UPDATE SET
-                                                      round_count = round_count + excluded.round_count;
-                                                  """;
-
         const string DecrementRangeVisitCountSql = """
                                                    UPDATE range_visit_counts
                                                    SET visit_count = visit_count - 1
@@ -33,27 +21,18 @@ namespace MyLittleRangeBook.RangeSessions
 
         public void Project(SimpleRangeSessionModifiedFromGui rangeSessionEvent, IDocumentSession session)
         {
-            string previousFirearmName = rangeSessionEvent.PreviousFirearmName.Trim();
-            string firearmName = rangeSessionEvent.FirearmName.Trim();
-            if (string.Equals(previousFirearmName, firearmName, StringComparison.Ordinal))
+            if (FirearmRoundCountSql.SameFirearm(rangeSessionEvent.PreviousFirearmName, rangeSessionEvent.FirearmName))
             {
-                int roundCountDelta = rangeSessionEvent.RoundsFired - rangeSessionEvent.PreviousRoundsFired;
-                if (roundCountDelta != 0)
-                {
-                    session.QueueSqlCommand(AdjustFirearmRoundCountSql, roundCountDelta, firearmName);
-                }
+                FirearmRoundCountSql.Adjust(session,
+                                            rangeSessionEvent.FirearmName,
+                                            rangeSessionEvent.RoundsFired - rangeSessionEvent.PreviousRoundsFired);
             }
             else
             {
-                if (rangeSessionEvent.PreviousRoundsFired > 0)
-                {
-                    session.QueueSqlCommand(
-                        AdjustFirearmRoundCountSql,
-                        -rangeSessionEvent.PreviousRoundsFired,
-                        previousFirearmName);
-                }
-
-                session.QueueSqlCommand(UpsertFirearmRoundCountSql, firearmName, rangeSessionEvent.RoundsFired);
+                FirearmRoundCountSql.Adjust(session,
+                                            rangeSessionEvent.PreviousFirearmName,
+                                            -rangeSessionEvent.PreviousRoundsFired);
+                FirearmRoundCountSql.Add(session, rangeSessionEvent.FirearmName, rangeSessionEvent.RoundsFired);
             }
 
             string previousRangeName = rangeSessionEvent.PreviousRangeName.Trim();

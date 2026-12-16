@@ -1,5 +1,6 @@
 ﻿using Fisher;
 using Fisher.Projections;
+using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.Models;
 using Weasel.Core.Identity;
 using Weasel.Core.Sequences;
@@ -38,6 +39,7 @@ namespace MyLittleRangeBook.Recipes
 
         /// <summary>
         ///     Creates a unique ID for an ammo description based on its name and the firearm it's associated with.
+        ///     The firearm name is normalized, so different spellings of one firearm share an ID.
         /// </summary>
         /// <remarks>These IDs use the Unix epoch as a fixed UUID v7 timestamp.</remarks>
         /// <param name="firearmName"></param>
@@ -45,7 +47,7 @@ namespace MyLittleRangeBook.Recipes
         /// <returns></returns>
         string CreateAmmoDescriptionId(string firearmName, string ammoDescription)
         {
-            string s  = $"{firearmName}->{ammoDescription}";
+            string s  = $"{Firearm.NormalizeName(firearmName)}->{ammoDescription}";
             string id = MlrbId.FromString(s, DateTimeOffset.UnixEpoch).ToUlidString();
             return id;
         }
@@ -103,7 +105,7 @@ namespace MyLittleRangeBook.Recipes
         {
             ops.QueueSqlCommand(UPSERT_FIREARM_AMMO_DESCRIPTIONS_SQL,
                                 sentence.Id,
-                                firearmName,
+                                firearmName.Trim(),
                                 sentence.AmmoDescription);
             ops.Store(sentence);
         }

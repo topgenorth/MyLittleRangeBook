@@ -75,8 +75,4 @@
         <ProjectReference Include="..\MyLittleRangeBook\MyLittleRangeBook.csproj" />
     </ItemGroup>
 
-    <ItemGroup>
-      <Compile Remove="Firearms\SyncRangeSessionsToFirearms.cs" />
-    </ItemGroup>
-
 </Project>

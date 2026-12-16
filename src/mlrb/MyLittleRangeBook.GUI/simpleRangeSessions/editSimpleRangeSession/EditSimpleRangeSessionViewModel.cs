@@ -110,7 +110,7 @@ namespace MyLittleRangeBook.GUI
             const string SQL =
                 "SELECT DISTINCT ammo_description FROM firearm_ammo_descriptions ORDER BY ammo_description;";
             const string SQL_FIREARM =
-                "SELECT DISTINCT ammo_description FROM firearm_ammo_descriptions WHERE firearm_name = ? ORDER BY ammo_description;";
+                "SELECT DISTINCT ammo_description FROM firearm_ammo_descriptions WHERE firearm_name = ? COLLATE NOCASE ORDER BY ammo_description;";
 
             IReadOnlyList<string> descriptions;
             if (string.IsNullOrWhiteSpace(firearmName))
@@ -119,7 +119,7 @@ namespace MyLittleRangeBook.GUI
             }
             else
             {
-                object[] p = [firearmName];
+                object[] p = [firearmName.Trim()];
                 descriptions = await _session.AdvancedSql.QueryAsync<string>(SQL_FIREARM, cancellationToken, p);
             }
 

@@ -1,5 +1,5 @@
-﻿using Fisher.Attributes;
-using Fisher.Projections.Flattened;
+using Fisher;
+using Fisher.Projections;
 
 namespace MyLittleRangeBook.Firearms
 {
@@ -8,32 +8,23 @@ namespace MyLittleRangeBook.Firearms
     /// </summary>
     public class FirearmRoundCount
     {
-        [UniqueIndex] public string Name       { get; set; } = string.Empty;
-        public               int    RoundCount { get; set; }
+        public string Name       { get; set; } = string.Empty;
+        public int    RoundCount { get; set; }
     }
 
-    public class FirearmRoundCountProjection : FlatTableProjection
+    /// <summary>
+    ///     Maintains <c>firearm_round_counts</c> (created by the DBUp scripts), matching firearm names ignoring case and
+    ///     surrounding whitespace. See <see cref="FirearmRoundCountSql" />.
+    /// </summary>
+    public sealed partial class FirearmRoundCountProjection : EventProjection
     {
-        public FirearmRoundCountProjection() : base("firearm_round_counts")
-        {
-            Table.AddColumn("firearm_name", "TEXT").NotNull().AddIndex().AsPrimaryKey();
-            Table.AddColumn("round_count",  "INTEGER").DefaultValue(0).NotNull();
-            Options.TeardownDataOnRebuild = true;
+        public void Project(SimpleRangeSessionCreatedFromCli rangeSessionEvent, IDocumentSession session) =>
+            FirearmRoundCountSql.Add(session, rangeSessionEvent.FirearmName, rangeSessionEvent.RoundsFired);
 
-            Project<SimpleRangeSessionCreatedFromCli>(map =>
-                                                      {
-                                                          map.Map(x => x.FirearmName, "firearm_name");
-                                                          map.Increment(x => x.RoundsFired, "round_count");
-                                                      },
-                                                      x => x.FirearmName);
-            Project<SimpleRangeSessionCreatedFromGui>(map =>
-                                                      {
-                                                          map.Map(x => x.FirearmName, "firearm_name");
-                                                          map.Increment(x => x.RoundsFired, "round_count");
-                                                      },
-                                                      x => x.FirearmName);
+        public void Project(SimpleRangeSessionCreatedFromGui rangeSessionEvent, IDocumentSession session) =>
+            FirearmRoundCountSql.Add(session, rangeSessionEvent.FirearmName, rangeSessionEvent.RoundsFired);
 
-            Delete<FirearmDeactivated>(e => e.FirearmName);
-        }
+        public void Project(FirearmDeactivated firearmEvent, IDocumentSession session) =>
+            FirearmRoundCountSql.Delete(session, firearmEvent.FirearmName);
     }
 }

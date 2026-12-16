@@ -161,7 +161,7 @@ namespace MyLittleRangeBook.Sqlite
                                                      m.CorrelationId.Enabled = true;
                                                      m.CausationId.Enabled   = true;
                                                  })
-                                       .UniqueIndex(x => x.Name)
+                                       .UniqueIndex(x => x.NameKey)
                                        .UseNumericRevisions()
                                        ;
 
@@ -203,7 +203,6 @@ namespace MyLittleRangeBook.Sqlite
                                })
                     .ApplyAllDatabaseChangesOnStartup();
 
-            services.TryAddScoped<IFirearmsService, FisherFirearmsService>();
             services.TryAddScoped<IRangeSessionEventWriter, RangeSessionEventWriter>();
             return services;
         }

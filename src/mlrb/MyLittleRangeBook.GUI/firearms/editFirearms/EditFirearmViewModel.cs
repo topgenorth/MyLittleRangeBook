@@ -11,18 +11,15 @@ namespace MyLittleRangeBook.GUI
     public partial  class EditFirearmViewModel : ViewModelBase, IDialogParticipant
     {
         private readonly IDialogService _dialogService;
-        private readonly IFirearmsService _firearmsDbService;
         private readonly ILogger _logger;
         private readonly ISqliteHelper _sqliteHelper;
 
         public EditFirearmViewModel(FirearmViewModel firearm,
-            IFirearmsService firearmsDbService,
             Func<IDialogParticipant, IDialogService> dialogServiceFactory,
             ISqliteHelper sqliteHelper,
             ILogger logger)
         {
             Item = firearm;
-            _firearmsDbService = firearmsDbService;
             _dialogService = dialogServiceFactory(this);
             _logger = logger;
             _sqliteHelper = sqliteHelper;
