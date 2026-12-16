@@ -90,7 +90,8 @@ namespace MyLittleRangeBook
     /// </param>
     public record struct FirearmCreated(
         [property: NaturalKey] string FirearmName,
-        DateTimeOffset                OccurredUtc);
+        DateTimeOffset                OccurredUtc,
+        Guid                          CausationId = default);
 
     /// <summary>
     ///     Represents an event indicating that a firearm has been marked as inactive within the domain.

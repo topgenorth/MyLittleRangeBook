@@ -69,8 +69,9 @@ namespace MyLittleRangeBook.Firearms
 
         public void Apply(FirearmCreated e)
         {
-            Name    = e.FirearmName.Trim();
-            NameKey = NormalizeName(e.FirearmName);
+            Name        = e.FirearmName.Trim();
+            NameKey     = NormalizeName(e.FirearmName);
+            CausationId = e.CausationId;
         }
 
         /// <summary>

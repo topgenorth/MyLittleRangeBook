@@ -128,7 +128,7 @@ namespace MyLittleRangeBook.RangeSessions
         {
             Id              = @event.Id;
             CorrelationId   = @event.CorrelationId;
-            CausationId     = @event.CausationId;
+            CausationId     = GetCausationId(@event.CausationId, @event.Id);
             FirearmName     = @event.FirearmName;
             RangeName       = @event.RangeName;
             RoundsFired     = @event.RoundsFired;
@@ -144,7 +144,7 @@ namespace MyLittleRangeBook.RangeSessions
         {
             Id              = @event.Id;
             CorrelationId   = @event.CorrelationId;
-            CausationId     = @event.CausationId;
+            CausationId     = GetCausationId(@event.CausationId, @event.Id);
             EventDate       = @event.EventDate;
             FirearmName     = @event.FirearmName;
             RangeName       = @event.RangeName;
@@ -161,7 +161,7 @@ namespace MyLittleRangeBook.RangeSessions
         {
             Id              = @event.Id;
             CorrelationId   = @event.CorrelationId;
-            CausationId     = @event.CausationId;
+            CausationId     = GetCausationId(@event.CausationId, @event.Id);
             EventDate       = @event.EventDate.ToUtcDateTimeOffset().ToLocalTime().DateTime;
             FirearmName     = @event.FirearmName;
             RangeName       = @event.RangeName;
@@ -177,7 +177,7 @@ namespace MyLittleRangeBook.RangeSessions
         {
             Id              = @event.Id;
             CorrelationId   = @event.CorrelationId;
-            CausationId     = @event.CausationId;
+            CausationId     = GetCausationId(@event.CausationId, @event.Id);
             FirearmName     = @event.FirearmName;
             RangeName       = @event.RangeName;
             RoundsFired     = @event.RoundsFired;
@@ -188,5 +188,8 @@ namespace MyLittleRangeBook.RangeSessions
             IsActive        = true;
             return this;
         }
+
+        static Guid GetCausationId(Guid causationId, Guid eventId) =>
+            causationId == Guid.Empty ? eventId : causationId;
     }
 }

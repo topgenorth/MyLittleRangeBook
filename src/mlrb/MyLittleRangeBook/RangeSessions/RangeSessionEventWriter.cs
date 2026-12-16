@@ -1,6 +1,7 @@
 using Fisher;
 using Fisher.Linq;
 using JasperFx.Events;
+using MyLittleRangeBook.Firearms;
 
 namespace MyLittleRangeBook.RangeSessions
 {
@@ -34,7 +35,21 @@ namespace MyLittleRangeBook.RangeSessions
 
             try
             {
-                _session.Events.StartStream<SimpleRangeSession>(rangeSessionEvent.Id, rangeSessionEvent);
+                SimpleRangeSessionCreatedFromGui createEvent = rangeSessionEvent with
+                {
+                    CausationId = GetCausationId(rangeSessionEvent.CausationId, rangeSessionEvent.Id)
+                };
+
+                Result<Guid> firearmResult = await _session.FetchOrStartFirearmAsync(createEvent.FirearmName,
+                                                                                       createEvent.Id,
+                                                                                       cancellationToken)
+                                                            .ConfigureAwait(false);
+                if (firearmResult.IsFailed)
+                {
+                    return Result.Fail(firearmResult.Errors.First().Message);
+                }
+
+                _session.Events.StartStream<SimpleRangeSession>(createEvent.Id, createEvent);
                 await _session.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
                 return Result.Ok();
             }
@@ -76,6 +91,7 @@ namespace MyLittleRangeBook.RangeSessions
 
                 SimpleRangeSessionModifiedFromGui updateEvent = rangeSessionEvent with
                 {
+                    CausationId = GetCausationId(rangeSessionEvent.CausationId, rangeSessionEvent.Id),
                     PreviousFirearmName = rangeSession.FirearmName,
                     PreviousRangeName = rangeSession.RangeName,
                     PreviousRoundsFired = rangeSession.RoundsFired
@@ -143,6 +159,7 @@ namespace MyLittleRangeBook.RangeSessions
         {
             try
             {
+                HashSet<string> firearmsStarted = new(StringComparer.Ordinal);
                 foreach (SimpleRangeSessionCreatedFromCli rangeSessionEvent in rangeSessionEvents)
                 {
                     if (string.IsNullOrWhiteSpace(rangeSessionEvent.FirearmName))
@@ -155,7 +172,25 @@ namespace MyLittleRangeBook.RangeSessions
                         return Result.Fail("Rounds fired must be zero or greater.");
                     }
 
-                    _session.Events.StartStream<SimpleRangeSession>(rangeSessionEvent.Id, rangeSessionEvent);
+                    SimpleRangeSessionCreatedFromCli createEvent = rangeSessionEvent with
+                    {
+                        CausationId = GetCausationId(rangeSessionEvent.CausationId, rangeSessionEvent.Id)
+                    };
+
+                    string firearmNameKey = Firearm.NormalizeName(createEvent.FirearmName);
+                    if (firearmsStarted.Add(firearmNameKey))
+                    {
+                        Result<Guid> firearmResult = await _session.FetchOrStartFirearmAsync(
+                            createEvent.FirearmName,
+                            createEvent.Id,
+                            cancellationToken).ConfigureAwait(false);
+                        if (firearmResult.IsFailed)
+                        {
+                            return Result.Fail(firearmResult.Errors.First().Message);
+                        }
+                    }
+
+                    _session.Events.StartStream<SimpleRangeSession>(createEvent.Id, createEvent);
                 }
 
                 await _session.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -171,6 +206,9 @@ namespace MyLittleRangeBook.RangeSessions
                 return Result.Fail(ex.ToError());
             }
         }
+
+        static Guid GetCausationId(Guid causationId, Guid eventId) =>
+            causationId == Guid.Empty ? eventId : causationId;
 
     }
 }

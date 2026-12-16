@@ -29,7 +29,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
         }
 
         [Fact]
-        public async Task CreateAsync_CapturesTheSessionWithoutCreatingAFirearmAggregate()
+        public async Task CreateAsync_CreatesFirearmsWithTrimmedNamesAndRangeSessionCausationIds()
         {
             string databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-{Guid.NewGuid():N}.db");
             string connectionString = new SqliteConnectionStringBuilder { DataSource = databasePath, Pooling = false }
@@ -101,7 +101,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                                                                          Guid.CreateVersion7(),
                                                                          Guid.CreateVersion7(),
                                                                          new DateOnly(2026, 12, 13),
-                                                                         "Rifle",
+                                                                         "  rIfLe  ",
                                                                          "",
                                                                          12,
                                                                          "match load",
@@ -111,9 +111,9 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                 SimpleRangeSessionCreatedFromGui guiRangeSessionEvent = new(
                                                                             Guid.CreateVersion7(),
                                                                             Guid.CreateVersion7(),
-                                                                            Guid.CreateVersion7(),
+                                                                            Guid.Empty,
                                                                             new DateOnly(2026, 12, 13),
-                                                                            "Rifle",
+                                                                            "  rIfLe  ",
                                                                             "",
                                                                             8,
                                                                             "match load",
@@ -123,7 +123,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                 SimpleRangeSessionCreatedFromCli zeroRoundSessionEvent = new(
                                                                              Guid.CreateVersion7(),
                                                                              Guid.CreateVersion7(),
-                                                                             Guid.CreateVersion7(),
+                                                                             Guid.Empty,
                                                                              new DateOnly(2026, 12, 13),
                                                                              "Shotgun",
                                                                              "",
@@ -208,7 +208,13 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                     sessions.Single(x => x.Id == guiRangeSessionEvent.Id);
                 projectedGuiSession.Created.ShouldBe(guiRangeSessionEvent.OccurredUtc);
                 projectedGuiSession.Modified.ShouldBe(guiRangeSessionEvent.OccurredUtc);
-                (await query.Query<Firearm>().ToListAsync()).ShouldBeEmpty();
+                projectedGuiSession.CausationId.ShouldBe(guiRangeSessionEvent.Id);
+                sessions.Single(x => x.Id == zeroRoundSessionEvent.Id)
+                    .CausationId.ShouldBe(zeroRoundSessionEvent.Id);
+                IReadOnlyList<Firearm> firearms = await query.Query<Firearm>().ToListAsync();
+                firearms.Count.ShouldBe(3);
+                Firearm rifle = firearms.Single(firearm => firearm.Name == "rIfLe");
+                rifle.CausationId.ShouldBe(rangeSessionEvent.Id);
 
                 await using SqliteConnection connection = new(connectionString);
                 IReadOnlyList<FirearmRoundCount> roundCounts =
@@ -219,7 +225,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                                                                     ORDER BY firearm_name;
                                                                     """)).AsList();
                 roundCounts.Select(roundCount => (roundCount.Name, roundCount.RoundCount))
-                           .ShouldBe([("Carbine", 32), ("Rifle", 20), ("Shotgun", 0)]);
+                           .ShouldBe([("Carbine", 32), ("Shotgun", 0), ("rIfLe", 20)]);
 
                 IReadOnlyList<AmmoDescriptionRow> ammoDescriptions =
                     (await connection.QueryAsync<AmmoDescriptionRow>(
@@ -230,7 +236,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                                                                     ORDER BY firearm_name;
                                                                     """)).AsList();
                 ammoDescriptions.Select(x => (x.FirearmName, x.AmmoDescription))
-                                .ShouldBe([("Carbine", "match load"), ("Rifle", "match load")]);
+                                .ShouldBe([("Carbine", "match load"), ("rIfLe", "match load")]);
 
                 int rangeVisitCount = await connection.ExecuteScalarAsync<int>(
                     "SELECT visit_count FROM range_visit_counts WHERE range_name = @RangeName;",
@@ -280,7 +286,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                         ORDER BY firearm_name;
                         """)).AsList();
                 ammoDescriptionsAfterDelete.Select(x => (x.FirearmName, x.AmmoDescription))
-                    .ShouldBe([("Carbine", "match load"), ("Rifle", "match load")]);
+                    .ShouldBe([("Carbine", "match load"), ("rIfLe", "match load")]);
 
                 SimpleRangeSession legacyRangeSession = new(new DateTimeOffset(2025, 1, 2, 0, 0, 0, TimeSpan.Zero))
                 {
@@ -326,6 +332,78 @@ namespace MyLittleRangeBook.Tests.RangeSessions
         }
 
         [Fact]
+        public async Task CreateAsync_ForRangeSessionBatch_CreatesOneCaseInsensitiveFirearm()
+        {
+            string databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-{Guid.NewGuid():N}.db");
+            string connectionString = new SqliteConnectionStringBuilder
+            {
+                DataSource = databasePath,
+                Pooling = false
+            }.ToString();
+
+            try
+            {
+                await using DocumentStore store = DocumentStore.For(opts =>
+                {
+                    opts.Connection(connectionString);
+                    opts.Schema.For<SimpleRangeSession>().UseNumericRevisions();
+                    opts.Projections.Snapshot<SimpleRangeSession>(SnapshotLifecycle.Inline);
+                    opts.Schema.For<Firearm>().UniqueIndex(firearm => firearm.NameKey).UseNumericRevisions();
+                    opts.Projections.Snapshot<Firearm>(SnapshotLifecycle.Inline);
+                });
+                await store.ApplyAllConfiguredChangesToDatabaseAsync();
+
+                Guid firstSessionId = Guid.CreateVersion7();
+                SimpleRangeSessionCreatedFromCli[] events =
+                [
+                    new(firstSessionId,
+                        firstSessionId,
+                        Guid.Empty,
+                        new DateOnly(2026, 12, 13),
+                        "  rIfLe  ",
+                        string.Empty,
+                        10,
+                        null,
+                        null,
+                        DateTimeOffset.UtcNow),
+                    new(Guid.CreateVersion7(),
+                        Guid.CreateVersion7(),
+                        Guid.CreateVersion7(),
+                        new DateOnly(2026, 12, 13),
+                        "RIFLE",
+                        string.Empty,
+                        5,
+                        null,
+                        null,
+                        DateTimeOffset.UtcNow)
+                ];
+
+                await using (IDocumentSession session = store.IdentitySession())
+                {
+                    RangeSessionEventWriter writer = new(session, Substitute.For<ILogger>());
+                    (await writer.CreateAsync(events)).IsSuccess.ShouldBeTrue();
+                }
+
+                await using IQuerySession query = store.QuerySession();
+                Firearm firearm = (await query.Query<Firearm>().ToListAsync()).Single();
+                firearm.Name.ShouldBe("rIfLe");
+                firearm.CausationId.ShouldBe(firstSessionId);
+                SimpleRangeSession rangeSession = (await query.Query<SimpleRangeSession>()
+                    .Where(x => x.Id == firstSessionId)
+                    .ToListAsync()).Single();
+                rangeSession.CausationId.ShouldBe(firstSessionId);
+            }
+            finally
+            {
+                SqliteConnection.ClearAllPools();
+                if (File.Exists(databasePath))
+                {
+                    File.Delete(databasePath);
+                }
+            }
+        }
+
+        [Fact]
         public async Task UpdateAsync_UpdatesSessionAndRoundAndRangeVisitCounts()
         {
             string databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-{Guid.NewGuid():N}.db");
@@ -342,6 +420,8 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                     opts.Connection(connectionString);
                     opts.Schema.For<SimpleRangeSession>().UseNumericRevisions();
                     opts.Projections.Snapshot<SimpleRangeSession>(SnapshotLifecycle.Inline);
+                    opts.Schema.For<Firearm>().UniqueIndex(firearm => firearm.NameKey).UseNumericRevisions();
+                    opts.Projections.Snapshot<Firearm>(SnapshotLifecycle.Inline);
                     opts.Projections.Add(new FirearmRoundCountProjection(), ProjectionLifecycle.Inline);
                     opts.Projections.Add<RangeVisitProjection>(ProjectionLifecycle.Inline);
                     opts.Projections.Add<RangeSessionModificationProjection>(ProjectionLifecycle.Inline);
@@ -387,7 +467,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                 SimpleRangeSessionModifiedFromGui modifiedEvent = new(
                     rangeSessionId,
                     rangeSessionId,
-                    Guid.CreateVersion7(),
+                    Guid.Empty,
                     new DateOnly(2026, 12, 13),
                     "Rifle",
                     "North Range",
@@ -406,7 +486,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
 
                 SimpleRangeSessionModifiedFromGui retryEvent = modifiedEvent with
                 {
-                    CausationId = Guid.CreateVersion7(),
+                    CausationId = Guid.Empty,
                     OccurredUtc = modifiedEvent.OccurredUtc.AddTicks(1)
                 };
                 await using (IDocumentSession staleUpdateSession = store.IdentitySession())
@@ -424,6 +504,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                 updatedSession.RangeName.ShouldBe("South Range");
                 updatedSession.RoundsFired.ShouldBe(18);
                 updatedSession.Modified.ShouldBe(retryEvent.OccurredUtc);
+                updatedSession.CausationId.ShouldBe(rangeSessionId);
 
                 await using SqliteConnection countsConnection = new(connectionString);
                 int rifleRoundCount = await countsConnection.ExecuteScalarAsync<int>(
