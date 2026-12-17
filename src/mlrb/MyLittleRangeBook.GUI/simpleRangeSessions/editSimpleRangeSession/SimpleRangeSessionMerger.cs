@@ -55,6 +55,7 @@ namespace MyLittleRangeBook.GUI
                                                          doc.CausationId,
                                                          doc.RoundsFired,
                                                          doc.OccurredUtc,
+                                                         DateOnly.FromDateTime(doc.EventDate),
                                                          doc.AmmoDescription ?? string.Empty);
                     events.Add(x);
                 }

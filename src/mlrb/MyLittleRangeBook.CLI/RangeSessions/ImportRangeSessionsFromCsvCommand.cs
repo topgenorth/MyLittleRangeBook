@@ -1,5 +1,5 @@
 using System.Globalization;
-using System.Runtime.CompilerServices;
+using System.Text;
 using ConsoleAppFramework;
 using CsvHelper;
 using CsvHelper.Configuration;
@@ -14,8 +14,10 @@ namespace MyLittleRangeBook.RangeSessions
     [UsedImplicitly]
     public sealed class ImportRangeSessionsFromCsvCommand
     {
-        readonly ICliDisplay      _cliDisplay;
-        readonly ILogger          _logger;
+        const string ImportEventIdColumnName = "mlrb_event_id";
+
+        readonly ICliDisplay              _cliDisplay;
+        readonly ILogger                  _logger;
         readonly IRangeSessionEventWriter _rangeSessionEventWriter;
 
         public ImportRangeSessionsFromCsvCommand(ILogger logger,
@@ -28,7 +30,7 @@ namespace MyLittleRangeBook.RangeSessions
         }
 
         /// <summary>
-        ///     Imports range session from a CSV file into the database. This will create a new range session.
+        ///     Imports range sessions and signed round-count adjustments from a CSV file, creating only rows without a stored event ID.
         /// </summary>
         /// <param name="file">The file path to the CSV file containing range session.</param>
         /// <param name="cancellationToken">A token to cancel the operation.</param>
@@ -46,33 +48,77 @@ namespace MyLittleRangeBook.RangeSessions
             }
 
             _cliDisplay.PrintInfo($"Processing CSV file {file}...");
-            Guid causationId = Guid.CreateVersion7();
             try
             {
-                int count = 0;
-                List<SimpleRangeSessionCreatedFromCli> rangeSessionEvents = [];
-                await foreach (CsvRow csvRow in LoadRangeSessionsFromCsv(file, cancellationToken).ConfigureAwait(false))
+                CsvDocument csvDocument = await LoadCsvAsync(file, cancellationToken).ConfigureAwait(false);
+                string[] headers = csvDocument.Headers;
+                List<string[]> rows = csvDocument.Rows;
+                int importEventIdColumnIndex = csvDocument.ImportEventIdColumnIndex;
+                bool addedImportEventIdColumn = importEventIdColumnIndex < 0;
+                if (addedImportEventIdColumn)
                 {
-                    Guid     id           = Guid.CreateVersion7();
-                    Guid     correctionId = id;
-                    DateOnly eventDate    = DateOnly.FromDateTime(DateTime.Parse(csvRow.EventDate));
-                    SimpleRangeSessionCreatedFromCli e = new(id,
-                                                             correctionId,
-                                                             causationId,
-                                                             eventDate,
-                                                             csvRow.FirearmName.Trim(),
-                                                             csvRow.RangeName.Trim(),
-                                                             csvRow.RoundsFired,
-                                                             csvRow.AmmoDescription.Trim(),
-                                                             csvRow.Notes.Trim(),
-                                                             DateTimeOffset.UtcNow);
-
-                    rangeSessionEvents.Add(e);
-                    count++;
+                    importEventIdColumnIndex = headers.Length;
+                    headers = headers.Append(ImportEventIdColumnName).ToArray();
+                    rows = rows.Select(row => row.Append(string.Empty).ToArray()).ToList();
                 }
 
-                Result result = await _rangeSessionEventWriter
-                    .CreateAsync(rangeSessionEvents, cancellationToken)
+                int eventDateColumnIndex = GetRequiredColumnIndex(headers, "EventDate");
+                int firearmNameColumnIndex = GetRequiredColumnIndex(headers, "FirearmName");
+                int rangeNameColumnIndex = GetRequiredColumnIndex(headers, "RangeName");
+                int roundsFiredColumnIndex = GetRequiredColumnIndex(headers, "RoundsFired");
+                int ammoDescriptionColumnIndex = GetOptionalColumnIndex(headers, "AmmoDescription");
+                int notesColumnIndex = GetOptionalColumnIndex(headers, "Notes");
+
+                Guid correlationId = Guid.CreateVersion7();
+                HashSet<Guid> seenImportEventIds = [];
+                List<RangeSessionImportRequest> importRequests = new(rows.Count);
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    string[] row = rows[i];
+                    Guid? importEventId = null;
+                    string idValue = row[importEventIdColumnIndex].Trim();
+                    if (idValue.Length > 0)
+                    {
+                        if (!Guid.TryParse(idValue, out Guid parsedImportEventId) ||
+                            parsedImportEventId == Guid.Empty)
+                        {
+                            _logger.Error("The CSV contains an invalid import event ID in record {RecordNumber}.",
+                                          i + 2);
+                            _cliDisplay.PrintFailure(
+                                $"The CSV contains an invalid {ImportEventIdColumnName} value.");
+                            return ReturnCodes.RANGE_SESSION_CSV_FILE_READ_FAILURE;
+                        }
+
+                        if (!seenImportEventIds.Add(parsedImportEventId))
+                        {
+                            _logger.Error("The CSV repeats import event ID {ImportEventId}.", parsedImportEventId);
+                            _cliDisplay.PrintFailure(
+                                $"The CSV contains a repeated {ImportEventIdColumnName} value.");
+                            return ReturnCodes.RANGE_SESSION_CSV_FILE_READ_FAILURE;
+                        }
+
+                        importEventId = parsedImportEventId;
+                    }
+
+                    DateOnly eventDate = DateOnly.FromDateTime(
+                        DateTime.Parse(row[eventDateColumnIndex], CultureInfo.InvariantCulture));
+                    int roundsFired = int.Parse(row[roundsFiredColumnIndex], CultureInfo.InvariantCulture);
+                    SimpleRangeSessionCreatedFromCli rangeSessionEvent = new(
+                        Guid.Empty,
+                        correlationId,
+                        correlationId,
+                        eventDate,
+                        row[firearmNameColumnIndex].Trim(),
+                        row[rangeNameColumnIndex].Trim(),
+                        roundsFired,
+                        GetOptionalField(row, ammoDescriptionColumnIndex)?.Trim(),
+                        GetOptionalField(row, notesColumnIndex)?.Trim(),
+                        DateTimeOffset.UtcNow);
+                    importRequests.Add(new RangeSessionImportRequest(importEventId, rangeSessionEvent));
+                }
+
+                Result<IReadOnlyList<RangeSessionImportOutcome>> result = await _rangeSessionEventWriter
+                    .ImportFromCsvAsync(importRequests, cancellationToken)
                     .ConfigureAwait(false);
                 if (result.IsFailed)
                 {
@@ -81,10 +127,84 @@ namespace MyLittleRangeBook.RangeSessions
                     return ReturnCodes.RANGE_SESSION_CSV_FILE_READ_FAILURE;
                 }
 
-                _cliDisplay.PrintSuccess($"Successfully imported {count} range sessions from '{file}'.");
-                _logger.Information("Successfully imported {count} range sessions from '{csvFileName}'.", count,
-                                    file);
+                if (result.Value.Count != rows.Count)
+                {
+                    throw new InvalidOperationException("The writer returned an unexpected number of import outcomes.");
+                }
+
+                HashSet<Guid> returnedEventIds = [];
+                bool csvChanged = addedImportEventIdColumn;
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    RangeSessionImportRequest request = importRequests[i];
+                    RangeSessionImportOutcome outcome = result.Value[i];
+                    if (outcome.EventId == Guid.Empty || !returnedEventIds.Add(outcome.EventId))
+                    {
+                        throw new InvalidOperationException("The writer returned an invalid or repeated event ID.");
+                    }
+
+                    if (!outcome.Imported)
+                    {
+                        if (request.EventId is not Guid existingEventId || outcome.EventId != existingEventId)
+                        {
+                            throw new InvalidOperationException("The writer returned an inconsistent skip outcome.");
+                        }
+
+                        continue;
+                    }
+
+                    RangeSessionImportKind expectedKind = request.RangeSessionEvent.RoundsFired < 0
+                        ? RangeSessionImportKind.RoundCountAdjustment
+                        : RangeSessionImportKind.RangeSession;
+                    if (outcome.Kind != expectedKind)
+                    {
+                        throw new InvalidOperationException("The writer returned an inconsistent import event kind.");
+                    }
+
+                    rows[i][importEventIdColumnIndex] = outcome.EventId.ToString("D");
+                    csvChanged = true;
+                }
+
+                if (csvChanged)
+                {
+                    try
+                    {
+                        await ReplaceCsvAtomicallyAsync(file, headers, rows, cancellationToken)
+                            .ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        throw;
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.Error(ex,
+                                      "The import completed, but event IDs could not be saved to CSV '{csvFileName}'.",
+                                      file);
+                        _cliDisplay.PrintFailure(
+                            $"The import completed, but CSV '{file}' could not be updated with event IDs. Retrying may create duplicates.");
+                        return ReturnCodes.RANGE_SESSION_CSV_FILE_READ_FAILURE;
+                    }
+                }
+
+                int importedSessionCount = result.Value.Count(outcome =>
+                    outcome.Imported && outcome.Kind == RangeSessionImportKind.RangeSession);
+                int importedAdjustmentCount = result.Value.Count(outcome =>
+                    outcome.Imported && outcome.Kind == RangeSessionImportKind.RoundCountAdjustment);
+                int skippedCount = result.Value.Count(outcome => !outcome.Imported);
+                _cliDisplay.PrintSuccess(
+                    $"Imported {importedSessionCount} range sessions and {importedAdjustmentCount} round-count adjustments; skipped {skippedCount} previously imported rows from '{file}'.");
+                _logger.Information(
+                    "Imported {importedSessionCount} range sessions and {importedAdjustmentCount} round-count adjustments; skipped {skippedCount} previously imported rows from '{csvFileName}'.",
+                    importedSessionCount,
+                    importedAdjustmentCount,
+                    skippedCount,
+                    file);
                 return ReturnCodes.SUCCESS;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
             }
             catch (Exception ex)
             {
@@ -94,42 +214,134 @@ namespace MyLittleRangeBook.RangeSessions
             }
         }
 
-        /// <summary>
-        ///     Loads SimpleRangeSessions from a CSV file.
-        /// </summary>
-        /// <param name="csvFileName">The path to the CSV file.</param>
-        /// <param name="cancellationToken">A token to cancel the operation.</param>
-        /// <returns>An enumerable of SimpleRangeSession objects.</returns>
-        async IAsyncEnumerable<CsvRow> LoadRangeSessionsFromCsv(string csvFileName,
-                                                              [EnumeratorCancellation]
-                                                              CancellationToken cancellationToken)
+        static async Task<CsvDocument> LoadCsvAsync(string csvFileName, CancellationToken cancellationToken)
         {
-            CsvConfiguration config = new(CultureInfo.InvariantCulture)
-                                      {
-                                          PrepareHeaderForMatch = args => args.Header.Replace("_", "").ToLower(),
-                                      };
-
+            CsvConfiguration config = new(CultureInfo.InvariantCulture);
             using StreamReader reader = new(csvFileName);
-            using CsvReader    csv    = new(reader, config);
-
-            // GetRecordsAsync returns an IAsyncEnumerable<T>; ConfigureAwait is not applicable here.
-            // ReSharper disable once UseConfigureAwaitFalse
-            await foreach (CsvRow record in csv.GetRecordsAsync<CsvRow>(cancellationToken))
+            using CsvReader csv = new(reader, config);
+            if (!await csv.ReadAsync().ConfigureAwait(false))
             {
-                yield return record;
+                throw new InvalidDataException("The CSV file does not contain a header row.");
+            }
+
+            csv.ReadHeader();
+            string[] headers = csv.HeaderRecord ?? [];
+            if (headers.Length == 0)
+            {
+                throw new InvalidDataException("The CSV file does not contain any columns.");
+            }
+
+            int importEventIdColumnIndex = GetExactColumnIndex(headers, ImportEventIdColumnName);
+            List<string[]> rows = [];
+            while (await csv.ReadAsync().ConfigureAwait(false))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (csv.Parser.Count != headers.Length)
+                {
+                    throw new InvalidDataException("A CSV record does not match the header column count.");
+                }
+
+                string[] fields = new string[headers.Length];
+                for (int i = 0; i < headers.Length; i++)
+                {
+                    fields[i] = csv.GetField(i) ?? string.Empty;
+                }
+
+                rows.Add(fields);
+            }
+
+            return new CsvDocument(headers, rows, importEventIdColumnIndex);
+        }
+
+        static int GetRequiredColumnIndex(string[] headers, string columnName)
+        {
+            int index = GetOptionalColumnIndex(headers, columnName);
+            return index >= 0
+                ? index
+                : throw new InvalidDataException($"The CSV is missing the required '{columnName}' column.");
+        }
+
+        static int GetOptionalColumnIndex(string[] headers, string columnName)
+        {
+            string normalizedColumnName = NormalizeHeader(columnName);
+            int[] matches = headers.Select((header, index) => (header, index))
+                .Where(header => NormalizeHeader(header.header) == normalizedColumnName)
+                .Select(header => header.index)
+                .ToArray();
+            return matches.Length switch
+            {
+                0 => -1,
+                1 => matches[0],
+                _ => throw new InvalidDataException($"The CSV contains multiple '{columnName}' columns.")
+            };
+        }
+
+        static int GetExactColumnIndex(string[] headers, string columnName)
+        {
+            int[] matches = headers.Select((header, index) => (header, index))
+                .Where(header => string.Equals(header.header, columnName, StringComparison.OrdinalIgnoreCase))
+                .Select(header => header.index)
+                .ToArray();
+            return matches.Length switch
+            {
+                0 => -1,
+                1 => matches[0],
+                _ => throw new InvalidDataException($"The CSV contains multiple '{columnName}' columns.")
+            };
+        }
+
+        static string NormalizeHeader(string header) => header.Replace("_", string.Empty).ToLowerInvariant();
+
+        static string? GetOptionalField(string[] row, int columnIndex) =>
+            columnIndex >= 0 ? row[columnIndex] : null;
+
+        static async Task ReplaceCsvAtomicallyAsync(string file,
+                                                    string[] headers,
+                                                    IReadOnlyList<string[]> rows,
+                                                    CancellationToken cancellationToken)
+        {
+            string fullPath = Path.GetFullPath(file);
+            string directory = Path.GetDirectoryName(fullPath)!;
+            string temporaryFile = Path.Combine(directory, $".{Path.GetFileName(file)}.{Path.GetRandomFileName()}.tmp");
+            try
+            {
+                await using (FileStream stream = new(temporaryFile, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    using StreamWriter writer = new(stream, new UTF8Encoding(false), leaveOpen: true);
+                    using (CsvWriter csv = new(writer, new CsvConfiguration(CultureInfo.InvariantCulture), leaveOpen: true))
+                    {
+                        foreach (string header in headers)
+                        {
+                            csv.WriteField(header);
+                        }
+
+                        csv.NextRecord();
+                        foreach (string[] row in rows)
+                        {
+                            foreach (string field in row)
+                            {
+                                csv.WriteField(field);
+                            }
+
+                            csv.NextRecord();
+                        }
+                    }
+
+                    await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
+                    await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+                }
+
+                File.Move(temporaryFile, fullPath, true);
+            }
+            finally
+            {
+                if (File.Exists(temporaryFile))
+                {
+                    File.Delete(temporaryFile);
+                }
             }
         }
 
-        record struct CsvRow(
-            int    RowId,
-            string Id,
-            string EventDate,
-            string FirearmName,
-            string RangeName,
-            int    RoundsFired,
-            string AmmoDescription,
-            string Notes,
-            string Created,
-            string Modified);
+        sealed record CsvDocument(string[] Headers, List<string[]> Rows, int ImportEventIdColumnIndex);
     }
 }

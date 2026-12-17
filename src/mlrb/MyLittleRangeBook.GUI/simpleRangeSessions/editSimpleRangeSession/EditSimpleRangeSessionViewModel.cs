@@ -416,6 +416,7 @@ namespace MyLittleRangeBook.GUI
                             return;
                         }
 
+                        Item.MarkAsPersisted();
                         List<string> imageErrors = await StorePendingImagesAsync(cancellationToken);
                         if (imageErrors.Count > 0)
                         {
@@ -444,19 +445,18 @@ namespace MyLittleRangeBook.GUI
                             return;
                         }
 
+                        Item.MarkAsPersisted();
                         _dialogService.ReturnResultFromOverlayDialog(Item);
                     }
                 }
                 else
                 {
-                    if (Item.Images.Any(image => !_originalImageIds.Contains(image.ImageId)))
-                    {
-                        _dialogService.ReturnResultFromOverlayDialog(Item);
-                    }
-                    else
+                    if (!Item.Images.Any(image => !_originalImageIds.Contains(image.ImageId)))
                     {
                         _logger.Verbose("Nothing was done with the simple range session {Id}", Item.Id);
                     }
+
+                    _dialogService.ReturnResultFromOverlayDialog(Item);
                 }
             }
             catch (OperationCanceledException)
@@ -476,6 +476,12 @@ namespace MyLittleRangeBook.GUI
         [RelayCommand]
         async Task CancelAsync()
         {
+            if (!Item.HasChanges && _pendingImages.Count == 0)
+            {
+                _dialogService.ReturnResultFromOverlayDialog(null);
+                return;
+            }
+
             DialogCommand[] commands = [DialogCommands.No, DialogCommands.Yes];
             DialogResult userResponse = await _dialogService.ShowOverlayDialogAsync<DialogResult>(
                                              "Cancel editing?",

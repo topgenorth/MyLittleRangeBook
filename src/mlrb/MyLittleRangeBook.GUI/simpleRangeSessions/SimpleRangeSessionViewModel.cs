@@ -22,18 +22,19 @@ namespace MyLittleRangeBook.GUI
     {
         readonly Guid     _causationId;
         readonly Guid     _correlationId;
-        readonly string   _originalAmmoDescription;
-        readonly DateTime _originalEventDate;
-        readonly string   _originalFirearm;
-        readonly string   _originalNotes;
-        readonly string   _originalRange;
-        readonly int      _originalRoundCount;
+        string   _originalAmmoDescription;
+        DateTime _originalEventDate;
+        string   _originalFirearm;
+        string   _originalNotes;
+        string   _originalRange;
+        int      _originalRoundCount;
 
         /// <summary>
         ///     Use this constructor when creating a new simple range session.
         /// </summary>
         public SimpleRangeSessionViewModel()
         {
+            DateTime eventDate = DateTime.Now;
             Guid id = Guid.CreateVersion7();
             _causationId             = id;
             _correlationId           = id;
@@ -42,7 +43,7 @@ namespace MyLittleRangeBook.GUI
             _originalAmmoDescription = string.Empty;
             _originalRange           = string.Empty;
             _originalFirearm         = string.Empty;
-            _originalEventDate       = DateTime.Now;
+            _originalEventDate       = eventDate;
 
             Id              = id;
             Modified        = DateTimeOffset.UtcNow;
@@ -51,7 +52,7 @@ namespace MyLittleRangeBook.GUI
             AmmoDescription = string.Empty;
             RangeName       = string.Empty;
             FirearmName     = string.Empty;
-            EventDate       = DateTime.Now;
+            EventDate       = eventDate;
             IsNew           = true;
         }
 
@@ -130,6 +131,25 @@ namespace MyLittleRangeBook.GUI
 
         public object Clone() => MemberwiseClone();
 
+        public void MarkAsPersisted()
+        {
+            _originalRoundCount      = RoundsFired;
+            _originalNotes           = Notes ?? string.Empty;
+            _originalAmmoDescription = AmmoDescription ?? string.Empty;
+            _originalRange           = RangeName ?? string.Empty;
+            _originalFirearm         = FirearmName ?? string.Empty;
+            _originalEventDate       = EventDate;
+            IsNew                    = false;
+        }
+
+        public bool HasChanges =>
+            DateOnly.FromDateTime(EventDate) != DateOnly.FromDateTime(_originalEventDate)
+            || !string.Equals(FirearmName.Trim(), _originalFirearm.Trim(), StringComparison.Ordinal)
+            || !string.Equals(RangeName.Trim(), _originalRange.Trim(), StringComparison.Ordinal)
+            || RoundsFired != _originalRoundCount
+            || !string.Equals(AmmoDescription.Trim(), _originalAmmoDescription.Trim(), StringComparison.Ordinal)
+            || !string.Equals(Notes.Trim(), _originalNotes.Trim(), StringComparison.Ordinal);
+
         public List<object> GetEvents()
         {
             List<object> events = [];
@@ -148,12 +168,7 @@ namespace MyLittleRangeBook.GUI
                     DateTimeOffset.UtcNow);
                 events.Add(e);
             }
-            else if (DateOnly.FromDateTime(EventDate) != DateOnly.FromDateTime(_originalEventDate)
-                     || !string.Equals(FirearmName.Trim(), _originalFirearm.Trim(), StringComparison.Ordinal)
-                     || !string.Equals(RangeName.Trim(), _originalRange.Trim(), StringComparison.Ordinal)
-                     || RoundsFired != _originalRoundCount
-                     || !string.Equals(AmmoDescription.Trim(), _originalAmmoDescription.Trim(), StringComparison.Ordinal)
-                     || !string.Equals(Notes.Trim(), _originalNotes.Trim(), StringComparison.Ordinal))
+            else if (HasChanges)
             {
                 SimpleRangeSessionModifiedFromGui e = new(
                     Id,

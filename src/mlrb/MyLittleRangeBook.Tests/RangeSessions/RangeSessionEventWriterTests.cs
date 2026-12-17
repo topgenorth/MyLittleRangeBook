@@ -2,6 +2,7 @@ using Dapper;
 using Fisher;
 using Fisher.Linq;
 using FluentResults;
+using JasperFx.Events;
 using JasperFx.Events.Projections;
 using Microsoft.Data.Sqlite;
 using MyLittleRangeBook.Firearms;
@@ -401,6 +402,370 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                     File.Delete(databasePath);
                 }
             }
+        }
+
+        [Fact]
+        public async Task ImportFromCsvAsync_ImportsNegativeRoundsAsASignedAdjustment()
+        {
+            string databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-{Guid.NewGuid():N}.db");
+            string connectionString = new SqliteConnectionStringBuilder
+            {
+                DataSource = databasePath,
+                Pooling = false
+            }.ToString();
+
+            try
+            {
+                await using DocumentStore store = DocumentStore.For(opts =>
+                {
+                    opts.Connection(connectionString);
+                    opts.Schema.For<SimpleRangeSession>().UseNumericRevisions();
+                    opts.Projections.Snapshot<SimpleRangeSession>(SnapshotLifecycle.Inline);
+                    opts.Schema.For<Firearm>().UniqueIndex(firearm => firearm.NameKey).UseNumericRevisions();
+                    opts.Projections.Snapshot<Firearm>(SnapshotLifecycle.Inline);
+                    opts.Projections.Add(new FirearmRoundCountProjection(), ProjectionLifecycle.Inline);
+                    opts.Schema.For<RoundCountAdjustmentImportIdentity>().UseNumericRevisions();
+                    opts.Projections.Add<RoundCountAdjustmentImportIdentityProjection>(ProjectionLifecycle.Inline);
+                });
+                await store.ApplyAllConfiguredChangesToDatabaseAsync();
+
+                await using (SqliteConnection connection = new(connectionString))
+                {
+                    await connection.ExecuteAsync(
+                        "CREATE TABLE firearm_round_counts (firearm_name TEXT PRIMARY KEY NOT NULL, round_count INTEGER DEFAULT 0 NOT NULL);");
+                }
+
+                SimpleRangeSessionCreatedFromCli adjustmentRow = new(
+                    Guid.Empty,
+                    Guid.CreateVersion7(),
+                    Guid.Empty,
+                    new DateOnly(2026, 12, 16),
+                    "Rifle",
+                    string.Empty,
+                    -20,
+                    null,
+                    "Transferred rounds with the barrel.",
+                    DateTimeOffset.UtcNow);
+                Guid adjustmentEventId;
+                await using (IDocumentSession importSession = store.IdentitySession())
+                {
+                    RangeSessionEventWriter writer = new(importSession, Substitute.For<ILogger>());
+                    Result<IReadOnlyList<RangeSessionImportOutcome>> importResult =
+                        await writer.ImportFromCsvAsync(
+                            [
+                                new(null, CreateRangeSessionEvent(Guid.Empty, "Rifle", 30)),
+                                new(null, adjustmentRow)
+                            ]);
+
+                    importResult.IsSuccess.ShouldBeTrue();
+                    importResult.Value.Select(outcome => outcome.Imported).ShouldBe([true, true]);
+                    importResult.Value[0].Kind.ShouldBe(RangeSessionImportKind.RangeSession);
+                    importResult.Value[1].Kind.ShouldBe(RangeSessionImportKind.RoundCountAdjustment);
+                    adjustmentEventId = importResult.Value[1].EventId;
+                    adjustmentEventId.ShouldNotBe(Guid.Empty);
+                }
+
+                Guid firearmId;
+                await using (IQuerySession query = store.QuerySession())
+                {
+                    (await query.Query<SimpleRangeSession>().ToListAsync()).Count.ShouldBe(1);
+                    Firearm firearm = (await query.Query<Firearm>().ToListAsync()).Single();
+                    firearmId = firearm.Id;
+
+                    RoundCountAdjustmentImportIdentity identity = (await query
+                        .Query<RoundCountAdjustmentImportIdentity>()
+                        .Where(item => item.Id == adjustmentEventId)
+                        .ToListAsync()).Single();
+                    identity.Id.ShouldBe(adjustmentEventId);
+
+                    Firearm? replayedFirearm = await query.Events.AggregateStreamAsync<Firearm>(firearmId);
+                    replayedFirearm.ShouldNotBeNull();
+                    (await query.Events.FetchStreamAsync(firearmId)).Count.ShouldBe(2);
+                }
+
+                await using (SqliteConnection connection = new(connectionString))
+                {
+                    int roundCount = await connection.ExecuteScalarAsync<int>(
+                        "SELECT round_count FROM firearm_round_counts WHERE firearm_name = 'Rifle';");
+                    roundCount.ShouldBe(10);
+                }
+
+                await using (IDocumentSession rerunSession = store.IdentitySession())
+                {
+                    RangeSessionEventWriter writer = new(rerunSession, Substitute.For<ILogger>());
+                    Result<IReadOnlyList<RangeSessionImportOutcome>> rerunResult =
+                        await writer.ImportFromCsvAsync([new(adjustmentEventId, adjustmentRow)]);
+
+                    rerunResult.IsSuccess.ShouldBeTrue();
+                    rerunResult.Value.Single().Imported.ShouldBeFalse();
+                    rerunResult.Value.Single().Kind.ShouldBe(RangeSessionImportKind.RoundCountAdjustment);
+                }
+
+                await using SqliteConnection verifyConnection = new(connectionString);
+                int roundCountAfterRerun = await verifyConnection.ExecuteScalarAsync<int>(
+                    "SELECT round_count FROM firearm_round_counts WHERE firearm_name = 'Rifle';");
+                roundCountAfterRerun.ShouldBe(10);
+            }
+            finally
+            {
+                SqliteConnection.ClearAllPools();
+                if (File.Exists(databasePath))
+                {
+                    File.Delete(databasePath);
+                }
+            }
+
+            static SimpleRangeSessionCreatedFromCli CreateRangeSessionEvent(Guid id,
+                                                                            string firearmName,
+                                                                            int roundsFired) =>
+                new(id,
+                    id,
+                    Guid.Empty,
+                    new DateOnly(2026, 12, 16),
+                    firearmName,
+                    string.Empty,
+                    roundsFired,
+                    null,
+                    null,
+                    DateTimeOffset.UtcNow);
+        }
+
+        [Fact]
+        public async Task ImportFromCsvAsync_UsesEventEnvelopeIdsAndSkipsExistingSessions()
+        {
+            string databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-{Guid.NewGuid():N}.db");
+            string connectionString = new SqliteConnectionStringBuilder
+            {
+                DataSource = databasePath,
+                Pooling = false
+            }.ToString();
+
+            try
+            {
+                await using DocumentStore store = DocumentStore.For(opts =>
+                {
+                    opts.Connection(connectionString);
+                    opts.Schema.For<SimpleRangeSession>().UseNumericRevisions();
+                    opts.Projections.Snapshot<SimpleRangeSession>(SnapshotLifecycle.Inline);
+                    opts.Schema.For<Firearm>().UniqueIndex(firearm => firearm.NameKey).UseNumericRevisions();
+                    opts.Projections.Snapshot<Firearm>(SnapshotLifecycle.Inline);
+                });
+                await store.ApplyAllConfiguredChangesToDatabaseAsync();
+
+                Guid activeSessionId = Guid.CreateVersion7();
+                Guid inactiveSessionId = Guid.CreateVersion7();
+                await using (IDocumentSession seedSession = store.IdentitySession())
+                {
+                    RangeSessionEventWriter writer = new(seedSession, Substitute.For<ILogger>());
+                    (await writer.CreateAsync(CreateRangeSessionEvent(activeSessionId, "Rifle"))).IsSuccess
+                        .ShouldBeTrue();
+                    (await writer.CreateAsync(CreateRangeSessionEvent(inactiveSessionId, "Pistol"))).IsSuccess
+                        .ShouldBeTrue();
+                }
+
+                await using (IDocumentSession deleteSession = store.IdentitySession())
+                {
+                    RangeSessionEventWriter writer = new(deleteSession, Substitute.For<ILogger>());
+                    (await writer.DeleteAsync(inactiveSessionId)).IsSuccess.ShouldBeTrue();
+                }
+
+                Guid activeCreationEventId;
+                Guid inactiveCreationEventId;
+                await using (IQuerySession seedQuery = store.QuerySession())
+                {
+                    IReadOnlyList<SimpleRangeSession> seededSessions =
+                        await seedQuery.Query<SimpleRangeSession>().ToListAsync();
+                    activeCreationEventId = seededSessions.Single(session => session.Id == activeSessionId)
+                        .CreationEventId;
+                    inactiveCreationEventId = seededSessions.Single(session => session.Id == inactiveSessionId)
+                        .CreationEventId;
+                    activeCreationEventId.ShouldNotBe(Guid.Empty);
+                    inactiveCreationEventId.ShouldNotBe(Guid.Empty);
+                }
+
+                Guid fisherAssignedEventId;
+                await using (IDocumentSession importSession = store.IdentitySession())
+                {
+                    RangeSessionEventWriter writer = new(importSession, Substitute.For<ILogger>());
+                    Result<IReadOnlyList<RangeSessionImportOutcome>> importResult =
+                        await writer.ImportFromCsvAsync(
+                            [
+                                new(activeCreationEventId, CreateRangeSessionEvent(Guid.Empty, "Rifle")),
+                                new(inactiveCreationEventId, CreateRangeSessionEvent(Guid.Empty, "Pistol")),
+                                new(null, CreateRangeSessionEvent(Guid.Empty, "Shotgun"))
+                            ]);
+                    importResult.IsSuccess.ShouldBeTrue();
+                    importResult.Value.Select(outcome => outcome.Imported).ShouldBe([false, false, true]);
+                    fisherAssignedEventId = importResult.Value[2].EventId;
+                    fisherAssignedEventId.ShouldNotBe(Guid.Empty);
+
+                    Result<IReadOnlyList<RangeSessionImportOutcome>> duplicateResult =
+                        await writer.ImportFromCsvAsync(
+                            [
+                                new(activeCreationEventId, CreateRangeSessionEvent(Guid.Empty, "Rifle")),
+                                new(activeCreationEventId, CreateRangeSessionEvent(Guid.Empty, "Rifle"))
+                            ]);
+                    duplicateResult.IsFailed.ShouldBeTrue();
+
+                    Guid unknownEventId = Guid.CreateVersion7();
+                    Result<IReadOnlyList<RangeSessionImportOutcome>> unknownResult =
+                        await writer.ImportFromCsvAsync(
+                            [new(unknownEventId, CreateRangeSessionEvent(Guid.Empty, "Unknown"))]);
+                    unknownResult.IsFailed.ShouldBeTrue();
+                }
+
+                await using IQuerySession query = store.QuerySession();
+                IReadOnlyList<SimpleRangeSession> sessions = await query.Query<SimpleRangeSession>().ToListAsync();
+                sessions.Count.ShouldBe(3);
+                SimpleRangeSession createdSession = sessions.Single(session =>
+                    session.CreationEventId == fisherAssignedEventId);
+                createdSession.Id.ShouldNotBe(Guid.Empty);
+                createdSession.Id.ShouldNotBe(fisherAssignedEventId);
+                createdSession.IsActive.ShouldBeTrue();
+                createdSession.EventDate.Date.ShouldBe(new DateTime(2026, 12, 13));
+                sessions.Single(session => session.Id == inactiveSessionId).IsActive.ShouldBeFalse();
+
+                SimpleRangeSession? replayedSession =
+                    await query.Events.AggregateStreamAsync<SimpleRangeSession>(createdSession.Id);
+                replayedSession.ShouldNotBeNull();
+                replayedSession.Id.ShouldBe(createdSession.Id);
+                replayedSession.CreationEventId.ShouldBe(fisherAssignedEventId);
+                replayedSession.EventDate.Date.ShouldBe(new DateTime(2026, 12, 13));
+
+                int eventCountBeforeRerun;
+                await using (IQuerySession beforeRerunQuery = store.QuerySession())
+                {
+                    eventCountBeforeRerun = await CountRangeSessionEventsAsync(beforeRerunQuery, sessions);
+                }
+
+                await using (IDocumentSession rerunSession = store.IdentitySession())
+                {
+                    RangeSessionEventWriter writer = new(rerunSession, Substitute.For<ILogger>());
+                    Result<IReadOnlyList<RangeSessionImportOutcome>> rerunResult =
+                        await writer.ImportFromCsvAsync(
+                            sessions.Select(session => new RangeSessionImportRequest(
+                                session.CreationEventId,
+                                CreateRangeSessionEvent(Guid.Empty, session.FirearmName))));
+                    rerunResult.IsSuccess.ShouldBeTrue();
+                    rerunResult.Value.ShouldAllBe(outcome => !outcome.Imported);
+                }
+
+                await using IQuerySession afterRerunQuery = store.QuerySession();
+                int eventCountAfterRerun = await CountRangeSessionEventsAsync(afterRerunQuery, sessions);
+                eventCountAfterRerun.ShouldBe(eventCountBeforeRerun);
+            }
+            finally
+            {
+                SqliteConnection.ClearAllPools();
+                if (File.Exists(databasePath))
+                {
+                    File.Delete(databasePath);
+                }
+            }
+
+            static SimpleRangeSessionCreatedFromCli CreateRangeSessionEvent(Guid id, string firearmName) =>
+                new(id,
+                    id == Guid.Empty ? Guid.Empty : id,
+                    Guid.Empty,
+                    new DateOnly(2026, 12, 13),
+                    firearmName,
+                    string.Empty,
+                    10,
+                    null,
+                    null,
+                    DateTimeOffset.UtcNow);
+
+            static async Task<int> CountRangeSessionEventsAsync(IQuerySession query,
+                                                                 IEnumerable<SimpleRangeSession> sessions)
+            {
+                int eventCount = 0;
+                foreach (SimpleRangeSession session in sessions)
+                {
+                    eventCount += (await query.Events.FetchStreamAsync(session.Id)).Count;
+                }
+
+                return eventCount;
+            }
+        }
+
+        [Fact]
+        public async Task ImportFromCsvAsync_WhenEventStoreIsEmpty_ReimportsRowsWithStaleEventIds()
+        {
+            string databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-{Guid.NewGuid():N}.db");
+            string connectionString = new SqliteConnectionStringBuilder
+            {
+                DataSource = databasePath,
+                Pooling = false
+            }.ToString();
+
+            try
+            {
+                await using DocumentStore store = DocumentStore.For(opts =>
+                {
+                    opts.Connection(connectionString);
+                    opts.Schema.For<SimpleRangeSession>().UseNumericRevisions();
+                    opts.Projections.Snapshot<SimpleRangeSession>(SnapshotLifecycle.Inline);
+                    opts.Schema.For<Firearm>().UniqueIndex(firearm => firearm.NameKey).UseNumericRevisions();
+                    opts.Projections.Snapshot<Firearm>(SnapshotLifecycle.Inline);
+                    opts.Projections.Add(new FirearmRoundCountProjection(), ProjectionLifecycle.Inline);
+                    opts.Schema.For<RoundCountAdjustmentImportIdentity>().UseNumericRevisions();
+                    opts.Projections.Add<RoundCountAdjustmentImportIdentityProjection>(ProjectionLifecycle.Inline);
+                });
+                await store.ApplyAllConfiguredChangesToDatabaseAsync();
+
+                await using (SqliteConnection connection = new(connectionString))
+                {
+                    await connection.ExecuteAsync(
+                        "CREATE TABLE firearm_round_counts (firearm_name TEXT PRIMARY KEY NOT NULL, round_count INTEGER DEFAULT 0 NOT NULL);");
+                }
+
+                Guid staleSessionEventId = Guid.CreateVersion7();
+                Guid staleAdjustmentEventId = Guid.CreateVersion7();
+                await using (IDocumentSession importSession = store.IdentitySession())
+                {
+                    RangeSessionEventWriter writer = new(importSession, Substitute.For<ILogger>());
+                    Result<IReadOnlyList<RangeSessionImportOutcome>> result = await writer.ImportFromCsvAsync(
+                        [
+                            new(staleSessionEventId, CreateRangeSessionEvent(Guid.Empty, "Rifle", 10)),
+                            new(staleAdjustmentEventId, CreateRangeSessionEvent(Guid.Empty, "Pistol", -5))
+                        ]);
+
+                    result.IsSuccess.ShouldBeTrue();
+                    result.Value.Select(outcome => outcome.Imported).ShouldBe([true, true]);
+                    result.Value.Select(outcome => outcome.Kind).ShouldBe(
+                        [RangeSessionImportKind.RangeSession, RangeSessionImportKind.RoundCountAdjustment]);
+                    result.Value[0].EventId.ShouldNotBe(staleSessionEventId);
+                    result.Value[1].EventId.ShouldNotBe(staleAdjustmentEventId);
+                }
+
+                await using IQuerySession query = store.QuerySession();
+                (await query.Query<SimpleRangeSession>().ToListAsync()).Count.ShouldBe(1);
+                (await query.Query<RoundCountAdjustmentImportIdentity>().ToListAsync()).Count.ShouldBe(1);
+                (await query.Events.QueryEventsAsync(new EventQuery { PageSize = 1 })).TotalCount
+                    .ShouldBeGreaterThan(0);
+            }
+            finally
+            {
+                SqliteConnection.ClearAllPools();
+                if (File.Exists(databasePath))
+                {
+                    File.Delete(databasePath);
+                }
+            }
+
+            static SimpleRangeSessionCreatedFromCli CreateRangeSessionEvent(Guid id,
+                                                                             string firearmName,
+                                                                             int roundsFired) =>
+                new(id,
+                    Guid.Empty,
+                    Guid.Empty,
+                    new DateOnly(2026, 12, 16),
+                    firearmName,
+                    string.Empty,
+                    roundsFired,
+                    null,
+                    null,
+                    DateTimeOffset.UtcNow);
         }
 
         [Fact]

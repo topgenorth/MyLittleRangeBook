@@ -21,5 +21,22 @@ namespace MyLittleRangeBook.RangeSessions
 
         Task<Result> CreateAsync(IEnumerable<SimpleRangeSessionCreatedFromCli> rangeSessionEvents,
                                  CancellationToken cancellationToken = default);
+
+        Task<Result<IReadOnlyList<RangeSessionImportOutcome>>> ImportFromCsvAsync(
+            IEnumerable<RangeSessionImportRequest> rangeSessionEvents,
+            CancellationToken cancellationToken = default);
     }
+
+    public enum RangeSessionImportKind
+    {
+        RangeSession,
+        RoundCountAdjustment
+    }
+
+    public sealed record RangeSessionImportRequest(Guid? EventId,
+                                                   SimpleRangeSessionCreatedFromCli RangeSessionEvent);
+
+    public sealed record RangeSessionImportOutcome(Guid EventId,
+                                                   bool Imported,
+                                                   RangeSessionImportKind Kind = RangeSessionImportKind.RangeSession);
 }

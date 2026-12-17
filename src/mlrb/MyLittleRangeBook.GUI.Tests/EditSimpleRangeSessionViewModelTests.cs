@@ -108,6 +108,33 @@ namespace MyLittleRangeBook.GUI.Tests
         }
 
         [Fact]
+        public async Task SaveAsync_WhenReopeningNewlyCreatedSessionWithoutChanges_DoesNotCreateItAgain()
+        {
+            SimpleRangeSessionViewModel item = NewRangeSession();
+            IRangeSessionEventWriter eventWriter = Substitute.For<IRangeSessionEventWriter>();
+            eventWriter.CreateAsync(
+                    Arg.Any<SimpleRangeSessionCreatedFromGui>(),
+                    Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult(Result.Ok()));
+            IDialogService dialogService = Substitute.For<IDialogService>();
+            EditSimpleRangeSessionViewModel createViewModel =
+                CreateViewModel(item, eventWriter, dialogService);
+
+            await createViewModel.SaveCommand.ExecuteAsync(null);
+
+            EditSimpleRangeSessionViewModel editViewModel =
+                CreateViewModel(item, eventWriter, dialogService);
+            await editViewModel.SaveCommand.ExecuteAsync(null);
+
+            await eventWriter.Received(1).CreateAsync(
+                Arg.Any<SimpleRangeSessionCreatedFromGui>(),
+                Arg.Any<CancellationToken>());
+            await eventWriter.DidNotReceive().UpdateAsync(
+                Arg.Any<SimpleRangeSessionModifiedFromGui>(),
+                Arg.Any<CancellationToken>());
+        }
+
+        [Fact]
         public async Task SaveAsync_WhenCreateFails_ShowsErrorAndKeepsDialogOpen()
         {
             SimpleRangeSessionViewModel item = NewRangeSession();
@@ -171,6 +198,32 @@ namespace MyLittleRangeBook.GUI.Tests
         }
 
         [Fact]
+        public async Task SaveAsync_WhenNothingChanged_ReturnsItemWithoutWritingEvents()
+        {
+            SimpleRangeSessionViewModel item = new(new SimpleRangeSession(new DateTime(2026, 12, 13))
+            {
+                Id = Guid.CreateVersion7(),
+                FirearmName = "Rifle",
+                RangeName = "North Range",
+                RoundsFired = 12
+            });
+            IRangeSessionEventWriter eventWriter = Substitute.For<IRangeSessionEventWriter>();
+            IDialogService dialogService = Substitute.For<IDialogService>();
+            EditSimpleRangeSessionViewModel viewModel =
+                CreateViewModel(item, eventWriter, dialogService);
+
+            await viewModel.SaveCommand.ExecuteAsync(null);
+
+            await eventWriter.DidNotReceive().CreateAsync(
+                Arg.Any<SimpleRangeSessionCreatedFromGui>(),
+                Arg.Any<CancellationToken>());
+            await eventWriter.DidNotReceive().UpdateAsync(
+                Arg.Any<SimpleRangeSessionModifiedFromGui>(),
+                Arg.Any<CancellationToken>());
+            dialogService.Received(1).ReturnResultFromOverlayDialog(item);
+        }
+
+        [Fact]
         public async Task SaveAsync_WhenOnlyImageWasAdded_ReturnsItemWithoutUpdatingSessionEventStream()
         {
             SimpleRangeSessionViewModel item = new(new SimpleRangeSession(new DateTime(2026, 12, 13))
@@ -196,6 +249,90 @@ namespace MyLittleRangeBook.GUI.Tests
                 Arg.Any<SimpleRangeSessionModifiedFromGui>(),
                 Arg.Any<CancellationToken>());
             dialogService.Received(1).ReturnResultFromOverlayDialog(item);
+        }
+
+        [Fact]
+        public async Task CancelAsync_WhenNewItemHasNoChanges_ClosesWithoutConfirmation()
+        {
+            SimpleRangeSessionViewModel item = new();
+            IRangeSessionEventWriter eventWriter = Substitute.For<IRangeSessionEventWriter>();
+            IDialogService dialogService = Substitute.For<IDialogService>();
+            dialogService.ShowOverlayDialogAsync<DialogResult>(
+                    Arg.Any<string>(),
+                    Arg.Any<object?>(),
+                    Arg.Any<DialogCommand[]>())
+                .Returns(Task.FromResult(DialogResult.No));
+            EditSimpleRangeSessionViewModel viewModel =
+                CreateViewModel(item, eventWriter, dialogService);
+
+            await viewModel.CancelCommand.ExecuteAsync(null);
+
+            await dialogService.DidNotReceive().ShowOverlayDialogAsync<DialogResult>(
+                Arg.Any<string>(),
+                Arg.Any<object?>(),
+                Arg.Any<DialogCommand[]>());
+            dialogService.Received(1).ReturnResultFromOverlayDialog(null);
+        }
+
+        [Fact]
+        public async Task CancelAsync_WhenExistingItemHasNoChanges_ClosesWithoutConfirmation()
+        {
+            SimpleRangeSessionViewModel item = new(new SimpleRangeSession(new DateTime(2026, 12, 13))
+            {
+                Id = Guid.CreateVersion7(),
+                FirearmName = "Rifle",
+                RangeName = "North Range",
+                RoundsFired = 12
+            });
+            IRangeSessionEventWriter eventWriter = Substitute.For<IRangeSessionEventWriter>();
+            IDialogService dialogService = Substitute.For<IDialogService>();
+            dialogService.ShowOverlayDialogAsync<DialogResult>(
+                    Arg.Any<string>(),
+                    Arg.Any<object?>(),
+                    Arg.Any<DialogCommand[]>())
+                .Returns(Task.FromResult(DialogResult.No));
+            EditSimpleRangeSessionViewModel viewModel =
+                CreateViewModel(item, eventWriter, dialogService);
+
+            await viewModel.CancelCommand.ExecuteAsync(null);
+
+            await dialogService.DidNotReceive().ShowOverlayDialogAsync<DialogResult>(
+                Arg.Any<string>(),
+                Arg.Any<object?>(),
+                Arg.Any<DialogCommand[]>());
+            dialogService.Received(1).ReturnResultFromOverlayDialog(null);
+        }
+
+        [Fact]
+        public async Task CancelAsync_WhenItemHasChanges_ShowsDiscardConfirmation()
+        {
+            SimpleRangeSessionViewModel item = new(new SimpleRangeSession(new DateTime(2026, 12, 13))
+            {
+                Id = Guid.CreateVersion7(),
+                FirearmName = "Rifle",
+                RangeName = "North Range",
+                RoundsFired = 12
+            })
+            {
+                Notes = "Unsaved notes"
+            };
+            IRangeSessionEventWriter eventWriter = Substitute.For<IRangeSessionEventWriter>();
+            IDialogService dialogService = Substitute.For<IDialogService>();
+            dialogService.ShowOverlayDialogAsync<DialogResult>(
+                    Arg.Any<string>(),
+                    Arg.Any<object?>(),
+                    Arg.Any<DialogCommand[]>())
+                .Returns(Task.FromResult(DialogResult.No));
+            EditSimpleRangeSessionViewModel viewModel =
+                CreateViewModel(item, eventWriter, dialogService);
+
+            await viewModel.CancelCommand.ExecuteAsync(null);
+
+            await dialogService.Received(1).ShowOverlayDialogAsync<DialogResult>(
+                "Cancel editing?",
+                "Do you want to discard your changes?",
+                Arg.Any<DialogCommand[]>());
+            dialogService.DidNotReceive().ReturnResultFromOverlayDialog(Arg.Any<object?>());
         }
 
         [Fact]

@@ -1,4 +1,5 @@
-﻿using JasperFx.Events.Aggregation;
+﻿using System.Text.Json.Serialization;
+using JasperFx.Events.Aggregation;
 
 namespace MyLittleRangeBook
 {
@@ -149,18 +150,31 @@ namespace MyLittleRangeBook
         string                        NoteType = "note");
 
     /// <summary>
-    ///     Represents an event indicating the discharge of multiple rounds from a firearm within the domain.
-    ///     This event captures details about the firearm's unique identifier, the number of rounds discharged,
-    ///     and the timestamp when the event occurred.
+    ///     Represents a signed adjustment to the round count for a firearm.
     /// </summary>
-    /// <param name="StreamId">
-    ///     The unique identifier of the firearm involved in the discharge event.
+    /// <param name="FirearmName">
+    ///     The name of the firearm whose round count changed.
+    /// </param>
+    /// <param name="CorrelationId">
+    ///     The identifier that groups this adjustment with its workflow.
+    /// </param>
+    /// <param name="CausationId">
+    ///     The identifier of the command or event that caused this adjustment.
     /// </param>
     /// <param name="RoundsDelta">
-    ///     An integer that will change the round count for the firearm.
+    ///     A signed integer that changes the round count for the firearm.
     /// </param>
     /// <param name="OccurredUtc">
-    ///     The UTC timestamp when the discharge event was recorded.
+    ///     The UTC timestamp when the adjustment was recorded.
+    /// </param>
+    /// <param name="EventDate">
+    ///     The source event date recorded in the CSV file.
+    /// </param>
+    /// <param name="AmmoDescription">
+    ///     Optional ammunition details associated with the adjustment.
+    /// </param>
+    /// <param name="Notes">
+    ///     Optional context about the adjustment.
     /// </param>
     public record struct FirearmRoundCountAltered(
         [property: NaturalKey] string FirearmName,
@@ -168,7 +182,10 @@ namespace MyLittleRangeBook
         Guid                          CausationId,
         int                           RoundsDelta,
         DateTimeOffset                OccurredUtc,
-        string?                       AmmoDescription = null);
+        [property: JsonConverter(typeof(SimpleRangeSessionEventDateOnlyJsonConverter))]
+        DateOnly                      EventDate,
+        string?                       AmmoDescription = null,
+        string?                       Notes = null);
 
     /// <summary>
     ///     Represents an event indicating a change in the sighting system of a firearm within the domain.

@@ -165,6 +165,8 @@ namespace MyLittleRangeBook.Sqlite
                                        .UseNumericRevisions()
                                        ;
 
+                                   opts.Schema.For<RoundCountAdjustmentImportIdentity>().UseNumericRevisions();
+
                                    opts.Schema.For<Recipe>()
                                        .Metadata(m =>
                                                  {
@@ -197,6 +199,8 @@ namespace MyLittleRangeBook.Sqlite
 
                                    opts.Projections.Snapshot<Firearm>(SnapshotLifecycle.Inline);
                                    opts.Projections.Add(new FirearmRoundCountProjection(), ProjectionLifecycle.Inline);
+                                   opts.Projections.Add<RoundCountAdjustmentImportIdentityProjection>(
+                                       ProjectionLifecycle.Inline);
                                    opts.Projections.Add<RangeVisitProjection>(ProjectionLifecycle.Inline);
                                    opts.Projections.Add<RangeSessionModificationProjection>(ProjectionLifecycle.Inline);
                                    opts.Projections.Add<RangeSessionDeletionProjection>(ProjectionLifecycle.Inline);

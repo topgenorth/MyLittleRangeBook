@@ -1,4 +1,5 @@
-﻿using JetBrains.Annotations;
+﻿using JasperFx.Events;
+using JetBrains.Annotations;
 
 namespace MyLittleRangeBook.RangeSessions
 {
@@ -49,6 +50,8 @@ namespace MyLittleRangeBook.RangeSessions
         ///     A Nanoid to uniquely identify the SimpleRangeSession. Will be null for a new entity.
         /// </summary>
         public Guid Id { get; set; }
+
+        public Guid CreationEventId { get; set; }
 
         /// <summary>
         ///     A unique identifier used to associate related events in a system.
@@ -126,18 +129,20 @@ namespace MyLittleRangeBook.RangeSessions
 
         public List<SimpleRangeSessionImage> Images { get; set; } = [];
 
-        public SimpleRangeSession Apply(SimpleRangeSessionCreatedFromGui @event)
+        public SimpleRangeSession Apply(IEvent<SimpleRangeSessionCreatedFromGui> @event)
         {
-            Id              = @event.Id;
-            CorrelationId   = @event.CorrelationId;
-            CausationId     = GetCausationId(@event.CausationId, @event.Id);
-            FirearmName     = @event.FirearmName;
-            RangeName       = @event.RangeName;
-            RoundsFired     = @event.RoundsFired;
-            AmmoDescription = @event.AmmoDescription;
-            Notes           = @event.Notes;
-            Modified        = @event.OccurredUtc;
-            Created         = @event.OccurredUtc;
+            SimpleRangeSessionCreatedFromGui rangeSessionEvent = @event.Data;
+            Id              = rangeSessionEvent.Id;
+            CreationEventId = @event.Id;
+            CorrelationId   = rangeSessionEvent.CorrelationId;
+            CausationId     = GetCausationId(rangeSessionEvent.CausationId, rangeSessionEvent.Id);
+            FirearmName     = rangeSessionEvent.FirearmName;
+            RangeName       = rangeSessionEvent.RangeName;
+            RoundsFired     = rangeSessionEvent.RoundsFired;
+            AmmoDescription = rangeSessionEvent.AmmoDescription;
+            Notes           = rangeSessionEvent.Notes;
+            Modified        = rangeSessionEvent.OccurredUtc;
+            Created         = rangeSessionEvent.OccurredUtc;
             IsActive        = true;
             return this;
         }
@@ -175,18 +180,21 @@ namespace MyLittleRangeBook.RangeSessions
             return this;
         }
 
-        public SimpleRangeSession Apply(SimpleRangeSessionCreatedFromCli @event)
+        public SimpleRangeSession Apply(IEvent<SimpleRangeSessionCreatedFromCli> @event)
         {
-            Id              = @event.Id;
-            CorrelationId   = @event.CorrelationId;
-            CausationId     = GetCausationId(@event.CausationId, @event.Id);
-            FirearmName     = @event.FirearmName;
-            RangeName       = @event.RangeName;
-            RoundsFired     = @event.RoundsFired;
-            AmmoDescription = @event.AmmoDescription;
-            Notes           = @event.Notes;
+            SimpleRangeSessionCreatedFromCli rangeSessionEvent = @event.Data;
+            Id              = rangeSessionEvent.Id;
+            CreationEventId = @event.Id;
+            CorrelationId   = rangeSessionEvent.CorrelationId;
+            CausationId     = GetCausationId(rangeSessionEvent.CausationId, rangeSessionEvent.Id);
+            EventDate       = rangeSessionEvent.EventDate.ToDateTime(TimeOnly.MinValue);
+            FirearmName     = rangeSessionEvent.FirearmName;
+            RangeName       = rangeSessionEvent.RangeName;
+            RoundsFired     = rangeSessionEvent.RoundsFired;
+            AmmoDescription = rangeSessionEvent.AmmoDescription;
+            Notes           = rangeSessionEvent.Notes;
             Modified        = DateTimeOffset.UtcNow;
-            Created         = @event.EventDate.ToUtcDateTimeOffset();
+            Created         = rangeSessionEvent.EventDate.ToUtcDateTimeOffset();
             IsActive        = true;
             return this;
         }
