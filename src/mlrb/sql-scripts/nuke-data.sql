@@ -18,7 +18,10 @@ DELETE FROM fi_natural_key_firearm;
 DELETE FROM fi_streams;
 DELETE FROM firearm_ammo_descriptions;
 DELETE FROM firearm_round_counts;
+DELETE FROM firearms_simple_range_sessions;
+DELETE FROM media_assets;
 DELETE FROM range_visit_counts;
+DELETE FROM simple_range_sessions;
 COMMIT;
 
 -- Vacuum the database to reclaim space
