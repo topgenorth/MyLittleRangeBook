@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Fisher;
 using Fisher.Linq;
 using JasperFx.Events;
@@ -7,6 +8,7 @@ namespace MyLittleRangeBook.RangeSessions
 {
     public sealed class RangeSessionEventWriter : IRangeSessionEventWriter
     {
+        const string InsertImageSql = "INSERT INTO range_session_images (image_id, image_data) VALUES (?, ?);";
         readonly ILogger          _logger;
         readonly IDocumentSession _session;
 
@@ -151,6 +153,71 @@ namespace MyLittleRangeBook.RangeSessions
             {
                 _logger.Error(ex, "Failed to delete range session {RangeSessionId}.", rangeSessionId);
                 return Result.Fail(ex.ToError());
+            }
+        }
+
+        public async Task<Result<SimpleRangeSessionImageAdded>> AddImageAsync(Guid rangeSessionId,
+                                                                              string originalFileName,
+                                                                              string mediaType,
+                                                                              byte[] imageBytes,
+                                                                              CancellationToken cancellationToken = default)
+        {
+            if (rangeSessionId == Guid.Empty)
+            {
+                return Result.Fail<SimpleRangeSessionImageAdded>("A range session ID is required.");
+            }
+
+            if (string.IsNullOrWhiteSpace(originalFileName))
+            {
+                return Result.Fail<SimpleRangeSessionImageAdded>("An original file name is required.");
+            }
+
+            if (string.IsNullOrWhiteSpace(mediaType))
+            {
+                return Result.Fail<SimpleRangeSessionImageAdded>("An image media type is required.");
+            }
+
+            if (imageBytes is not { Length: > 0 })
+            {
+                return Result.Fail<SimpleRangeSessionImageAdded>("The image file is empty.");
+            }
+
+            try
+            {
+                IReadOnlyList<SimpleRangeSession> rangeSessions = await _session.Query<SimpleRangeSession>()
+                    .Where(x => x.Id == rangeSessionId)
+                    .ToListAsync(cancellationToken)
+                    .ConfigureAwait(false);
+                SimpleRangeSession? rangeSession = rangeSessions.SingleOrDefault();
+                if (rangeSession is null || !rangeSession.IsActive)
+                {
+                    return Result.Fail<SimpleRangeSessionImageAdded>(
+                        $"Active range session {rangeSessionId} was not found.");
+                }
+
+                SimpleRangeSessionImageAdded imageEvent = new(rangeSessionId,
+                                                               Guid.CreateVersion7(),
+                                                               rangeSessionId,
+                                                               rangeSessionId,
+                                                               Path.GetFileName(originalFileName.Replace('\\', '/')),
+                                                               mediaType,
+                                                               imageBytes.LongLength,
+                                                               Convert.ToHexString(SHA256.HashData(imageBytes)),
+                                                               DateTimeOffset.UtcNow);
+
+                _session.QueueSqlCommand(InsertImageSql, imageEvent.ImageId.ToString("D"), imageBytes);
+                _session.Events.Append(rangeSessionId, imageEvent);
+                await _session.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                return Result.Ok(imageEvent);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.Error(ex, "Failed to add an image to range session {RangeSessionId}.", rangeSessionId);
+                return Result.Fail<SimpleRangeSessionImageAdded>(ex.ToError());
             }
         }
 

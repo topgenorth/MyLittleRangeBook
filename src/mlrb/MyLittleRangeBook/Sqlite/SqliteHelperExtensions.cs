@@ -204,6 +204,7 @@ namespace MyLittleRangeBook.Sqlite
                     .ApplyAllDatabaseChangesOnStartup();
 
             services.TryAddScoped<IRangeSessionEventWriter, RangeSessionEventWriter>();
+            services.TryAddScoped<IImageAssetStore, SqliteImageAssetStore>();
             return services;
         }
 

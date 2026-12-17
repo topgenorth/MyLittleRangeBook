@@ -13,6 +13,12 @@ namespace MyLittleRangeBook.RangeSessions
 
         Task<Result> DeleteAsync(Guid rangeSessionId, CancellationToken cancellationToken = default);
 
+        Task<Result<SimpleRangeSessionImageAdded>> AddImageAsync(Guid rangeSessionId,
+                                                                  string originalFileName,
+                                                                  string mediaType,
+                                                                  byte[] imageBytes,
+                                                                  CancellationToken cancellationToken = default);
+
         Task<Result> CreateAsync(IEnumerable<SimpleRangeSessionCreatedFromCli> rangeSessionEvents,
                                  CancellationToken cancellationToken = default);
     }

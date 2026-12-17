@@ -73,6 +73,7 @@ namespace MyLittleRangeBook.GUI
             _originalRange           = rangeSession.RangeName       ?? string.Empty;
             _originalFirearm         = rangeSession.FirearmName     ?? string.Empty;
             _originalEventDate       = rangeSession.EventDate;
+            Images.AddRange(rangeSession.Images ?? []);
 
             Id              = rangeSession.Id;
             EventDate       = _originalEventDate;
@@ -88,6 +89,8 @@ namespace MyLittleRangeBook.GUI
 
         public                              bool IsNew { get; private set; }
         [ObservableProperty] public partial Guid Id    { get; private set; }
+
+        public List<SimpleRangeSessionImage> Images { get; } = [];
 
         /// <summary>
         ///     Gets or sets the date and time when the range session occurred. Always in the local time zone.

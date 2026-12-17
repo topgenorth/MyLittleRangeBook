@@ -46,7 +46,8 @@ namespace MyLittleRangeBook.GUI.Tests
                     Substitute.For<ILogger>(),
                     _ => Substitute.For<IDialogService>(),
                     session,
-                    Substitute.For<IRangeSessionEventWriter>());
+                    Substitute.For<IRangeSessionEventWriter>(),
+                    Substitute.For<IImageAssetStore>());
 
                 await viewModel.InitialLoadTask;
 

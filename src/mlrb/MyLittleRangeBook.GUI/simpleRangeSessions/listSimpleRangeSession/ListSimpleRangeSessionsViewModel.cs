@@ -43,6 +43,7 @@ namespace MyLittleRangeBook.GUI.listSimpleRangeSession
         readonly ILogger                                  _logger;
         readonly IDocumentSession                         _session;
         readonly IRangeSessionEventWriter                 _rangeSessionEventWriter;
+        readonly IImageAssetStore                         _imageAssetStore;
 
         /// <summary>
         ///     Source cache for managing ManageSimpleRangeSessionsVM instances with reactive updates.
@@ -61,13 +62,15 @@ namespace MyLittleRangeBook.GUI.listSimpleRangeSession
                                                 Func<IDialogParticipant,
                                                     IDialogService> dialogServiceFactory,
                                                 IDocumentSession session,
-                                                IRangeSessionEventWriter rangeSessionEventWriter)
+                                                IRangeSessionEventWriter rangeSessionEventWriter,
+                                                IImageAssetStore imageAssetStore)
         {
             _dialogServiceFactory = dialogServiceFactory;
             _dialogService        = dialogServiceFactory(this);
             _logger               = logger;
             _session              = session;
             _rangeSessionEventWriter = rangeSessionEventWriter;
+            _imageAssetStore       = imageAssetStore;
 
             // Register for message notifications from other ViewModels
             WeakReferenceMessenger.Default.Register(this);
@@ -280,6 +283,7 @@ namespace MyLittleRangeBook.GUI.listSimpleRangeSession
                 _logger,
                 _session,
                 _rangeSessionEventWriter,
+                _imageAssetStore,
                 simpleRangeSession);
 
             SimpleRangeSessionViewModel? result = await this.ShowOverlayDialogAsync<SimpleRangeSessionViewModel>(

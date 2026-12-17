@@ -17,6 +17,7 @@ namespace MyLittleRangeBook.Sqlite
             Assert.Contains("simple_range_sessions", tableNames);
             Assert.Contains("firearms_simple_range_sessions", tableNames);
             Assert.Contains("fi_doc_simplerangesession", tableNames);
+            Assert.Contains("range_session_images", tableNames);
             Assert.DoesNotContain("simple_range_events", tableNames);
             Assert.DoesNotContain("firearms_simple_range_events", tableNames);
             Assert.DoesNotContain("fi_doc_simplerangeevent", tableNames);

@@ -108,6 +108,20 @@ namespace MyLittleRangeBook
         DateTimeOffset OccurredUtc);
 
     /// <summary>
+    ///     Raised when an image is associated with a simple range session.
+    /// </summary>
+    public record struct SimpleRangeSessionImageAdded(
+        Guid           RangeSessionId,
+        Guid           ImageId,
+        Guid           CorrelationId,
+        Guid           CausationId,
+        string         OriginalFileName,
+        string         MediaType,
+        long           ByteLength,
+        string         ContentHash,
+        DateTimeOffset OccurredUtc);
+
+    /// <summary>
     ///     This event is raised when we try to create the "simple range session" from the contents of a ShotView CSV file.
     /// </summary>
     /// <param name="FileContents">The contents of the ShotView CSV file.</param>

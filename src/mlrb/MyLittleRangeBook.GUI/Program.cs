@@ -5,6 +5,7 @@ using ConfigurationExtensions = MyLittleRangeBook.Config.ConfigurationExtensions
 using Avalonia;
 using System;
 using System.Diagnostics;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Configuration;
@@ -86,6 +87,17 @@ namespace MyLittleRangeBook.GUI
 
             try
             {
+                var migrationResult = App.Services.GetRequiredService<ISqliteHelper>()
+                                         .ApplyDbupMigrationsAsync()
+                                         .GetAwaiter()
+                                         .GetResult();
+                if (migrationResult.IsFailed)
+                {
+                    string migrationError = migrationResult.Errors.FirstOrDefault()?.Message ??
+                                            "No error details were returned.";
+                    throw new InvalidOperationException($"Failed to apply DbUp migrations: {migrationError}");
+                }
+
                 Log.Information("Starting Avalonia Desktop app (AOT={AOT}), environment {Env}, OS {OperatingSystem}",
                                 !RuntimeFeature.IsDynamicCodeCompiled,
                                 Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT"),

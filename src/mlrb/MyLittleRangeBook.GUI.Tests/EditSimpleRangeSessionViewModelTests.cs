@@ -63,6 +63,7 @@ namespace MyLittleRangeBook.GUI.Tests
                     Substitute.For<ILogger>(),
                     session,
                     Substitute.For<IRangeSessionEventWriter>(),
+                    Substitute.For<IImageAssetStore>(),
                     item);
 
                 await viewModel.InitialLoadTask;
@@ -170,6 +171,34 @@ namespace MyLittleRangeBook.GUI.Tests
         }
 
         [Fact]
+        public async Task SaveAsync_WhenOnlyImageWasAdded_ReturnsItemWithoutUpdatingSessionEventStream()
+        {
+            SimpleRangeSessionViewModel item = new(new SimpleRangeSession(new DateTime(2026, 12, 13))
+            {
+                Id = Guid.CreateVersion7(),
+                FirearmName = "Rifle",
+                RangeName = "North Range",
+                RoundsFired = 12
+            });
+            IRangeSessionEventWriter eventWriter = Substitute.For<IRangeSessionEventWriter>();
+            IDialogService dialogService = Substitute.For<IDialogService>();
+            EditSimpleRangeSessionViewModel viewModel =
+                CreateViewModel(item, eventWriter, dialogService);
+            item.Images.Add(new SimpleRangeSessionImage(Guid.CreateVersion7(),
+                                                        "target.png",
+                                                        "image/png",
+                                                        128,
+                                                        "content-hash"));
+
+            await viewModel.SaveCommand.ExecuteAsync(null);
+
+            await eventWriter.DidNotReceive().UpdateAsync(
+                Arg.Any<SimpleRangeSessionModifiedFromGui>(),
+                Arg.Any<CancellationToken>());
+            dialogService.Received(1).ReturnResultFromOverlayDialog(item);
+        }
+
+        [Fact]
         public void NewRangeSession_AllowsNoRangeAndEnforcesRoundBounds()
         {
             SimpleRangeSessionViewModel item = NewRangeSession();
@@ -207,6 +236,7 @@ namespace MyLittleRangeBook.GUI.Tests
                 Substitute.For<ILogger>(),
                 Substitute.For<IDocumentSession>(),
                 eventWriter,
+                Substitute.For<IImageAssetStore>(),
                 item);
     }
 }

@@ -124,6 +124,8 @@ namespace MyLittleRangeBook.RangeSessions
         /// </summary>
         public bool IsActive { get; set; } = true;
 
+        public List<SimpleRangeSessionImage> Images { get; set; } = [];
+
         public SimpleRangeSession Apply(SimpleRangeSessionCreatedFromGui @event)
         {
             Id              = @event.Id;
@@ -189,7 +191,27 @@ namespace MyLittleRangeBook.RangeSessions
             return this;
         }
 
+        public SimpleRangeSession Apply(SimpleRangeSessionImageAdded @event)
+        {
+            if (Images.All(image => image.ImageId != @event.ImageId))
+            {
+                Images.Add(new SimpleRangeSessionImage(@event.ImageId,
+                                                       @event.OriginalFileName,
+                                                       @event.MediaType,
+                                                       @event.ByteLength,
+                                                       @event.ContentHash));
+            }
+
+            return this;
+        }
+
         static Guid GetCausationId(Guid causationId, Guid eventId) =>
             causationId == Guid.Empty ? eventId : causationId;
     }
+
+    public sealed record SimpleRangeSessionImage(Guid ImageId,
+                                                 string OriginalFileName,
+                                                 string MediaType,
+                                                 long ByteLength,
+                                                 string ContentHash);
 }
