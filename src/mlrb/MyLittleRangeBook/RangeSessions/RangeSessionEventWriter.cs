@@ -8,7 +8,7 @@ namespace MyLittleRangeBook.RangeSessions
 {
     public sealed class RangeSessionEventWriter : IRangeSessionEventWriter
     {
-        const string InsertImageSql = "INSERT INTO range_session_images (image_id, image_data) VALUES (?, ?);";
+        const string InsertImageSql = "INSERT INTO media_assets (image_id, image_data) VALUES (?, ?);";
         readonly ILogger          _logger;
         readonly IDocumentSession _session;
 

@@ -35,7 +35,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                 await using (SqliteConnection connection = new(connectionString))
                 {
                     await connection.ExecuteAsync(
-                        "CREATE TABLE range_session_images (image_id TEXT NOT NULL PRIMARY KEY, image_data BLOB NOT NULL);");
+                        "CREATE TABLE media_assets (image_id TEXT NOT NULL PRIMARY KEY, image_data BLOB NOT NULL);");
                 }
 
                 Guid rangeSessionId = Guid.CreateVersion7();

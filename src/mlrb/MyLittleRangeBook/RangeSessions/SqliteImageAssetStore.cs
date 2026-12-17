@@ -5,7 +5,7 @@ namespace MyLittleRangeBook.RangeSessions
 {
     public sealed class SqliteImageAssetStore : IImageAssetStore
     {
-        const string SelectImageSql = "SELECT image_data FROM range_session_images WHERE image_id = @ImageId;";
+        const string SelectImageSql = "SELECT image_data FROM media_assets WHERE image_id = @ImageId;";
 
         readonly ILogger       _logger;
         readonly ISqliteHelper _sqliteHelper;

@@ -17,10 +17,66 @@ namespace MyLittleRangeBook.Sqlite
             Assert.Contains("simple_range_sessions", tableNames);
             Assert.Contains("firearms_simple_range_sessions", tableNames);
             Assert.Contains("fi_doc_simplerangesession", tableNames);
-            Assert.Contains("range_session_images", tableNames);
+            Assert.Contains("media_assets", tableNames);
+            Assert.DoesNotContain("range_session_images", tableNames);
             Assert.DoesNotContain("simple_range_events", tableNames);
             Assert.DoesNotContain("firearms_simple_range_events", tableNames);
             Assert.DoesNotContain("fi_doc_simplerangeevent", tableNames);
+        }
+
+        [Fact]
+        public async Task LegacyRangeSessionImageTableIsRenamedAndKeepsItsData()
+        {
+            string databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-{Guid.NewGuid():N}.db");
+            string connectionString = new SqliteConnectionStringBuilder
+                                      {
+                                          DataSource = databasePath,
+                                          Pooling = false
+                                      }.ToString();
+            byte[] imageBytes = [1, 2, 3, 4, 5];
+
+            try
+            {
+                SqliteHelper helper = new(Logger, connectionString);
+                var existingMigrationsResult = await helper.ApplyDbupMigrationsAsync();
+                Assert.True(existingMigrationsResult.IsSuccess,
+                            string.Join("; ", existingMigrationsResult.Errors.Select(error => error.Message)));
+
+                await using (SqliteConnection connection = new(connectionString))
+                {
+                    await connection.OpenAsync();
+                    await connection.ExecuteAsync("ALTER TABLE media_assets RENAME TO range_session_images;");
+                    int removedMigrationRecord = await connection.ExecuteAsync(
+                        "DELETE FROM SchemaVersions WHERE ScriptName LIKE @ScriptName;",
+                        new { ScriptName = "%00007-rename-range-session-images-to-media-assets.sql" });
+                    Assert.Equal(1, removedMigrationRecord);
+                    await connection.ExecuteAsync(
+                        "INSERT INTO range_session_images (image_id, image_data) VALUES (@ImageId, @ImageData);",
+                        new { ImageId = "image-1", ImageData = imageBytes });
+                }
+
+                var migrationResult = await helper.ApplyDbupMigrationsAsync();
+                Assert.True(migrationResult.IsSuccess,
+                            string.Join("; ", migrationResult.Errors.Select(error => error.Message)));
+
+                await using SqliteConnection migratedConnection = new(connectionString);
+                await migratedConnection.OpenAsync();
+                byte[] migratedImage = await migratedConnection.QuerySingleAsync<byte[]>(
+                    "SELECT image_data FROM media_assets WHERE image_id = 'image-1'");
+                long oldTableCount = await migratedConnection.QuerySingleAsync<long>(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'range_session_images'");
+
+                Assert.Equal(imageBytes, migratedImage);
+                Assert.Equal(0, oldTableCount);
+            }
+            finally
+            {
+                SqliteConnection.ClearAllPools();
+                if (File.Exists(databasePath))
+                {
+                    File.Delete(databasePath);
+                }
+            }
         }
 
         [Fact]

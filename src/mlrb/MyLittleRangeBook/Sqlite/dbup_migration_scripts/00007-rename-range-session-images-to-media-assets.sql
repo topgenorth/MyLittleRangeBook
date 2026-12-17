@@ -1,0 +1,1 @@
+ALTER TABLE range_session_images RENAME TO media_assets;
