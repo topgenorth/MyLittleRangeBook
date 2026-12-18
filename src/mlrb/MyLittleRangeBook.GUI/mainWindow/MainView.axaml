@@ -66,12 +66,8 @@
                 Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
                 BorderBrush="{DynamicResource SystemControlBackgroundBaseMediumBrush}"
                 BorderThickness="0,1,0,0">
-            <Grid ColumnDefinitions="Auto,*">
+            <Grid>
                 <TextBlock FontSize="12"
-                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
-                           Text="Ready" />
-                <TextBlock Grid.Column="1"
-                           FontSize="12"
                            Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
                            TextWrapping="Wrap"
                            Text="{Binding SettingsVM.FullPathToDatabase}" />

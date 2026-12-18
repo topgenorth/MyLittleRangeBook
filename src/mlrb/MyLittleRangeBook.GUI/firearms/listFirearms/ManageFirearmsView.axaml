@@ -133,7 +133,7 @@
                 </ControlTheme>
             </ListBox.ItemContainerTheme>
             <ListBox.ItemTemplate>
-                <DataTemplate>
+                <DataTemplate x:DataType="gui:FirearmViewModel">
                     <Grid ColumnDefinitions="*, Auto"
                           ColumnSpacing="10">
 
@@ -152,7 +152,7 @@
                             <!-- Round Count -->
                             <TextBlock Grid.Column="1"
                                        HorizontalAlignment="Right"
-                                       Text="{Binding RoundsFired, StringFormat='Rounds: {0}'}" />
+                                       Text="{Binding RoundsFired, StringFormat='Rounds fired: {0}'}" />
                         </Grid>
 
                         <!-- A Button that shows the ContextMenu (Useful esp. on mobile devices) -->

@@ -1,6 +1,8 @@
 ﻿using System.Collections.ObjectModel;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Reactive.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
@@ -9,6 +11,9 @@ using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using DynamicData;
 using DynamicData.Kernel;
+using Fisher;
+using Fisher.Linq;
+using FluentResults;
 using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.GUI.Messages;
 using MyLittleRangeBook.RangeSessions;
@@ -24,55 +29,46 @@ namespace MyLittleRangeBook.GUI
                                   Justification =
                                       "We have all needed members added via DynamicallyAccessedMembers-Attribute")]
     public partial class ManageFirearmsViewModel : ViewModelBase, IDialogParticipant,
-                                                   IRecipient<UpdateDataMessage<FirearmTableRow>>,
                                                    IRecipient<UpdateDataMessage<SimpleRangeSession>>
     {
         readonly IDialogService                           _dialogService;
         readonly Func<IDialogParticipant, IDialogService> _dialogServiceFactory;
-        readonly SourceCache<FirearmViewModel, long>       _firearmViewModelCache = new(x => x.Id ?? -1);
+        readonly IDocumentSession                         _session;
+        readonly IFirearmRoundCountService                _firearmRoundCountService;
+        readonly SourceCache<FirearmViewModel, string>     _firearmViewModelCache = new(x => Firearm.NormalizeName(x.Name));
+        readonly ReadOnlyObservableCollection<FirearmViewModel> _firearmViewModels = null!;
 
         readonly ILogger _logger;
 
         public ManageFirearmsViewModel(Func<IDialogParticipant, IDialogService> dialogServiceFactory,
-                                       ILogger                                  logger)
+                                       ILogger                                  logger,
+                                       IDocumentSession                         session,
+                                       IFirearmRoundCountService                firearmRoundCountService)
         {
             _dialogServiceFactory          = dialogServiceFactory;
             _dialogService                 = dialogServiceFactory(this);
             _logger                        = logger;
+            _session                       = session;
+            _firearmRoundCountService      = firearmRoundCountService;
 
-            // Register for message notifications from other ViewModels
-            // WeakReferenceMessenger.Default.Register<UpdateDataMessage<FirearmTableRow>>(this);
             WeakReferenceMessenger.Default.Register<UpdateDataMessage<SimpleRangeSession>>(this);
-            //
-            // // Get the current synchronization context for UI thread operations
+
             SynchronizationContext syncContext = SynchronizationContext.Current ??
                                                  throw new InvalidOperationException(
                                                   "No SynchronizationContext provided.");
 
-            // // Create reactive observable for text filtering with 300ms throttle to reduce frequent updates
-            // IObservable<Func<FirearmViewModel, bool>> filterByName = this.ObserveValue(nameof(FilterString),
-            //                                                                   () => FilterString)
-            //                                                              .Throttle(TimeSpan.FromMilliseconds(300))
-            //                                                              .DistinctUntilChanged()
-            //                                                              .Select(FilterByNameObservable);
-            //
-            //
-            // // Set up a reactive data pipeline: auto-refresh firearm name changes, apply filters and sorting
-            // _firearmViewModelCache.Connect()
-            //                       .AutoRefresh(
-            //                                    x => x.Name,
-            //                                    propertyChangeThrottle: TimeSpan.FromMilliseconds(500))
-            //                       .Filter(filterByName)
-            //                       .ObserveOn(syncContext)
-            //                       .SortBy(x => x.Name, resetThreshold: 500)
-            //                       .Bind(out _firearmViewModels)
-            //                       .Subscribe();
-            //
-            // _ = LoadDataAsync();
+            _firearmViewModelCache.Connect()
+                                  .ObserveOn(syncContext)
+                                  .SortBy(x => Firearm.NormalizeName(x.Name), resetThreshold: 500)
+                                  .Bind(out _firearmViewModels)
+                                  .Subscribe();
+
+            InitialLoadTask = LoadDataAsync();
         }
 
-        public ReadOnlyObservableCollection<FirearmViewModel> FirearmViewModels { get; } =
-            new(new ObservableCollection<FirearmViewModel>());
+        public Task InitialLoadTask { get; }
+
+        public ReadOnlyObservableCollection<FirearmViewModel> FirearmViewModels => _firearmViewModels;
 
         /// <summary>
         ///     The string used to filter the list of firearms.
@@ -88,57 +84,38 @@ namespace MyLittleRangeBook.GUI
         [NotifyCanExecuteChangedFor(nameof(ManageFirearmsViewModel.DeleteFirearmCommand), nameof(ManageFirearmsViewModel.EditFirearmCommand))]
         public partial FirearmViewModel? SelectedFirearm { get; set; }
 
-        public void Receive(UpdateDataMessage<FirearmTableRow> message)
-        {
-            FirearmTableRow[] updateEvents = message.ItemsAffected;
-            switch (message.Action)
-            {
-                case UpdateAction.Added:
-                case UpdateAction.Updated:
-                    _firearmViewModelCache.AddOrUpdate(
-                                                       updateEvents.Select(x => new FirearmViewModel(x)));
-
-                    break;
-                case UpdateAction.Removed:
-                    _firearmViewModelCache.Remove(
-                                                  updateEvents.Select(x => new FirearmViewModel(x)));
-
-                    break;
-                case UpdateAction.Reset:
-                    // [TO20260319] NOP.
-                    break;
-                default:
-                    throw new ArgumentException($"Unknown Update action: {message.Action}");
-            }
-
-            _ = RefreshAsync();
-        }
-
         public void Receive(UpdateDataMessage<SimpleRangeSession> message) => _ = RefreshAsync();
 
         [RelayCommand]
         async Task LoadDataAsync(CancellationToken cancellationToken = default)
         {
-            // await using var ctx = await DapperCommandContext.NewAsync(_sqliteHelper, cancellationToken).ConfigureAwait(false);
-            // try
-            // {
-            //
-            //     if (result.IsSuccess)
-            //     {
-            //         _firearmViewModelCache.AddOrUpdate(result.Value.Select(x => new FirearmViewModel(x)));
-            //     }
-            //     else
-            //     {
-            //         StringBuilder msg = new("There was a problem trying to get the range sessions.");
-            //         result.Reasons.ForEach(x => msg.AppendLine(x.Message));
-            //         _logger.Error(msg.ToString());
-            //         _firearmViewModelCache.Clear();
-            //     }
-            // }
-            // catch (Exception e)
-            // {
-            //     _logger.Error(e, "Failed to load firearms.");
-            // }
+            try
+            {
+                IReadOnlyList<Firearm> firearms = await _session.Query<Firearm>()
+                                                               .Where(firearm => firearm.IsActive)
+                                                               .ToListAsync(cancellationToken);
+                Result<IReadOnlyList<FirearmRoundCount>> roundCountsResult =
+                    await _firearmRoundCountService.GetRoundCountsAsync(cancellationToken);
+                if (roundCountsResult.IsFailed)
+                {
+                    _logger.Error("Failed to load firearm round counts: {Errors}",
+                                  string.Join("; ", roundCountsResult.Errors.Select(error => error.Message)));
+                    return;
+                }
+
+                Dictionary<string, int> roundCounts = roundCountsResult.Value
+                    .GroupBy(roundCount => Firearm.NormalizeName(roundCount.Name))
+                    .ToDictionary(group => group.Key, group => group.Sum(roundCount => roundCount.RoundCount));
+
+                _firearmViewModelCache.Clear();
+                _firearmViewModelCache.AddOrUpdate(firearms.Select(firearm =>
+                    new FirearmViewModel(firearm,
+                        roundCounts.GetValueOrDefault(Firearm.NormalizeName(firearm.Name)))));
+            }
+            catch (Exception exception)
+            {
+                _logger.Error(exception, "Failed to load firearms.");
+            }
         }
 
         [RelayCommand]
@@ -230,10 +207,11 @@ namespace MyLittleRangeBook.GUI
         [RelayCommand]
         async Task RefreshAsync()
         {
-            long prevId = SelectedFirearm?.Id ?? -1;
-            _firearmViewModelCache.Clear();
+            string? prevName = SelectedFirearm?.Name;
             await LoadDataAsync();
-            Optional<FirearmViewModel> prevFirearm = _firearmViewModelCache.Lookup(prevId);
+            Optional<FirearmViewModel> prevFirearm = prevName is null
+                ? default
+                : _firearmViewModelCache.Lookup(Firearm.NormalizeName(prevName));
 
             Dispatcher.UIThread.Post(() =>
                                          SelectedFirearm = prevFirearm.HasValue ? prevFirearm.Value : null);

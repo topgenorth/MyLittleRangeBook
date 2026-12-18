@@ -21,6 +21,14 @@ namespace MyLittleRangeBook.GUI
             Created = firearmTableRow.Created;
         }
 
+        public FirearmViewModel(Firearm firearm, int roundsFired)
+        {
+            Name = firearm.Name;
+            RoundsFired = roundsFired;
+            Modified = firearm.Modified;
+            Created = firearm.Created;
+        }
+
         [ObservableProperty] [Required] public partial long? Id { get; private set; }
 
 
