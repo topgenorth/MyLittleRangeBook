@@ -25,5 +25,11 @@ namespace MyLittleRangeBook.GUI.Helper
             // Web and Linux MIME type for JSON files
             MimeTypes = ["application/json"]
         };
+
+        internal static FilePickerFileType CsvFileType { get; } = new("CSV file")
+        {
+            Patterns = ["*.csv"],
+            MimeTypes = ["text/csv"]
+        };
     }
 }

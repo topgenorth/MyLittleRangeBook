@@ -1,10 +1,12 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
+using System.IO;
 using System.Linq;
 using System.Reactive.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -16,6 +18,7 @@ using Fisher;
 using Fisher.Linq;
 using FluentResults;
 using MyLittleRangeBook.GUI.Messages;
+using MyLittleRangeBook.GUI.Helper;
 using MyLittleRangeBook.RangeSessions;
 using SharedControls.Controls;
 using SharedControls.Helper;
@@ -296,6 +299,50 @@ namespace MyLittleRangeBook.GUI.listSimpleRangeSession
             {
                 // Update the item in the cache
                 _simpleRangeSessionSourceCache.AddOrUpdate(result);
+            }
+        }
+
+        [RelayCommand]
+        async Task ExportRangeSessionsToCsvAsync(CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var topLevel = DialogManager.GetTopLevelForContext(this)
+                               ?? throw new InvalidOperationException(
+                                   "No TopLevel was resolved for the range sessions view.");
+                IStorageFile? file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+                {
+                    Title = "Export range sessions to CSV",
+                    DefaultExtension = "csv",
+                    FileTypeChoices = [FileHelper.CsvFileType],
+                    ShowOverwritePrompt = true,
+                    SuggestedFileName = "range-sessions.csv"
+                });
+                if (file is null)
+                {
+                    return;
+                }
+
+                await using Stream outputStream = await file.OpenWriteAsync();
+                int exportedCount = await SimpleRangeSessionCsvExporter.ExportAsync(_session,
+                                                                                     outputStream,
+                                                                                     cancellationToken);
+                await this.ShowOverlayDialogAsync<DialogResult>(
+                    "Export complete",
+                    $"Exported {exportedCount} range sessions to '{file.Name}'.",
+                    DialogCommands.Ok);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.Error(ex, "An error occurred while exporting range sessions to CSV.");
+                await this.ShowOverlayDialogAsync<DialogResult>(
+                    "Export failed",
+                    $"An error occurred while exporting range sessions: {ex.Message}",
+                    DialogCommands.Ok);
             }
         }
 

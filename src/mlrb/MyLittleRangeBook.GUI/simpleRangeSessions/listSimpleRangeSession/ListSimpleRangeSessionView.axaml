@@ -76,6 +76,14 @@
                 <Separator VerticalAlignment="Stretch" Width="1" Height="NaN"
                            Margin="0,5" />
 
+                <Button Classes="toolBar"
+                        Content="{DynamicResource PhosphorIcons.FileCsvLight}"
+                        Command="{Binding ExportRangeSessionsToCsvCommand}"
+                        ToolTip.Tip="Export Range Sessions to CSV" />
+
+                <Separator VerticalAlignment="Stretch" Width="1" Height="NaN"
+                           Margin="0,5" />
+
                 <controls:LabeledControl Header="Search:" HeaderPosition="Left">
                     <TextBox CornerRadius="8"
                              Width="300"
