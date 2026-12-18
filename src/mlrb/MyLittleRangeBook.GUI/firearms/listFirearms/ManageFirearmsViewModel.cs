@@ -112,6 +112,10 @@ namespace MyLittleRangeBook.GUI
                     new FirearmViewModel(firearm,
                         roundCounts.GetValueOrDefault(Firearm.NormalizeName(firearm.Name)))));
             }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
             catch (Exception exception)
             {
                 _logger.Error(exception, "Failed to load firearms.");

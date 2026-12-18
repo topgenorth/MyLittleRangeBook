@@ -78,6 +78,70 @@ namespace MyLittleRangeBook.GUI.Tests
             }
         }
 
+        [Fact]
+        public async Task LoadDataCommand_PropagatesCancellation()
+        {
+            string databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-gui-{Guid.NewGuid():N}.db");
+            DocumentStore store = DocumentStore.For(options =>
+                                                    {
+                                                        options.Connection(
+                                                            $"Data Source={databasePath};Pooling=False");
+                                                        options.Schema.For<Firearm>()
+                                                            .UniqueIndex(firearm => firearm.NameKey)
+                                                            .UseNumericRevisions();
+                                                        options.Projections.Snapshot<Firearm>(SnapshotLifecycle.Inline);
+                                                    });
+            SynchronizationContext? previousContext = SynchronizationContext.Current;
+
+            try
+            {
+                await store.ApplyAllConfiguredChangesToDatabaseAsync(TestContext.Current.CancellationToken);
+
+                TaskCompletionSource roundCountRequestStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                int roundCountCallCount = 0;
+                IFirearmRoundCountService roundCountService = Substitute.For<IFirearmRoundCountService>();
+                roundCountService.GetRoundCountsAsync(Arg.Any<CancellationToken>())
+                    .Returns(async callInfo =>
+                    {
+                        if (Interlocked.Increment(ref roundCountCallCount) == 1)
+                        {
+                            return Result.Ok<IReadOnlyList<FirearmRoundCount>>([]);
+                        }
+
+                        roundCountRequestStarted.SetResult();
+                        await Task.Delay(Timeout.Infinite, callInfo.Arg<CancellationToken>());
+                        return Result.Ok<IReadOnlyList<FirearmRoundCount>>([]);
+                    });
+
+                SynchronizationContext.SetSynchronizationContext(new ImmediateSynchronizationContext());
+                await using IDocumentSession session = store.IdentitySession();
+                ManageFirearmsViewModel viewModel = new(
+                    _ => Substitute.For<IDialogService>(),
+                    Substitute.For<ILogger>(),
+                    session,
+                    roundCountService);
+                await viewModel.InitialLoadTask;
+
+                Task loadTask = viewModel.LoadDataCommand.ExecuteAsync(null);
+                await roundCountRequestStarted.Task.WaitAsync(TimeSpan.FromSeconds(5),
+                    TestContext.Current.CancellationToken);
+                viewModel.LoadDataCommand.Cancel();
+
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                    loadTask.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+            }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(previousContext);
+                await store.DisposeAsync();
+                SqliteConnection.ClearAllPools();
+                if (File.Exists(databasePath))
+                {
+                    File.Delete(databasePath);
+                }
+            }
+        }
+
         sealed class ImmediateSynchronizationContext : SynchronizationContext
         {
             public override void Post(SendOrPostCallback callback, object? state) => callback(state);
