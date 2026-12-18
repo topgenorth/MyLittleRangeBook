@@ -71,7 +71,8 @@ namespace MyLittleRangeBook.GUI
             // _ = LoadDataAsync();
         }
 
-        public ReadOnlyObservableCollection<FirearmViewModel> FirearmViewModels { get; }
+        public ReadOnlyObservableCollection<FirearmViewModel> FirearmViewModels { get; } =
+            new(new ObservableCollection<FirearmViewModel>());
 
         /// <summary>
         ///     The string used to filter the list of firearms.
