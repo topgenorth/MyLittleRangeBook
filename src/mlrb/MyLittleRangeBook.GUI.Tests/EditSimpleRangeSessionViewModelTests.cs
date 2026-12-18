@@ -175,6 +175,7 @@ namespace MyLittleRangeBook.GUI.Tests
                 RangeName = "South Range",
                 RoundsFired = 18
             };
+            DateTimeOffset beforeSave = DateTimeOffset.UtcNow;
             IRangeSessionEventWriter eventWriter = Substitute.For<IRangeSessionEventWriter>();
             eventWriter.UpdateAsync(
                     Arg.Any<SimpleRangeSessionModifiedFromGui>(),
@@ -185,6 +186,7 @@ namespace MyLittleRangeBook.GUI.Tests
                 CreateViewModel(item, eventWriter, dialogService);
 
             await viewModel.SaveCommand.ExecuteAsync(null);
+            DateTimeOffset afterSave = DateTimeOffset.UtcNow;
 
             await eventWriter.Received(1).UpdateAsync(
                 Arg.Is<SimpleRangeSessionModifiedFromGui>(rangeSessionEvent =>
@@ -192,8 +194,11 @@ namespace MyLittleRangeBook.GUI.Tests
                     && rangeSessionEvent.PreviousRangeName == "North Range"
                     && rangeSessionEvent.PreviousRoundsFired == 12
                     && rangeSessionEvent.RangeName == "South Range"
-                    && rangeSessionEvent.RoundsFired == 18),
+                    && rangeSessionEvent.RoundsFired == 18
+                    && rangeSessionEvent.OccurredUtc >= beforeSave
+                    && rangeSessionEvent.OccurredUtc <= afterSave),
                 Arg.Any<CancellationToken>());
+            Assert.InRange(item.Modified, beforeSave, afterSave);
             dialogService.Received(1).ReturnResultFromOverlayDialog(item);
         }
 

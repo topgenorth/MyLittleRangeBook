@@ -445,6 +445,7 @@ namespace MyLittleRangeBook.GUI
                             return;
                         }
 
+                        Item.Modified = rangeSessionEvent.OccurredUtc;
                         Item.MarkAsPersisted();
                         _dialogService.ReturnResultFromOverlayDialog(Item);
                     }
