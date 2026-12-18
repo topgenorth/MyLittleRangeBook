@@ -25,14 +25,14 @@
 
         <controls:HamburgerMenu.MenuItems>
             <controls:HamburgerMenuItem Label="Range Sessions"
-                                        Icon="{DynamicResource PhosphorIcons.CirclesThreePlusThin}"
+                                        Icon="{DynamicResource PhosphorIcons.ListBulletsLight}"
                                         Tag="{Binding ListSimpleRangeSessionsVm}" />
         </controls:HamburgerMenu.MenuItems>
 
 
         <controls:HamburgerMenu.MenuItems>
             <controls:HamburgerMenuItem Label="Firearms"
-                                        Icon="{DynamicResource PhosphorIcons.CirclesThreePlusThin}"
+                                        Icon="{DynamicResource MyLittleRangeBook.Icons.Firearms}"
                                         Tag="{Binding ManageFirearmsVM}" />
         </controls:HamburgerMenu.MenuItems>
 
