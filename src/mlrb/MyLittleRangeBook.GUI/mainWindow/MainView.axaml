@@ -16,47 +16,66 @@
         <gui:MainViewModel />
     </Design.DataContext>
 
-    <!-- Note: Content refers to the selected item's tag -->
-    <controls:HamburgerMenu x:Name="MainMenu"
-                            Content="{Binding $self.SelectedMenuItem.Tag}"
-                            AutoClosePaneThreshold="700">
+    <Grid RowDefinitions="*,Auto">
+        <!-- Note: Content refers to the selected item's tag -->
+        <controls:HamburgerMenu x:Name="MainMenu"
+                                Content="{Binding $self.SelectedMenuItem.Tag}"
+                                AutoClosePaneThreshold="700">
 
-        <!-- The available Items -->
+            <!-- The available Items -->
 
-        <controls:HamburgerMenu.MenuItems>
-            <controls:HamburgerMenuItem Label="Range Sessions"
-                                        Icon="{DynamicResource PhosphorIcons.ListBulletsLight}"
-                                        Tag="{Binding ListSimpleRangeSessionsVm}" />
-        </controls:HamburgerMenu.MenuItems>
-
-
-        <controls:HamburgerMenu.MenuItems>
-            <controls:HamburgerMenuItem Label="Firearms"
-                                        Icon="{DynamicResource MyLittleRangeBook.Icons.Firearms}"
-                                        Tag="{Binding ManageFirearmsVM}" />
-        </controls:HamburgerMenu.MenuItems>
+            <controls:HamburgerMenu.MenuItems>
+                <controls:HamburgerMenuItem Label="Range Sessions"
+                                            Icon="{DynamicResource PhosphorIcons.ListBulletsLight}"
+                                            Tag="{Binding ListSimpleRangeSessionsVm}" />
+            </controls:HamburgerMenu.MenuItems>
 
 
-        <controls:HamburgerMenu.OptionsMenuItems>
-            <controls:HamburgerMenuItem Label="Settings"
-                                        Icon="{DynamicResource PhosphorIcons.GearLight}"
-                                        Tag="{Binding SettingsVM}" />
-        </controls:HamburgerMenu.OptionsMenuItems>
+            <controls:HamburgerMenu.MenuItems>
+                <controls:HamburgerMenuItem Label="Firearms"
+                                            Icon="{DynamicResource MyLittleRangeBook.Icons.Firearms}"
+                                            Tag="{Binding ManageFirearmsVM}" />
+            </controls:HamburgerMenu.MenuItems>
 
-        <!-- Specify DataTemplates for the Content -->
-        <controls:HamburgerMenu.DataTemplates>
-            <DataTemplate DataType="gui:ManageFirearmsViewModel">
-                <gui:ManageFirearmsView />
-            </DataTemplate>
-            <DataTemplate DataType="listSimpleRangeSession:ListSimpleRangeSessionsViewModel">
-                <listSimpleRangeSession:ListSimpleRangeSessionView />
-            </DataTemplate>
-            <DataTemplate DataType="gui:EditSimpleRangeSessionViewModel">
-                <gui:EditSimpleRangeSessionView />
-            </DataTemplate>
-            <DataTemplate DataType="gui:SettingsViewModel">
-                <gui:SettingsView />
-            </DataTemplate>
-        </controls:HamburgerMenu.DataTemplates>
-    </controls:HamburgerMenu>
+
+            <controls:HamburgerMenu.OptionsMenuItems>
+                <controls:HamburgerMenuItem Label="Settings"
+                                            Icon="{DynamicResource PhosphorIcons.GearLight}"
+                                            Tag="{Binding SettingsVM}" />
+            </controls:HamburgerMenu.OptionsMenuItems>
+
+            <!-- Specify DataTemplates for the Content -->
+            <controls:HamburgerMenu.DataTemplates>
+                <DataTemplate DataType="gui:ManageFirearmsViewModel">
+                    <gui:ManageFirearmsView />
+                </DataTemplate>
+                <DataTemplate DataType="listSimpleRangeSession:ListSimpleRangeSessionsViewModel">
+                    <listSimpleRangeSession:ListSimpleRangeSessionView />
+                </DataTemplate>
+                <DataTemplate DataType="gui:EditSimpleRangeSessionViewModel">
+                    <gui:EditSimpleRangeSessionView />
+                </DataTemplate>
+                <DataTemplate DataType="gui:SettingsViewModel">
+                    <gui:SettingsView />
+                </DataTemplate>
+            </controls:HamburgerMenu.DataTemplates>
+        </controls:HamburgerMenu>
+
+        <Border Grid.Row="1"
+                Padding="10,4"
+                Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
+                BorderBrush="{DynamicResource SystemControlBackgroundBaseMediumBrush}"
+                BorderThickness="0,1,0,0">
+            <Grid ColumnDefinitions="Auto,*">
+                <TextBlock FontSize="12"
+                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                           Text="Ready" />
+                <TextBlock Grid.Column="1"
+                           FontSize="12"
+                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                           TextWrapping="Wrap"
+                           Text="{Binding SettingsVM.FullPathToDatabase}" />
+            </Grid>
+        </Border>
+    </Grid>
 </UserControl>

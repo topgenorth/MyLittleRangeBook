@@ -36,6 +36,8 @@ namespace MyLittleRangeBook.GUI
             }
         }
 
+        public string FullPathToDatabase => Path.GetFullPath(PathToDatabase);
+
         public string PathToAssets
         {
             get
