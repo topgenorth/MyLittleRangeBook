@@ -1,0 +1,233 @@
+<Project>
+    <PropertyGroup>
+        <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+        <MlrbVersioningRepositoryPath Condition="'$(MlrbVersioningRepositoryPath)' == ''">$(MSBuildThisFileDirectory)</MlrbVersioningRepositoryPath>
+        <MlrbVersioningIsGitHubActions Condition="'$(MlrbVersioningIsGitHubActions)' == ''">$(GITHUB_ACTIONS)</MlrbVersioningIsGitHubActions>
+        <MlrbVersioningGitHubRef Condition="'$(MlrbVersioningGitHubRef)' == ''">$(GITHUB_REF)</MlrbVersioningGitHubRef>
+        <MlrbVersioningRunNumber Condition="'$(MlrbVersioningRunNumber)' == ''">$(GITHUB_RUN_NUMBER)</MlrbVersioningRunNumber>
+        <MlrbVersioningRunAttempt Condition="'$(MlrbVersioningRunAttempt)' == ''">$(GITHUB_RUN_ATTEMPT)</MlrbVersioningRunAttempt>
+    </PropertyGroup>
+
+    <UsingTask TaskName="MlrbGetVersion"
+               TaskFactory="RoslynCodeTaskFactory"
+               AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+        <ParameterGroup>
+            <RepositoryPath ParameterType="System.String" Required="true" />
+            <IsGitHubActions ParameterType="System.String" />
+            <GitHubRef ParameterType="System.String" />
+            <RunNumber ParameterType="System.String" />
+            <RunAttempt ParameterType="System.String" />
+            <Version ParameterType="System.String" Output="true" />
+            <AssemblyVersion ParameterType="System.String" Output="true" />
+            <FileVersion ParameterType="System.String" Output="true" />
+            <InformationalVersion ParameterType="System.String" Output="true" />
+        </ParameterGroup>
+        <Task>
+            <Using Namespace="System" />
+            <Using Namespace="System.Diagnostics" />
+            <Using Namespace="System.Globalization" />
+            <Using Namespace="System.Numerics" />
+            <Using Namespace="System.Text.RegularExpressions" />
+            <Code Type="Fragment" Language="cs"><![CDATA[
+                string RunGit(params string[] arguments)
+                {
+                    ProcessStartInfo startInfo = new("git", string.Join(" ", arguments))
+                    {
+                        WorkingDirectory = RepositoryPath,
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true,
+                        UseShellExecute = false,
+                        CreateNoWindow = true
+                    };
+                    using Process process = Process.Start(startInfo) ??
+                                            throw new InvalidOperationException("Could not start git.");
+                    string output = process.StandardOutput.ReadToEnd();
+                    string error = process.StandardError.ReadToEnd();
+                    process.WaitForExit();
+                    if (process.ExitCode != 0)
+                    {
+                        throw new InvalidOperationException($"git {string.Join(" ", arguments)} failed: {error.Trim()}");
+                    }
+
+                    return output.Trim();
+                }
+
+                bool TryParseStableTag(string tag,
+                                       out string parsedVersion,
+                                       out BigInteger major,
+                                       out BigInteger minor,
+                                       out BigInteger patch)
+                {
+                    Match match = Regex.Match(tag,
+                                              @"^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$");
+                    parsedVersion = string.Empty;
+                    major = BigInteger.Zero;
+                    minor = BigInteger.Zero;
+                    patch = BigInteger.Zero;
+                    if (!match.Success ||
+                        !BigInteger.TryParse(match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out major) ||
+                        !BigInteger.TryParse(match.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out minor) ||
+                        !BigInteger.TryParse(match.Groups[3].Value, NumberStyles.None, CultureInfo.InvariantCulture, out patch))
+                    {
+                        return false;
+                    }
+
+                    parsedVersion = $"{match.Groups[1].Value}.{match.Groups[2].Value}.{match.Groups[3].Value}";
+                    return true;
+                }
+
+                try
+                {
+                    if (string.IsNullOrWhiteSpace(RepositoryPath))
+                    {
+                        throw new InvalidOperationException("The Git repository path was not supplied.");
+                    }
+
+                    string commit = RunGit("rev-parse", "HEAD");
+                    if (commit.Length < 7)
+                    {
+                        throw new InvalidOperationException("Git returned a commit ID shorter than seven characters.");
+                    }
+
+                    string shortSha = commit.Substring(0, 7);
+                    bool isGitHubActions = string.Equals(IsGitHubActions, "true", StringComparison.OrdinalIgnoreCase);
+                    string baseVersion = "0.0.0";
+                    BigInteger major = BigInteger.Zero;
+                    BigInteger minor = BigInteger.Zero;
+                    BigInteger patch = BigInteger.Zero;
+                    bool isReleaseBuild = false;
+
+                    if (isGitHubActions && !string.IsNullOrEmpty(GitHubRef) &&
+                        GitHubRef.StartsWith("refs/tags/", StringComparison.Ordinal))
+                    {
+                        string releaseTag = GitHubRef.Substring("refs/tags/".Length);
+                        if (TryParseStableTag(releaseTag, out string taggedVersion, out BigInteger taggedMajor,
+                                              out BigInteger taggedMinor, out BigInteger taggedPatch))
+                        {
+                            string[] tagsAtHead = RunGit("tag", "--points-at", "HEAD")
+                                                 .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                            if (!Array.Exists(tagsAtHead, tag => string.Equals(tag, releaseTag, StringComparison.Ordinal)))
+                            {
+                                throw new InvalidOperationException($"Release tag '{releaseTag}' does not point at HEAD.");
+                            }
+
+                            baseVersion = taggedVersion;
+                            major = taggedMajor;
+                            minor = taggedMinor;
+                            patch = taggedPatch;
+                            isReleaseBuild = true;
+                        }
+                    }
+
+                    if (!isReleaseBuild)
+                    {
+                        string[] reachableTags = RunGit("tag", "--merged", "HEAD", "--list", "v*")
+                                                .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                        foreach (string tag in reachableTags)
+                        {
+                            if (!TryParseStableTag(tag, out string candidateVersion, out BigInteger candidateMajor,
+                                                   out BigInteger candidateMinor, out BigInteger candidatePatch))
+                            {
+                                continue;
+                            }
+
+                            int comparison = candidateMajor.CompareTo(major);
+                            if (comparison == 0)
+                            {
+                                comparison = candidateMinor.CompareTo(minor);
+                            }
+
+                            if (comparison == 0)
+                            {
+                                comparison = candidatePatch.CompareTo(patch);
+                            }
+
+                            if (comparison > 0)
+                            {
+                                baseVersion = candidateVersion;
+                                major = candidateMajor;
+                                minor = candidateMinor;
+                                patch = candidatePatch;
+                            }
+                        }
+                    }
+
+                    BigInteger maxAssemblyComponent = new(65534);
+                    if (major > maxAssemblyComponent || minor > maxAssemblyComponent || patch > maxAssemblyComponent)
+                    {
+                        throw new InvalidOperationException("The selected SemVer tag contains a component greater than the .NET AssemblyVersion limit of 65534.");
+                    }
+
+                    string prerelease;
+                    string metadata;
+                    string numericBuild;
+                    if (isGitHubActions)
+                    {
+                        if (!BigInteger.TryParse(RunNumber, NumberStyles.None, CultureInfo.InvariantCulture, out BigInteger runNumber) ||
+                            runNumber < BigInteger.One)
+                        {
+                            throw new InvalidOperationException("GITHUB_RUN_NUMBER must be a positive integer in GitHub Actions.");
+                        }
+
+                        if (runNumber > maxAssemblyComponent)
+                        {
+                            throw new InvalidOperationException("GITHUB_RUN_NUMBER cannot exceed 65534 because it is used in numeric .NET version fields.");
+                        }
+
+                        if (!BigInteger.TryParse(RunAttempt, NumberStyles.None, CultureInfo.InvariantCulture, out BigInteger runAttempt) ||
+                            runAttempt < BigInteger.One)
+                        {
+                            throw new InvalidOperationException("GITHUB_RUN_ATTEMPT must be a positive integer in GitHub Actions.");
+                        }
+
+                        prerelease = isReleaseBuild ? string.Empty : "-dev";
+                        metadata = $"{shortSha}.run.{runNumber.ToString(CultureInfo.InvariantCulture)}.attempt.{runAttempt.ToString(CultureInfo.InvariantCulture)}";
+                        numericBuild = runNumber.ToString(CultureInfo.InvariantCulture);
+                    }
+                    else
+                    {
+                        prerelease = "-local";
+                        metadata = $"{shortSha}.local";
+                        if (!string.IsNullOrWhiteSpace(RunGit("status", "--porcelain", "--untracked-files=normal")))
+                        {
+                            metadata += ".dirty";
+                        }
+
+                        numericBuild = "0";
+                    }
+
+                    Version = $"{baseVersion}{prerelease}+{metadata}";
+                    AssemblyVersion = $"{major.ToString(CultureInfo.InvariantCulture)}.{minor.ToString(CultureInfo.InvariantCulture)}.{patch.ToString(CultureInfo.InvariantCulture)}.{numericBuild}";
+                    FileVersion = AssemblyVersion;
+                    InformationalVersion = Version;
+                }
+                catch (Exception exception)
+                {
+                    Log.LogError("Could not compute MyLittleRangeBook version: " + exception.Message);
+                    return false;
+                }
+
+            ]]></Code>
+        </Task>
+    </UsingTask>
+
+    <Target Name="MlrbComputeVersion" BeforeTargets="GetAssemblyAttributes" Condition="'$(DesignTimeBuild)' != 'true'">
+        <MlrbGetVersion RepositoryPath="$(MlrbVersioningRepositoryPath)"
+                        IsGitHubActions="$(MlrbVersioningIsGitHubActions)"
+                        GitHubRef="$(MlrbVersioningGitHubRef)"
+                        RunNumber="$(MlrbVersioningRunNumber)"
+                        RunAttempt="$(MlrbVersioningRunAttempt)">
+            <Output TaskParameter="Version" PropertyName="Version" />
+            <Output TaskParameter="AssemblyVersion" PropertyName="AssemblyVersion" />
+            <Output TaskParameter="FileVersion" PropertyName="FileVersion" />
+            <Output TaskParameter="InformationalVersion" PropertyName="InformationalVersion" />
+        </MlrbGetVersion>
+    </Target>
+
+    <Target Name="MlrbPrintVersion" DependsOnTargets="MlrbComputeVersion">
+        <Message Importance="High" Text="MLRB_VERSION=$(Version)" />
+        <Message Importance="High" Text="MLRB_ASSEMBLY_VERSION=$(AssemblyVersion)" />
+        <Message Importance="High" Text="MLRB_FILE_VERSION=$(FileVersion)" />
+        <Message Importance="High" Text="MLRB_INFORMATIONAL_VERSION=$(InformationalVersion)" />
+    </Target>
+</Project>

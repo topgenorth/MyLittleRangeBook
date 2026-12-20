@@ -7,3 +7,17 @@
 ## Current scope
 
 Firearm and simple range-session models are event-sourced, with snapshots and read models maintained from their events. `Recipe` and `Cartridge` are work in progress and remain directly stored until their event-sourcing work is implemented. Work on that migration only when a task explicitly requests it.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in GitHub Issues; use the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Use the canonical labels `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, and `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: root `GLOSSARY.md` and `docs/adr/`. See `docs/agents/domain.md`.

@@ -3,6 +3,7 @@ using Avalonia.Styling;
 using JetBrains.Annotations;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
+using MyLittleRangeBook;
 using MyLittleRangeBook.GUI.Properties;
 using SharedControls.Services;
 
@@ -25,6 +26,8 @@ namespace MyLittleRangeBook.GUI
         ///     Gets the application settings instance for binding to UI controls.
         /// </summary>
         public MlrbAppSettings MlrbAppSettings => MlrbAppSettings.Default;
+
+        public string AppVersion => typeof(SettingsViewModel).Assembly.GetAssemblyVersionInformation();
 
         public string PathToDatabase
         {

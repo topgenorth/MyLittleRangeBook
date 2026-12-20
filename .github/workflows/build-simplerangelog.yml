@@ -26,14 +26,11 @@ jobs:
 
     runs-on: ${{ matrix.os }}
 
-    env:
-      VERSION_MAJOR: 0
-      VERSION_MINOR: 14
-      VERSION_REVISION: 12
-
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
@@ -41,49 +38,20 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Compute version metadata
+        id: compute-version
         shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          # Use hardcoded VERSION_MINOR by default
-          DETECTED_MINOR="${VERSION_MINOR}"
-
-          # If merging to master, attempt to use the PR number as the minor version
-          if [[ "${GITHUB_REF}" == "refs/heads/master" ]]; then
-            PR_NUMBER=$(gh pr list --commit "${GITHUB_SHA}" --state merged --json number --jq '.[0].number' 2>/dev/null || echo "")
-            if [[ -n "${PR_NUMBER}" ]]; then
-              echo "Detected PR merge to master. Using PR #${PR_NUMBER} as VERSION_MINOR."
-              DETECTED_MINOR="${PR_NUMBER}"
-            fi
+          VERSION_OUTPUT="$(dotnet msbuild src/mlrb/MyLittleRangeBook.CLI/MyLittleRangeBook.CLI.csproj \
+            -target:MlrbPrintVersion \
+            -nologo \
+            -v:minimal)"
+          printf '%s\n' "$VERSION_OUTPUT"
+          INFORMATIONAL_VERSION="$(printf '%s\n' "$VERSION_OUTPUT" | sed -n 's/^ *MLRB_INFORMATIONAL_VERSION=//p')"
+          if [[ -z "$INFORMATIONAL_VERSION" ]]; then
+            echo "Could not read the informational version from MSBuild output." >&2
+            exit 1
           fi
-
-          VERSION="${VERSION_MAJOR}.${DETECTED_MINOR}.${VERSION_REVISION}"
-          ASSEMBLY_VERSION="${VERSION}.${GITHUB_RUN_NUMBER}"
-          FILE_VERSION="${VERSION}.${GITHUB_RUN_NUMBER}"
-          SHORT_SHA="${GITHUB_SHA:0:7}"
-          INFORMATIONAL_VERSION="${ASSEMBLY_VERSION}+${SHORT_SHA}"
-          {
-            echo "SHORT_SHA=$SHORT_SHA"
-            echo "VERSION_MINOR=$DETECTED_MINOR"
-            echo "VERSION=$VERSION"
-            echo "ASSEMBLY_VERSION=$ASSEMBLY_VERSION"
-            echo "FILE_VERSION=$FILE_VERSION"
-            echo "INFORMATIONAL_VERSION=$INFORMATIONAL_VERSION"
-          } >> "$GITHUB_ENV"
-
-      - name: Write CI Directory.Build.props
-        shell: bash
-        run: |
-          cat > Directory.Build.props <<EOF
-          <Project>
-            <PropertyGroup>
-              <Version>${VERSION}</Version>
-              <AssemblyVersion>${ASSEMBLY_VERSION}</AssemblyVersion>
-              <FileVersion>${FILE_VERSION}</FileVersion>
-              <InformationalVersion>${INFORMATIONAL_VERSION}</InformationalVersion>
-            </PropertyGroup>
-          </Project>
-          EOF
+          echo "informational_version=$INFORMATIONAL_VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Restore CLI
         shell: bash
@@ -124,19 +92,11 @@ jobs:
             -p:IncludeNativeLibrariesForSelfExtract=true \
             -o "./out/${{ matrix.platform }}/MyLittleRangeBook-GUI"
 
-      - name: Show resolved versions
-        shell: bash
-        run: |
-          echo "Version=$VERSION"
-          echo "AssemblyVersion=$ASSEMBLY_VERSION"
-          echo "FileVersion=$FILE_VERSION"
-          echo "InformationalVersion=$INFORMATIONAL_VERSION"
-
       - name: Upload ${{ matrix.platform }} artifacts
         if: success()
         uses: actions/upload-artifact@v6
         with:
-          name: mlrb-${{env.INFORMATIONAL_VERSION}}-${{ matrix.platform }}-executables
+          name: mlrb-${{ steps.compute-version.outputs.informational_version }}-${{ matrix.platform }}-executables
           path: |
             out/${{ matrix.platform }}/MyLittleRangeBook-CLI/
             out/${{ matrix.platform }}/MyLittleRangeBook-GUI/

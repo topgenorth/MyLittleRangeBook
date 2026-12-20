@@ -46,6 +46,11 @@
                              IsAlphaVisible="False" />
             </controls:LabeledControl>
 
+            <TextBlock Classes="h1" Text="About" />
+            <controls:LabeledControl Header="Version">
+                <TextBlock Text="{Binding AppVersion}" VerticalAlignment="Center" />
+            </controls:LabeledControl>
+
         </StackPanel>
     </ScrollViewer>
 </UserControl>

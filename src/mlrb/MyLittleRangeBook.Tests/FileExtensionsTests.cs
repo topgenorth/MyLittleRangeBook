@@ -9,12 +9,13 @@ namespace MyLittleRangeBook
 
 
         [Theory]
-        [InlineData("0.9.0.101+0e971a3.0e971a30e99d9114d2f90ca38b6feab611685ac0", "0.9.0.101+0e971a3")]
+        [InlineData("0.9.0.101+0e971a3.0e971a30e99d9114d2f90ca38b6feab611685ac0", "0.9.0.101+0e971a3.0e971a30e99d9114d2f90ca38b6feab611685ac0")]
+        [InlineData("1.2.3-dev+abc1234.run.57.attempt.2", "1.2.3-dev+abc1234.run.57.attempt.2")]
         [InlineData("0.9.0.101+0e971a3", "0.9.0.101+0e971a3")]
         [InlineData("0.9.0.101", "0.9.0.101")]
-        public void CleanAssemblyVersionTest(string assemblyVersion, string expectedVersion)
+        public void PreserveInformationalVersionTest(string assemblyVersion, string expectedVersion)
         {
-            string result = AssemblyExtensions.RemoveFullGitShaFromInformationalVersion(assemblyVersion);
+            string result = AssemblyExtensions.PreserveInformationalVersion(assemblyVersion);
 
             result.ShouldBe(expectedVersion);
         }
