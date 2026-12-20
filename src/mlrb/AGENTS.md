@@ -8,6 +8,10 @@
 
 Firearm and simple range-session models are event-sourced, with snapshots and read models maintained from their events. `Recipe` and `Cartridge` are work in progress and remain directly stored until their event-sourcing work is implemented. Work on that migration only when a task explicitly requests it.
 
+## Branch convention
+
+The repository's primary branch is `master`; use `master` in branch-specific guidance, examples, and commands.
+
 ## Agent skills
 
 ### Issue tracker
