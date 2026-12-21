@@ -41,6 +41,68 @@
         </MenuFlyout>
 
         <SolidColorBrush x:Key="SimpleRangeSessionSelectedBackground" Color="#263578E5" />
+
+        <DataTemplate x:Key="SimpleRangeSessionCardTemplate" x:DataType="gui:SimpleRangeSessionViewModel">
+            <Border Classes="rangeSessionCard"
+                    Classes.selected="{Binding IsSelected}"
+                    ContextFlyout="{StaticResource ToDoItemContextMenu}">
+                <Grid ColumnDefinitions="40, *, Auto"
+                      RowDefinitions="Auto, Auto, Auto, Auto, Auto"
+                      ColumnSpacing="12"
+                      RowSpacing="4">
+                    <Path Grid.Row="0"
+                          Grid.Column="0"
+                          Grid.RowSpan="5"
+                          Width="36"
+                          Height="36"
+                          VerticalAlignment="Center"
+                          Data="{DynamicResource MyLittleRangeBook.Icons.Firearm}"
+                          Stroke="{DynamicResource SystemControlHighlightAccentBrush}"
+                          StrokeThickness="2"
+                          StrokeLineCap="Round"
+                          StrokeJoin="Round"
+                          Stretch="Uniform" />
+
+                    <Grid Grid.Row="0" Grid.Column="1" ColumnDefinitions="*, Auto">
+                        <TextBlock Grid.Column="0"
+                                   FontWeight="SemiBold"
+                                   Text="{Binding EventDate, StringFormat='{}{0:d MMMM yyyy}'}" />
+                        <TextBlock Grid.Column="1"
+                                   HorizontalAlignment="Right"
+                                   Text="{Binding RoundsFired, StringFormat='Rounds fired: {0}'}" />
+                    </Grid>
+
+                    <Button Grid.Row="0"
+                            Grid.Column="2"
+                            Classes="toolBar"
+                            VerticalAlignment="Top"
+                            HorizontalAlignment="Right"
+                            Content="{DynamicResource PhosphorIcons.DotsThreeVertical}"
+                            Flyout="{StaticResource ToDoItemContextMenu}" />
+
+                    <TextBlock Grid.Row="1"
+                               Grid.Column="1"
+                               Grid.ColumnSpan="2"
+                               FontWeight="SemiBold"
+                               Text="{Binding FirearmName}" />
+                    <TextBlock Grid.Row="2"
+                               Grid.Column="1"
+                               Grid.ColumnSpan="2"
+                               Text="{Binding RangeName}" />
+                    <TextBlock Grid.Row="3"
+                               Grid.Column="1"
+                               Grid.ColumnSpan="2"
+                               FontStyle="Italic"
+                               IsVisible="{Binding Notes, Converter={x:Static gui:NullEmptyNaConverter.Instance}}"
+                               Text="{Binding Notes}" />
+                    <TextBlock Grid.Row="4"
+                               Grid.Column="1"
+                               Grid.ColumnSpan="2"
+                               FontSize="12"
+                               Text="{Binding Id, StringFormat='Session ID: {0}'}" />
+                </Grid>
+            </Border>
+        </DataTemplate>
     </UserControl.Resources>
 
     <DockPanel VerticalSpacing="5">
@@ -125,94 +187,49 @@
         <!-- The Range Sessions list -->
         <ListBox x:Name="ToDoItemsListBox"
                  Padding="12,0"
-                 ItemsSource="{Binding SimpleRangeSessions}"
-                 SelectedItem="{Binding SelectedSimpleRangeSession }"
+                 ItemsSource="{Binding SimpleRangeSessionRows}"
+                 Tapped="ToDoItemsListBox_OnTapped"
+                 SelectionChanged="ToDoItemsListBox_OnSelectionChanged"
                  DoubleTapped="ToDoItemsListBox_OnDoubleTapped">
             <ListBox.Styles>
                 <Style Selector="ListBoxItem">
+                    <Setter Property="Background" Value="Transparent" />
+                    <Setter Property="BorderBrush" Value="Transparent" />
+                    <Setter Property="BorderThickness" Value="0" />
+                    <Setter Property="Margin" Value="0" />
+                    <Setter Property="Padding" Value="0" />
+                </Style>
+                <Style Selector="ListBoxItem:selected">
+                    <Setter Property="Background" Value="Transparent" />
+                    <Setter Property="BorderBrush" Value="Transparent" />
+                </Style>
+                <Style Selector="Border.rangeSessionCard">
                     <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
                     <Setter Property="BorderThickness" Value="2" />
                     <Setter Property="CornerRadius" Value="8" />
+                    <Setter Property="Margin" Value="10,5" />
+                    <Setter Property="Padding" Value="12" />
+                    <Setter Property="Background" Value="Transparent" />
                 </Style>
-                <Style Selector="ListBoxItem:nth-child(1)">
-                    <Setter Property="BorderThickness" Value="2" />
-                </Style>
-                <Style Selector="ListBoxItem:selected">
+                <Style Selector="Border.rangeSessionCard.selected">
                     <Setter Property="Background" Value="{DynamicResource SimpleRangeSessionSelectedBackground}" />
                     <Setter Property="BorderBrush" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
-                    <Setter Property="BorderThickness" Value="2" />
                 </Style>
             </ListBox.Styles>
             <ListBox.ItemsPanel>
                 <ItemsPanelTemplate>
-                    <UniformGrid Columns="2" />
+                    <VirtualizingStackPanel />
                 </ItemsPanelTemplate>
             </ListBox.ItemsPanel>
-            <ListBox.ItemContainerTheme>
-                <ControlTheme TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
-                    <Setter Property="ContextFlyout" Value="{StaticResource ToDoItemContextMenu}" />
-                    <Setter Property="Margin" Value="10,5" />
-                    <Setter Property="Padding" Value="12" />
-                    <Setter Property="Background" Value="Transparent" />
-                </ControlTheme>
-            </ListBox.ItemContainerTheme>
             <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="gui:SimpleRangeSessionViewModel">
-                    <Grid ColumnDefinitions="40, *, Auto"
-                          RowDefinitions="Auto, Auto, Auto, Auto, Auto"
-                          ColumnSpacing="12"
-                          RowSpacing="4">
-                        <Path Grid.Row="0"
-                              Grid.Column="0"
-                              Grid.RowSpan="5"
-                              Width="36"
-                              Height="36"
-                              VerticalAlignment="Center"
-                              Data="{DynamicResource MyLittleRangeBook.Icons.Firearm}"
-                              Stroke="{DynamicResource SystemControlHighlightAccentBrush}"
-                              StrokeThickness="2"
-                              StrokeLineCap="Round"
-                              StrokeJoin="Round"
-                              Stretch="Uniform" />
-
-                        <Grid Grid.Row="0" Grid.Column="1" ColumnDefinitions="*, Auto">
-                            <TextBlock Grid.Column="0"
-                                       FontWeight="SemiBold"
-                                       Text="{Binding EventDate, StringFormat='{}{0:d MMMM yyyy}'}" />
-                            <TextBlock Grid.Column="1"
-                                       HorizontalAlignment="Right"
-                                       Text="{Binding RoundsFired, StringFormat='Rounds fired: {0}'}" />
-                        </Grid>
-
-                        <!-- A Button that shows the ContextMenu (Useful esp. on mobile devices) -->
-                        <Button Grid.Row="0"
-                                Grid.Column="2"
-                                Classes="toolBar"
-                                VerticalAlignment="Top"
-                                HorizontalAlignment="Right"
-                                Content="{DynamicResource PhosphorIcons.DotsThreeVertical}"
-                                Flyout="{StaticResource ToDoItemContextMenu}" />
-
-                        <TextBlock Grid.Row="1"
-                                   Grid.Column="1"
-                                   Grid.ColumnSpan="2"
-                                   FontWeight="SemiBold"
-                                   Text="{Binding FirearmName}" />
-                        <TextBlock Grid.Row="2"
-                                   Grid.Column="1"
-                                   Grid.ColumnSpan="2"
-                                   Text="{Binding RangeName}" />
-                        <TextBlock Grid.Row="3"
-                                   Grid.Column="1"
-                                   Grid.ColumnSpan="2"
-                                   FontStyle="Italic"
-                                   IsVisible="{Binding Notes, Converter={x:Static gui:NullEmptyNaConverter.Instance}}"
-                                   Text="{Binding Notes}" />
-                        <TextBlock Grid.Row="4"
-                                   Grid.Column="1"
-                                   Grid.ColumnSpan="2"
-                                   FontSize="12"
-                                   Text="{Binding Id, StringFormat='Session ID: {0}'}" />
+                <DataTemplate x:DataType="listSimpleRangeSession:SimpleRangeSessionRowViewModel">
+                    <Grid ColumnDefinitions="*,*">
+                        <ContentControl Grid.Column="0"
+                                        Content="{Binding LeftSession}"
+                                        ContentTemplate="{StaticResource SimpleRangeSessionCardTemplate}" />
+                        <ContentControl Grid.Column="1"
+                                        Content="{Binding RightSession}"
+                                        ContentTemplate="{StaticResource SimpleRangeSessionCardTemplate}" />
                     </Grid>
                 </DataTemplate>
             </ListBox.ItemTemplate>

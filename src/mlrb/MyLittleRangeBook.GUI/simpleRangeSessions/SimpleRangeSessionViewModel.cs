@@ -90,6 +90,7 @@ namespace MyLittleRangeBook.GUI
 
         public                              bool IsNew { get; private set; }
         [ObservableProperty] public partial Guid Id    { get; private set; }
+        [ObservableProperty] public partial bool IsSelected { get; set; }
 
         public List<SimpleRangeSessionImage> Images { get; } = [];
 

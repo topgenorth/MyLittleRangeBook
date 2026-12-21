@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
@@ -53,6 +54,7 @@ namespace MyLittleRangeBook.GUI.listSimpleRangeSession
         ///     Uses the SimpleRangeSession ID as the key for efficient lookups and updates.
         /// </summary>
         readonly SourceCache<SimpleRangeSessionViewModel, Guid> _simpleRangeSessionSourceCache = new(x => x.Id);
+        readonly ObservableCollection<SimpleRangeSessionRowViewModel> _simpleRangeSessionRows = [];
 
         /// <summary>
         ///     Read-only collection bound to the UI for displaying filtered and sorted SimpleRangeSessions.
@@ -129,6 +131,10 @@ namespace MyLittleRangeBook.GUI.listSimpleRangeSession
                                         .SortAndBind(out _simpleRangeSessions, sortObservable)
                                         .Subscribe();
 
+            SimpleRangeSessionRows = new ReadOnlyObservableCollection<SimpleRangeSessionRowViewModel>(
+                _simpleRangeSessionRows);
+            ((INotifyCollectionChanged)_simpleRangeSessions).CollectionChanged += SimpleRangeSessionsOnCollectionChanged;
+
             // Load initial data from database
             InitialLoadTask = LoadSimpleRangeSessions();
         }
@@ -139,6 +145,8 @@ namespace MyLittleRangeBook.GUI.listSimpleRangeSession
         ///     Public property exposing the filtered and sorted SimpleRangeSessions collection for UI binding.
         /// </summary>
         public ReadOnlyObservableCollection<SimpleRangeSessionViewModel> SimpleRangeSessions => _simpleRangeSessions;
+
+        public ReadOnlyObservableCollection<SimpleRangeSessionRowViewModel> SimpleRangeSessionRows { get; }
 
         /// <summary>
         ///     Filter text for searching SimpleRangeSessions by firearm name or ange name.
@@ -174,6 +182,53 @@ namespace MyLittleRangeBook.GUI.listSimpleRangeSession
         [ObservableProperty]
         [NotifyCanExecuteChangedFor(nameof(DeleteSimpleRangeSessionCommand), nameof(EditSimpleRangeSessionCommand))]
         public partial SimpleRangeSessionViewModel? SelectedSimpleRangeSession { get; set; }
+
+        partial void OnSelectedSimpleRangeSessionChanged(SimpleRangeSessionViewModel? oldValue,
+                                                         SimpleRangeSessionViewModel? newValue)
+        {
+            if (oldValue is not null)
+            {
+                oldValue.IsSelected = false;
+            }
+
+            if (newValue is not null)
+            {
+                newValue.IsSelected = true;
+            }
+        }
+
+        void SimpleRangeSessionsOnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+        {
+            int rowCount = (SimpleRangeSessions.Count + 1) / 2;
+            while (_simpleRangeSessionRows.Count > rowCount)
+            {
+                _simpleRangeSessionRows.RemoveAt(_simpleRangeSessionRows.Count - 1);
+            }
+
+            while (_simpleRangeSessionRows.Count < rowCount)
+            {
+                _simpleRangeSessionRows.Add(new SimpleRangeSessionRowViewModel());
+            }
+
+            int firstChangedIndex = e.Action switch
+            {
+                NotifyCollectionChangedAction.Add => e.NewStartingIndex,
+                NotifyCollectionChangedAction.Remove => e.OldStartingIndex,
+                NotifyCollectionChangedAction.Replace => Math.Min(e.NewStartingIndex, e.OldStartingIndex),
+                NotifyCollectionChangedAction.Move => Math.Min(e.NewStartingIndex, e.OldStartingIndex),
+                _ => 0
+            };
+            int firstChangedRow = Math.Max(firstChangedIndex, 0) / 2;
+
+            for (int rowIndex = firstChangedRow; rowIndex < _simpleRangeSessionRows.Count; rowIndex++)
+            {
+                int firstSessionIndex = rowIndex * 2;
+                _simpleRangeSessionRows[rowIndex].LeftSession = SimpleRangeSessions[firstSessionIndex];
+                _simpleRangeSessionRows[rowIndex].RightSession = firstSessionIndex + 1 < SimpleRangeSessions.Count
+                    ? SimpleRangeSessions[firstSessionIndex + 1]
+                    : null;
+            }
+        }
 
 
         public void Receive(UpdateDataMessage<SimpleRangeSession> message)

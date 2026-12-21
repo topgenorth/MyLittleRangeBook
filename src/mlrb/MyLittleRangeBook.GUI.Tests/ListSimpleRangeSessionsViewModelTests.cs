@@ -26,6 +26,8 @@ namespace MyLittleRangeBook.GUI.Tests
 
                 SimpleRangeSession olderSession =
                     new(new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero));
+                SimpleRangeSession middleSession =
+                    new(new DateTimeOffset(2025, 6, 1, 0, 0, 0, TimeSpan.Zero));
                 SimpleRangeSession newerSession =
                     new(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
                 SimpleRangeSession deletedSession = new(new DateTimeOffset(2025, 6, 1, 0, 0, 0, TimeSpan.Zero))
@@ -35,6 +37,7 @@ namespace MyLittleRangeBook.GUI.Tests
                 await using (IDocumentSession seedSession = store.IdentitySession())
                 {
                     seedSession.Store(olderSession);
+                    seedSession.Store(middleSession);
                     seedSession.Store(newerSession);
                     seedSession.Store(deletedSession);
                     await seedSession.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -52,9 +55,29 @@ namespace MyLittleRangeBook.GUI.Tests
                 await viewModel.InitialLoadTask;
 
                 Assert.Equal(
-                    new[] { newerSession.Id, olderSession.Id },
+                    new[] { newerSession.Id, middleSession.Id, olderSession.Id },
                     viewModel.SimpleRangeSessions.Select(x => x.Id));
                 Assert.DoesNotContain(deletedSession.Id, viewModel.SimpleRangeSessions.Select(x => x.Id));
+                Assert.Equal(2, viewModel.SimpleRangeSessionRows.Count);
+                Assert.Equal(newerSession.Id, viewModel.SimpleRangeSessionRows[0].LeftSession?.Id);
+                Assert.Equal(middleSession.Id, viewModel.SimpleRangeSessionRows[0].RightSession?.Id);
+                Assert.Equal(olderSession.Id, viewModel.SimpleRangeSessionRows[1].LeftSession?.Id);
+                Assert.Null(viewModel.SimpleRangeSessionRows[1].RightSession);
+
+                viewModel.SortExpression1 = new(x => x.EventDate, "Event Date");
+                Assert.Equal(
+                    new[] { olderSession.Id, middleSession.Id, newerSession.Id },
+                    viewModel.SimpleRangeSessions.Select(x => x.Id));
+                Assert.Equal(olderSession.Id, viewModel.SimpleRangeSessionRows[0].LeftSession?.Id);
+                Assert.Equal(middleSession.Id, viewModel.SimpleRangeSessionRows[0].RightSession?.Id);
+                Assert.Equal(newerSession.Id, viewModel.SimpleRangeSessionRows[1].LeftSession?.Id);
+                Assert.Null(viewModel.SimpleRangeSessionRows[1].RightSession);
+
+                viewModel.SelectedSimpleRangeSession = viewModel.SimpleRangeSessions[0];
+                Assert.True(viewModel.SimpleRangeSessions[0].IsSelected);
+                viewModel.SelectedSimpleRangeSession = viewModel.SimpleRangeSessions[1];
+                Assert.False(viewModel.SimpleRangeSessions[0].IsSelected);
+                Assert.True(viewModel.SimpleRangeSessions[1].IsSelected);
             }
             finally
             {
