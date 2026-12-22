@@ -59,7 +59,8 @@ namespace MyLittleRangeBook.GUI.Tests
                     Substitute.For<ILogger>(),
                     session,
                     roundCountService,
-                    Substitute.For<IImageAssetStore>());
+                    Substitute.For<IImageAssetStore>(),
+                    Substitute.For<IFirearmEventWriter>());
 
                 await viewModel.InitialLoadTask;
 
@@ -122,7 +123,8 @@ namespace MyLittleRangeBook.GUI.Tests
                     Substitute.For<ILogger>(),
                     session,
                     roundCountService,
-                    Substitute.For<IImageAssetStore>());
+                    Substitute.For<IImageAssetStore>(),
+                    Substitute.For<IFirearmEventWriter>());
                 await viewModel.InitialLoadTask;
 
                 Task loadTask = viewModel.LoadDataCommand.ExecuteAsync(null);

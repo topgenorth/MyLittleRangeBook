@@ -129,6 +129,17 @@ namespace MyLittleRangeBook
         Guid                          CorrelationId = default,
         Guid                          CausationId = default);
 
+    public record struct FirearmImageAddedToFirearm(
+        [property: NaturalKey] string FirearmName,
+        Guid                          ImageId,
+        Guid                          CorrelationId,
+        Guid                          CausationId,
+        string                        OriginalFileName,
+        string                        MediaType,
+        long                          ByteLength,
+        string                        ContentHash,
+        DateTimeOffset                OccurredUtc);
+
     /// <summary>
     ///     Represents an event indicating that a note has been added to a firearm within the domain.
     ///     This event contains details about the firearm's unique identifier, the newly added note,

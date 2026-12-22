@@ -36,6 +36,7 @@ namespace MyLittleRangeBook.GUI
         readonly IDocumentSession                         _session;
         readonly IFirearmRoundCountService                _firearmRoundCountService;
         readonly IImageAssetStore                         _imageAssetStore;
+        readonly IFirearmEventWriter                      _firearmEventWriter;
         readonly SourceCache<FirearmViewModel, string>     _firearmViewModelCache = new(x => Firearm.NormalizeName(x.Name));
         readonly ReadOnlyObservableCollection<FirearmViewModel> _firearmViewModels = null!;
 
@@ -45,7 +46,8 @@ namespace MyLittleRangeBook.GUI
                                        ILogger                                  logger,
                                        IDocumentSession                         session,
                                        IFirearmRoundCountService                firearmRoundCountService,
-                                       IImageAssetStore                         imageAssetStore)
+                                       IImageAssetStore                         imageAssetStore,
+                                       IFirearmEventWriter                      firearmEventWriter)
         {
             _dialogServiceFactory          = dialogServiceFactory;
             _dialogService                 = dialogServiceFactory(this);
@@ -53,6 +55,7 @@ namespace MyLittleRangeBook.GUI
             _session                       = session;
             _firearmRoundCountService      = firearmRoundCountService;
             _imageAssetStore               = imageAssetStore;
+            _firearmEventWriter            = firearmEventWriter;
 
             WeakReferenceMessenger.Default.Register<UpdateDataMessage<SimpleRangeSession>>(this);
 
@@ -206,6 +209,7 @@ namespace MyLittleRangeBook.GUI
                                                   _dialogServiceFactory,
                                                   _session,
                                                   _imageAssetStore,
+                                                  _firearmEventWriter,
                                                   _logger);
             await viewModel.InitialLoadTask.WaitAsync(cancellationToken);
             FirearmViewModel? result = await this.ShowOverlayDialogAsync<FirearmViewModel>("Edit Firearm", viewModel);

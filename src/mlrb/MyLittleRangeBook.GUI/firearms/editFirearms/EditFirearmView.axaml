@@ -28,8 +28,13 @@
         </ScrollViewer>
 
         <StackPanel Grid.Row="2" Spacing="5">
-            <TextBlock Text="Associated images" FontWeight="SemiBold" />
-            <ScrollViewer Height="120"
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="Associated images"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center" />
+                <Button Command="{Binding AddImageCommand}" Content="Add Image" />
+            </StackPanel>
+            <ScrollViewer Height="160"
                           HorizontalScrollBarVisibility="Auto"
                           VerticalScrollBarVisibility="Disabled">
                 <ItemsControl ItemsSource="{Binding Images}">
@@ -50,6 +55,13 @@
                                     <TextBlock Width="120"
                                                Text="{Binding OriginalFileName}"
                                                TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Width="120"
+                                               Text="{Binding MediaType}"
+                                               FontSize="11"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Width="120"
+                                               Text="{Binding FormattedSize}"
+                                               FontSize="11" />
                                 </StackPanel>
                             </Border>
                         </DataTemplate>

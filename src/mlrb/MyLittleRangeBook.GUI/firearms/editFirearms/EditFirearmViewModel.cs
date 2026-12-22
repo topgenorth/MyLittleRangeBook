@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Fisher;
@@ -25,17 +26,20 @@ namespace MyLittleRangeBook.GUI
         private readonly ILogger _logger;
         private readonly IDocumentSession _session;
         private readonly IImageAssetStore _imageAssetStore;
+        private readonly IFirearmEventWriter _firearmEventWriter;
 
         public EditFirearmViewModel(FirearmViewModel firearm,
                                     Func<IDialogParticipant, IDialogService> dialogServiceFactory,
                                     IDocumentSession session,
                                     IImageAssetStore imageAssetStore,
+                                    IFirearmEventWriter firearmEventWriter,
                                     ILogger logger)
         {
             Item = firearm;
             _dialogService = dialogServiceFactory(this);
             _session = session;
             _imageAssetStore = imageAssetStore;
+            _firearmEventWriter = firearmEventWriter;
             _logger = logger;
             InitialLoadTask = LoadImagesAsync();
         }
@@ -49,6 +53,68 @@ namespace MyLittleRangeBook.GUI
 
         [RelayCommand]
         void Cancel() => _dialogService.ReturnResultFromOverlayDialog(null);
+
+        [RelayCommand]
+        async Task AddImageAsync(CancellationToken cancellationToken = default)
+        {
+            IEnumerable<IStorageFile>? files = await this.OpenFileDialogAsync(
+                "Select an image",
+                [new FilePickerFileType("Images") { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.bmp", "*.gif"] }]);
+            if (files is null)
+            {
+                return;
+            }
+
+            foreach (IStorageFile file in files)
+            {
+                try
+                {
+                    await using Stream source = await file.OpenReadAsync();
+                    using MemoryStream buffer = new();
+                    await source.CopyToAsync(buffer, cancellationToken);
+                    byte[] imageBytes = buffer.ToArray();
+
+                    using MemoryStream imageStream = new(imageBytes);
+                    using Bitmap bitmap = new(imageStream);
+                    string mediaType = GetMediaType(file.Name);
+                    Result<FirearmImageAddedToFirearm> result = await _firearmEventWriter.AddImageAsync(
+                        Item.Id,
+                        file.Name,
+                        mediaType,
+                        imageBytes,
+                        cancellationToken);
+                    if (result.IsFailed)
+                    {
+                        await _dialogService.ShowOverlayDialogAsync<DialogResult>(
+                            "Error",
+                            string.Join(Environment.NewLine, result.Errors.Select(error => error.Message)),
+                            DialogCommands.Ok);
+                        continue;
+                    }
+
+                    FirearmImageAddedToFirearm imageEvent = result.Value;
+                    Images.Add(new FirearmImageViewModel(imageEvent.ImageId,
+                                                         imageEvent.OriginalFileName,
+                                                         imageEvent.MediaType,
+                                                         imageEvent.ByteLength,
+                                                         bitmap.CreateScaledBitmap(new PixelSize(120, 90))));
+                    Item.Modified = imageEvent.OccurredUtc;
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception exception)
+                {
+                    _logger.Error(exception, "Could not add image {FileName} to firearm {FirearmId}.",
+                                  file.Name, Item.Id);
+                    await _dialogService.ShowOverlayDialogAsync<DialogResult>(
+                        "Error",
+                        $"Could not add image '{file.Name}': {exception.Message}",
+                        DialogCommands.Ok);
+                }
+            }
+        }
 
         [RelayCommand]
         async Task SaveAsync(CancellationToken cancellationToken = default)
@@ -101,19 +167,30 @@ namespace MyLittleRangeBook.GUI
             }
         }
 
+        static string GetMediaType(string fileName) => Path.GetExtension(fileName).ToLowerInvariant() switch
+        {
+            ".png"  => "image/png",
+            ".jpg"  => "image/jpeg",
+            ".jpeg" => "image/jpeg",
+            ".bmp"  => "image/bmp",
+            ".gif"  => "image/gif",
+            _       => "application/octet-stream"
+        };
+
         async Task LoadImagesAsync(CancellationToken cancellationToken = default)
         {
             try
             {
-                IReadOnlyList<SimpleRangeSession> sessions = await _session.Query<SimpleRangeSession>()
+                IReadOnlyList<Firearm> firearms = await _session.Query<Firearm>()
+                    .Where(firearm => firearm.Id == Item.Id)
                     .ToListAsync(cancellationToken);
-                string firearmNameKey = Firearm.NormalizeName(Item.Name);
-                IEnumerable<SimpleRangeSessionImage> images = sessions
-                    .Where(session => Firearm.NormalizeName(session.FirearmName) == firearmNameKey)
-                    .SelectMany(session => session.Images)
-                    .DistinctBy(image => image.ImageId);
+                Firearm? firearm = firearms.SingleOrDefault();
+                if (firearm is null)
+                {
+                    return;
+                }
 
-                foreach (SimpleRangeSessionImage image in images)
+                foreach (FirearmImage image in firearm.Images)
                 {
                     Result<byte[]> imageBytesResult = await _imageAssetStore.GetAsync(image.ImageId,
                         cancellationToken);
@@ -130,6 +207,8 @@ namespace MyLittleRangeBook.GUI
                         using Bitmap bitmap = new(imageStream);
                         Images.Add(new FirearmImageViewModel(image.ImageId,
                                                              image.OriginalFileName,
+                                                             image.MediaType,
+                                                             image.ByteLength,
                                                              bitmap.CreateScaledBitmap(new PixelSize(120, 90))));
                     }
                     catch (Exception exception)

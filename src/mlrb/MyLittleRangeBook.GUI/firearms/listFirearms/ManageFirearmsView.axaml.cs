@@ -10,7 +10,7 @@ namespace MyLittleRangeBook.GUI
             InitializeComponent();
         }
 
-        async void Firearm_OnDoubleTapped(object? sender, TappedEventArgs e)
+        async void Firearm_OnTapped(object? sender, TappedEventArgs e)
         {
             if (e.Source is Button
                 || sender is not Control { DataContext: FirearmViewModel firearm }

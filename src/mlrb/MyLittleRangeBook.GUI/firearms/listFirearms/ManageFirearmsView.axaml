@@ -136,7 +136,7 @@
                 <DataTemplate x:DataType="gui:FirearmViewModel">
                     <Grid ColumnDefinitions="*, Auto"
                           ColumnSpacing="10"
-                          DoubleTapped="Firearm_OnDoubleTapped">
+                          Tapped="Firearm_OnTapped">
 
                         <!-- Left Column: Name and Round Count -->
                         <Grid Grid.Column="0"

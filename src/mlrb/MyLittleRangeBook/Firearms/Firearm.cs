@@ -51,6 +51,8 @@ namespace MyLittleRangeBook.Firearms
         /// </summary>
         public List<Note> Notes { get; set; } = new();
 
+        public List<FirearmImage> Images { get; set; } = new();
+
 
         public void Apply(FirearmActivated e) => IsActive = true;
 
@@ -96,6 +98,22 @@ namespace MyLittleRangeBook.Firearms
                                       .AppendLine()
                                       .Append(e.Description);
             AppendTextAsNote(sbModified.ToString(), e.OccurredUtc);
+            Modified      = e.OccurredUtc;
+            CorrelationId = e.CorrelationId;
+            CausationId   = e.CausationId;
+        }
+
+        public void Apply(FirearmImageAddedToFirearm e)
+        {
+            if (Images.All(image => image.ImageId != e.ImageId))
+            {
+                Images.Add(new FirearmImage(e.ImageId,
+                                            e.OriginalFileName,
+                                            e.MediaType,
+                                            e.ByteLength,
+                                            e.ContentHash));
+            }
+
             Modified      = e.OccurredUtc;
             CorrelationId = e.CorrelationId;
             CausationId   = e.CausationId;
