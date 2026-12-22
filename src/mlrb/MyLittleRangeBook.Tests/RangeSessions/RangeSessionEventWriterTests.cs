@@ -210,6 +210,8 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                 projectedGuiSession.Created.ShouldBe(guiRangeSessionEvent.OccurredUtc);
                 projectedGuiSession.Modified.ShouldBe(guiRangeSessionEvent.OccurredUtc);
                 projectedGuiSession.CausationId.ShouldBe(guiRangeSessionEvent.Id);
+                SimpleRangeSession projectedCliSession = sessions.Single(x => x.Id == rangeSessionEvent.Id);
+                projectedCliSession.Modified.ShouldBe(rangeSessionEvent.OccurredUtc);
                 sessions.Single(x => x.Id == zeroRoundSessionEvent.Id)
                     .CausationId.ShouldBe(zeroRoundSessionEvent.Id);
                 IReadOnlyList<Firearm> firearms = await query.Query<Firearm>().ToListAsync();

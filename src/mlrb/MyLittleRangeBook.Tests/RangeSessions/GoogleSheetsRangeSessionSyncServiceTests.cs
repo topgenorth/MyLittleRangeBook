@@ -1,0 +1,436 @@
+using System.Globalization;
+using Fisher;
+using FluentResults;
+using MyLittleRangeBook.Models;
+using MyLittleRangeBook.RangeSessions;
+
+namespace MyLittleRangeBook.Tests.RangeSessions
+{
+    public sealed class GoogleSheetsRangeSessionSyncServiceTests
+    {
+        [Theory]
+        [InlineData("https://docs.google.com/spreadsheets/d/abc-123_XYZ/edit#gid=0", "abc-123_XYZ")]
+        [InlineData("abc-123_XYZ", "abc-123_XYZ")]
+        public void TryNormalizeSpreadsheetId_AcceptsGoogleSheetUrlOrRawId(string input, string expected)
+        {
+            GoogleSheetsSyncConfiguration.TryNormalizeSpreadsheetId(input, out string spreadsheetId).ShouldBeTrue();
+            spreadsheetId.ShouldBe(expected);
+        }
+
+        [Theory]
+        [InlineData("https://example.com/spreadsheets/d/not-a-sheet")]
+        [InlineData("https://docs.google.com/document/d/not-a-sheet")]
+        [InlineData("https://docs.google.com/spreadsheets/d/")]
+        [InlineData("not a valid id")]
+        public void TryNormalizeSpreadsheetId_RejectsInvalidInput(string input)
+        {
+            GoogleSheetsSyncConfiguration.TryNormalizeSpreadsheetId(input, out _).ShouldBeFalse();
+        }
+
+        [Fact]
+        public async Task SyncAsync_CreatesYearTabAndExportsOnlyActiveRecords()
+        {
+            Guid activeId = Guid.CreateVersion7();
+            Guid deletedId = Guid.CreateVersion7();
+            GoogleSheetsSyncEventRow[] records =
+            [
+                EventRow(activeId, new DateOnly(2025, 6, 12)),
+                EventRow(deletedId, new DateOnly(2025, 6, 13), isActive: false)
+            ];
+            (GoogleSheetsRangeSessionSyncService service,
+             InMemoryGoogleSheetsSyncClient client,
+             IRangeSessionEventWriter writer) = CreateService(records, Workbook());
+
+            Result<GoogleSheetsSyncSummary> result = await service.SyncAsync("spreadsheet-id");
+
+            result.IsSuccess.ShouldBeTrue();
+            result.Value.ExportedRangeSessions.ShouldBe(1);
+            result.Value.ExportedRoundCountAdjustments.ShouldBe(0);
+            client.AppliedUpdates.Count.ShouldBe(1);
+            GoogleSheetsWorksheetUpdate update = client.AppliedUpdates[0].Single();
+            update.Title.ShouldBe("2025");
+            update.Create.ShouldBeTrue();
+            update.Rows.Count.ShouldBe(2);
+            update.Rows[0].ShouldBe(GoogleSheetsSyncSchema.Headers);
+            update.Rows[1][10].ShouldBe(activeId.ToString("D"));
+            await writer.DidNotReceive().ImportFromCsvAsync(
+                Arg.Any<IEnumerable<RangeSessionImportRequest>>(),
+                Arg.Any<CancellationToken>());
+        }
+
+        [Fact]
+        public async Task SyncAsync_RejectsConflictingMatchedRowBeforeAnySheetWrite()
+        {
+            Guid eventId = Guid.CreateVersion7();
+            GoogleSheetsSyncEventRow record = EventRow(eventId, new DateOnly(2025, 6, 12));
+            string[] conflict = Row(record);
+            conflict[5] = "99";
+            InMemoryGoogleSheetsSyncClient client = new(Workbook(Sheet(1, "2025", Header(), conflict)));
+            (GoogleSheetsRangeSessionSyncService service, _, IRangeSessionEventWriter writer) =
+                CreateService([record], client);
+
+            Result<GoogleSheetsSyncSummary> result = await service.SyncAsync("spreadsheet-id");
+
+            result.IsFailed.ShouldBeTrue();
+            result.Errors.Single().Message.ShouldContain("conflicts with local event");
+            client.AppliedUpdates.ShouldBeEmpty();
+            await writer.DidNotReceive().ImportFromCsvAsync(
+                Arg.Any<IEnumerable<RangeSessionImportRequest>>(),
+                Arg.Any<CancellationToken>());
+        }
+
+        [Fact]
+        public async Task SyncAsync_RepairsMarkerWhenAllSessionDataMatches()
+        {
+            Guid eventId = Guid.CreateVersion7();
+            GoogleSheetsSyncEventRow record = EventRow(eventId, new DateOnly(2025, 6, 12));
+            string[] row = Row(record);
+            row[0] = string.Empty;
+            row[10] = string.Empty;
+            InMemoryGoogleSheetsSyncClient client = new(Workbook(Sheet(1, "2025", Header(), row)));
+            (GoogleSheetsRangeSessionSyncService service, _, IRangeSessionEventWriter writer) =
+                CreateService([record], client);
+
+            Result<GoogleSheetsSyncSummary> result = await service.SyncAsync("spreadsheet-id");
+
+            result.IsSuccess.ShouldBeTrue();
+            result.Value.ReconciledRows.ShouldBe(1);
+            client.AppliedUpdates.Count.ShouldBe(1);
+            client.AppliedUpdates[0].Single().Rows[1][10].ShouldBe(eventId.ToString("D"));
+            await writer.DidNotReceive().ImportFromCsvAsync(
+                Arg.Any<IEnumerable<RangeSessionImportRequest>>(),
+                Arg.Any<CancellationToken>());
+        }
+
+        [Fact]
+        public async Task SyncAsync_RepairsMarkerFromTheExportedUlid()
+        {
+            Guid eventId = Guid.CreateVersion7();
+            GoogleSheetsSyncEventRow record = EventRow(eventId, new DateOnly(2025, 6, 12));
+            string[] row = Row(record);
+            row[10] = string.Empty;
+            InMemoryGoogleSheetsSyncClient client = new(Workbook(Sheet(1, "2025", Header(), row)));
+            (GoogleSheetsRangeSessionSyncService service, _, IRangeSessionEventWriter writer) =
+                CreateService([record], client);
+
+            Result<GoogleSheetsSyncSummary> result = await service.SyncAsync("spreadsheet-id");
+
+            result.IsSuccess.ShouldBeTrue();
+            result.Value.ReconciledRows.ShouldBe(1);
+            client.AppliedUpdates[0].Single().Rows[1][10].ShouldBe(eventId.ToString("D"));
+            await writer.DidNotReceive().ImportFromCsvAsync(
+                Arg.Any<IEnumerable<RangeSessionImportRequest>>(),
+                Arg.Any<CancellationToken>());
+        }
+
+        [Fact]
+        public async Task SyncAsync_DoesNotLinkMultipleBlankIdRowsToOneLocalEvent()
+        {
+            Guid eventId = Guid.CreateVersion7();
+            GoogleSheetsSyncEventRow record = EventRow(eventId, new DateOnly(2025, 6, 12));
+            string[] firstRow = Row(record);
+            string[] duplicateRow = Row(record);
+            firstRow[0] = string.Empty;
+            firstRow[10] = string.Empty;
+            duplicateRow[0] = string.Empty;
+            duplicateRow[10] = string.Empty;
+            InMemoryGoogleSheetsSyncClient client = new(
+                Workbook(Sheet(1, "2025", Header(), firstRow, duplicateRow)));
+            (GoogleSheetsRangeSessionSyncService service, _, IRangeSessionEventWriter writer) =
+                CreateService([record], client);
+
+            Result<GoogleSheetsSyncSummary> result = await service.SyncAsync("spreadsheet-id");
+
+            result.IsSuccess.ShouldBeTrue();
+            result.Value.IsComplete.ShouldBeFalse();
+            result.Value.Warnings.Single().ShouldContain("already represented by another row");
+            IReadOnlyList<IReadOnlyList<string>> rows = client.AppliedUpdates[0].Single().Rows;
+            rows.Count.ShouldBe(3);
+            rows[1][10].ShouldBe(eventId.ToString("D"));
+            rows[2][10].ShouldBeEmpty();
+            await writer.DidNotReceive().ImportFromCsvAsync(
+                Arg.Any<IEnumerable<RangeSessionImportRequest>>(),
+                Arg.Any<CancellationToken>());
+        }
+
+        [Fact]
+        public async Task SyncAsync_ImportsNewRowThenWritesGeneratedIdsAndMetadata()
+        {
+            string[] newRow = [
+                string.Empty,
+                string.Empty,
+                "2025-06-12",
+                "Rifle",
+                "North Range",
+                "20",
+                "Match",
+                "Practice",
+                string.Empty,
+                string.Empty,
+                string.Empty
+            ];
+            InMemoryGoogleSheetsSyncClient client = new(Workbook(Sheet(1, "2025", Header(), newRow)));
+            IGoogleSheetsRangeSessionExporter exporter = Substitute.For<IGoogleSheetsRangeSessionExporter>();
+            Guid importedEventId = Guid.CreateVersion7();
+            IRangeSessionEventWriter writer = Substitute.For<IRangeSessionEventWriter>();
+            RangeSessionImportRequest[] observedRequests = [];
+            writer.ImportFromCsvAsync(Arg.Do<IEnumerable<RangeSessionImportRequest>>(
+                                         requests => observedRequests = requests.ToArray()),
+                                     Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult(Result.Ok<IReadOnlyList<RangeSessionImportOutcome>>(
+                    [new RangeSessionImportOutcome(importedEventId, true)])));
+            GoogleSheetsSyncEventRow importedRow = EventRow(importedEventId, new DateOnly(2025, 6, 12));
+            exporter.ExportAsync(Arg.Any<IDocumentSession>(), Arg.Any<CancellationToken>())
+                .Returns(_ => Task.FromResult(Result.Ok<IReadOnlyList<GoogleSheetsSyncEventRow>>([])),
+                         _ => Task.FromResult(Result.Ok<IReadOnlyList<GoogleSheetsSyncEventRow>>([importedRow])));
+            GoogleSheetsRangeSessionSyncService service = new(Substitute.For<IDocumentSession>(),
+                                                               writer,
+                                                               exporter,
+                                                               client,
+                                                               Substitute.For<ILogger>());
+
+            Result<GoogleSheetsSyncSummary> result = await service.SyncAsync("spreadsheet-id");
+
+            result.IsSuccess.ShouldBeTrue();
+            result.Value.ImportedRangeSessions.ShouldBe(1);
+            client.AppliedUpdates.Count.ShouldBe(1);
+            IReadOnlyList<string> writtenRow = client.AppliedUpdates[0].Single().Rows[1];
+            writtenRow[0].ShouldBe(((MlrbId)importedEventId).ToUlidString());
+            writtenRow[9].ShouldBe(importedRow.Modified.ToString("O"));
+            writtenRow[10].ShouldBe(importedEventId.ToString("D"));
+            await writer.Received(1).ImportFromCsvAsync(Arg.Any<IEnumerable<RangeSessionImportRequest>>(),
+                                                        Arg.Any<CancellationToken>());
+            observedRequests.Length.ShouldBe(1);
+            observedRequests[0].EventId.ShouldBeNull();
+            observedRequests[0].RangeSessionEvent.CorrelationId.ShouldBe(
+                observedRequests[0].RangeSessionEvent.CausationId);
+        }
+
+        [Fact]
+        public async Task SyncAsync_MovesWrongYearAdjustmentRowAndImportsIt()
+        {
+            string[] adjustmentInput =
+            [
+                string.Empty,
+                string.Empty,
+                "2025-06-12",
+                "Rifle",
+                string.Empty,
+                "-5",
+                "Match",
+                "Correction",
+                string.Empty,
+                string.Empty,
+                string.Empty
+            ];
+            InMemoryGoogleSheetsSyncClient client = new(Workbook(Sheet(1, "2024", Header(), adjustmentInput)));
+            IGoogleSheetsRangeSessionExporter exporter = Substitute.For<IGoogleSheetsRangeSessionExporter>();
+            Guid importedEventId = Guid.CreateVersion7();
+            GoogleSheetsSyncEventRow importedRow = EventRow(importedEventId,
+                                                            new DateOnly(2025, 6, 12),
+                                                            roundsFired: -5,
+                                                            kind: GoogleSheetsSyncEventKind.RoundCountAdjustment)
+                with { RangeName = string.Empty };
+            int exportCalls = 0;
+            exporter.ExportAsync(Arg.Any<IDocumentSession>(), Arg.Any<CancellationToken>())
+                .Returns(_ => Task.FromResult(Result.Ok<IReadOnlyList<GoogleSheetsSyncEventRow>>(
+                             exportCalls++ == 0 ? [] : [importedRow])));
+            IRangeSessionEventWriter writer = Substitute.For<IRangeSessionEventWriter>();
+            writer.ImportFromCsvAsync(Arg.Any<IEnumerable<RangeSessionImportRequest>>(), Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult(Result.Ok<IReadOnlyList<RangeSessionImportOutcome>>(
+                    [new RangeSessionImportOutcome(importedEventId, true, RangeSessionImportKind.RoundCountAdjustment)])));
+            GoogleSheetsRangeSessionSyncService service = new(Substitute.For<IDocumentSession>(),
+                                                               writer,
+                                                               exporter,
+                                                               client,
+                                                               Substitute.For<ILogger>());
+
+            Result<GoogleSheetsSyncSummary> result = await service.SyncAsync("spreadsheet-id");
+
+            result.IsSuccess.ShouldBeTrue();
+            result.Value.ImportedRoundCountAdjustments.ShouldBe(1);
+            client.AppliedUpdates.Count.ShouldBe(2);
+            client.AppliedUpdates[0].Select(update => update.Title).Order().ShouldBe(["2024", "2025"]);
+            GoogleSheetsWorksheetUpdate finalUpdate = client.AppliedUpdates[1].Single();
+            finalUpdate.Title.ShouldBe("2025");
+            finalUpdate.Rows[1][5].ShouldBe("-5");
+            finalUpdate.Rows[1][10].ShouldBe(importedEventId.ToString("D"));
+        }
+
+        [Fact]
+        public async Task SyncAsync_SkipsInvalidNewRowsAndReturnsIncompleteSummary()
+        {
+            string[] invalidRow =
+            [
+                string.Empty,
+                string.Empty,
+                "2025-06-12",
+                string.Empty,
+                "North Range",
+                "20",
+                string.Empty,
+                string.Empty,
+                string.Empty,
+                string.Empty,
+                string.Empty
+            ];
+            InMemoryGoogleSheetsSyncClient client = new(Workbook(Sheet(1, "2025", Header(), invalidRow)));
+            (GoogleSheetsRangeSessionSyncService service, _, IRangeSessionEventWriter writer) =
+                CreateService([], client);
+
+            Result<GoogleSheetsSyncSummary> result = await service.SyncAsync("spreadsheet-id");
+
+            result.IsSuccess.ShouldBeTrue();
+            result.Value.IsComplete.ShouldBeFalse();
+            result.Value.Warnings.Single().ShouldContain("'2025'!row 2");
+            client.AppliedUpdates.ShouldBeEmpty();
+            await writer.DidNotReceive().ImportFromCsvAsync(
+                Arg.Any<IEnumerable<RangeSessionImportRequest>>(),
+                Arg.Any<CancellationToken>());
+        }
+
+        [Fact]
+        public async Task SyncAsync_StopsBeforeWritingWhenYearTabHeaderDoesNotMatch()
+        {
+            string[] badHeader = Header();
+            badHeader[5] = "Rounds";
+            InMemoryGoogleSheetsSyncClient client = new(Workbook(Sheet(1, "2025", badHeader)));
+            (GoogleSheetsRangeSessionSyncService service, _, _) = CreateService([], client);
+
+            Result<GoogleSheetsSyncSummary> result = await service.SyncAsync("spreadsheet-id");
+
+            result.IsFailed.ShouldBeTrue();
+            result.Errors.Single().Message.ShouldContain("headers that do not match");
+            client.AppliedUpdates.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public async Task SyncAsync_SkipsDuplicateMarkersAndReturnsIncompleteSummary()
+        {
+            Guid eventId = Guid.CreateVersion7();
+            GoogleSheetsSyncEventRow record = EventRow(eventId, new DateOnly(2025, 6, 12));
+            string[] firstRow = Row(record);
+            string[] duplicateRow = Row(record);
+            duplicateRow[5] = "99";
+            InMemoryGoogleSheetsSyncClient client = new(Workbook(Sheet(1, "2025", Header(), firstRow, duplicateRow)));
+            (GoogleSheetsRangeSessionSyncService service, _, IRangeSessionEventWriter writer) =
+                CreateService([record], client);
+
+            Result<GoogleSheetsSyncSummary> result = await service.SyncAsync("spreadsheet-id");
+
+            result.IsSuccess.ShouldBeTrue();
+            result.Value.IsComplete.ShouldBeFalse();
+            result.Value.Warnings.Single().ShouldContain("Duplicate ID rows were skipped");
+            await writer.DidNotReceive().ImportFromCsvAsync(
+                Arg.Any<IEnumerable<RangeSessionImportRequest>>(),
+                Arg.Any<CancellationToken>());
+        }
+
+        [Fact]
+        public async Task SyncAsync_RemovesRowsForSessionsDeletedInTheApp()
+        {
+            Guid eventId = Guid.CreateVersion7();
+            GoogleSheetsSyncEventRow deletedRecord = EventRow(eventId,
+                                                              new DateOnly(2025, 6, 12),
+                                                              isActive: false);
+            InMemoryGoogleSheetsSyncClient client = new(Workbook(Sheet(1, "2025", Header(), Row(deletedRecord))));
+            (GoogleSheetsRangeSessionSyncService service, _, IRangeSessionEventWriter writer) =
+                CreateService([deletedRecord], client);
+
+            Result<GoogleSheetsSyncSummary> result = await service.SyncAsync("spreadsheet-id");
+
+            result.IsSuccess.ShouldBeTrue();
+            client.AppliedUpdates.Count.ShouldBe(1);
+            client.AppliedUpdates[0].Single().Rows.Count.ShouldBe(1);
+            await writer.DidNotReceive().ImportFromCsvAsync(
+                Arg.Any<IEnumerable<RangeSessionImportRequest>>(),
+                Arg.Any<CancellationToken>());
+        }
+
+        static (GoogleSheetsRangeSessionSyncService Service,
+                InMemoryGoogleSheetsSyncClient Client,
+                IRangeSessionEventWriter Writer) CreateService(
+            IReadOnlyList<GoogleSheetsSyncEventRow> eventRows,
+            GoogleSheetsWorkbook? workbook = null)
+        {
+            InMemoryGoogleSheetsSyncClient client = new(workbook ?? Workbook());
+            return CreateService(eventRows, client);
+        }
+
+        static (GoogleSheetsRangeSessionSyncService Service,
+                InMemoryGoogleSheetsSyncClient Client,
+                IRangeSessionEventWriter Writer) CreateService(
+            IReadOnlyList<GoogleSheetsSyncEventRow> eventRows,
+            InMemoryGoogleSheetsSyncClient client)
+        {
+            IGoogleSheetsRangeSessionExporter exporter = Substitute.For<IGoogleSheetsRangeSessionExporter>();
+            exporter.ExportAsync(Arg.Any<IDocumentSession>(), Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult(Result.Ok(eventRows)));
+            IRangeSessionEventWriter writer = Substitute.For<IRangeSessionEventWriter>();
+            GoogleSheetsRangeSessionSyncService service = new(Substitute.For<IDocumentSession>(),
+                                                               writer,
+                                                               exporter,
+                                                               client,
+                                                               Substitute.For<ILogger>());
+            return (service, client, writer);
+        }
+
+        static GoogleSheetsSyncEventRow EventRow(Guid eventId,
+                                                 DateOnly eventDate,
+                                                 int roundsFired = 20,
+                                                 bool isActive = true,
+                                                 GoogleSheetsSyncEventKind kind = GoogleSheetsSyncEventKind.RangeSession) =>
+            new(eventId,
+                1,
+                eventDate,
+                "Rifle",
+                "North Range",
+                roundsFired,
+                "Match",
+                "Practice",
+                new DateTimeOffset(eventDate.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
+                new DateTimeOffset(eventDate.ToDateTime(TimeOnly.MinValue).AddHours(1), TimeSpan.Zero),
+                isActive,
+                kind);
+
+        static string[] Header() => GoogleSheetsSyncSchema.Headers.ToArray();
+
+        static string[] Row(GoogleSheetsSyncEventRow record) =>
+        [
+            ((MlrbId)record.EventId).ToUlidString(),
+            record.RowId.ToString(CultureInfo.InvariantCulture),
+            record.EventDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            record.FirearmName,
+            record.RangeName,
+            record.RoundsFired.ToString(CultureInfo.InvariantCulture),
+            record.AmmoDescription ?? string.Empty,
+            record.Notes ?? string.Empty,
+            record.Created.ToString("O", CultureInfo.InvariantCulture),
+            record.Modified.ToString("O", CultureInfo.InvariantCulture),
+            record.EventId.ToString("D")
+        ];
+
+        static GoogleSheetsWorkbook Workbook(params GoogleSheetsWorksheet[] worksheets) => new(worksheets);
+
+        static GoogleSheetsWorksheet Sheet(int id, string title, params string[][] rows) =>
+            new(id, title, rows.Select(row => (IReadOnlyList<string>)row).ToArray());
+
+        sealed class InMemoryGoogleSheetsSyncClient(GoogleSheetsWorkbook workbook) : IGoogleSheetsSyncClient
+        {
+            public GoogleSheetsWorkbook CurrentWorkbook { get; } = workbook;
+            public List<IReadOnlyList<GoogleSheetsWorksheetUpdate>> AppliedUpdates { get; } = [];
+
+            public Task<Result<GoogleSheetsWorkbook>> ReadWorkbookAsync(string spreadsheetId,
+                                                                        CancellationToken cancellationToken = default) =>
+                Task.FromResult(Result.Ok(CurrentWorkbook));
+
+            public Task<Result> ApplyUpdatesAsync(string spreadsheetId,
+                                                  IReadOnlyList<GoogleSheetsWorksheetUpdate> updates,
+                                                  CancellationToken cancellationToken = default)
+            {
+                AppliedUpdates.Add(updates);
+                return Task.FromResult(Result.Ok());
+            }
+        }
+    }
+}

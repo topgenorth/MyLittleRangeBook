@@ -8,3 +8,29 @@
 ### Range session storage
 
 The legacy `simple_range_sessions` table is intentionally retained. The application currently uses event streams and Fisher snapshots for range sessions, but the table may contain historical data and is preserved by the schema migration. Do not remove it without first reconciling its data and adding a forward-only migration.
+
+### Sync range sessions with Google Sheets
+
+The CLI can sync range sessions with an existing Google Sheets workbook. Each event year uses a four-digit worksheet tab (for example, `2026`), with the same columns as the CSV export. Missing year tabs are created automatically; non-empty tabs with a different header are left untouched and cause sync to stop.
+
+Before using the command:
+
+1. In the [Google Cloud Console](https://console.cloud.google.com/), select or create a project.
+2. Enable the Google Sheets API for that project. Open **APIs & Services > Library**, search for **Google Sheets API**, and select **Enable**.
+3. Configure the OAuth consent screen in **Google Auth Platform**. Set up the app details under **Branding**. Under **Audience**, choose **External** for a personal Google account (or **Internal** if access is limited to your Google Workspace organization). If the app is in testing, add the Google account you will use to sync under **Test users**.
+4. In **Google Auth Platform > Clients**, select **Create Client**, choose **Desktop app** as the application type, and create the client. Download the JSON file for that client; this is the OAuth client secrets file. See Google's [credential creation guide](https://developers.google.com/workspace/guides/create-credentials) for details.
+5. Keep the downloaded JSON file outside the repository, then configure the workbook URL (or spreadsheet ID) and the file's path:
+
+   ```text
+   mlrb config set google-sheets <workbook-url-or-id> <oauth-client-secrets-file>
+   ```
+
+6. Run the sync command. The first run opens Google sign-in; the refresh token is stored in the operating system's credential store when available. If your OAuth app remains in testing, Google expires test-user authorizations after seven days, so you may need to sign in again; see [Manage app audience](https://support.google.com/cloud/answer/15549945).
+
+   ```text
+   mlrb rangesessions sync-google-sheets
+   ```
+
+The sync checks existing IDs before writing. A matched row whose session data differs from the app stops the whole sync; correct the sheet row to match the app and retry. New sheet rows are imported using the CSV import rules and receive `Id` and `mlrb_event_id` values from the app. Invalid, duplicate-ID, or ambiguous rows are skipped and reported as an incomplete sync. Rows deleted in Sheets do not delete app events and are restored on a later sync; sessions deleted in the app are removed from Sheets. If an event import succeeds but Google cannot save its ID back, retrying may create a duplicate, so review the error before rerunning.
+
+Google sync also includes round-count adjustment events created by negative `RoundsFired` rows; the existing CSV exporter remains limited to range sessions.

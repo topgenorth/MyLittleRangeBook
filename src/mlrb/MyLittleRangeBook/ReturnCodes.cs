@@ -89,5 +89,9 @@
         #endregion
 
         public const int RANGE_SESSION_CSV_FILE_READ_FAILURE = 601;
+
+        public const int RANGE_SESSION_GOOGLE_SHEETS_SYNC_FAILURE = 602;
+        public const int RANGE_SESSION_GOOGLE_SHEETS_SYNC_INCOMPLETE = 603;
+        public const int GOOGLE_SHEETS_NOT_CONFIGURED = 604;
     }
 }

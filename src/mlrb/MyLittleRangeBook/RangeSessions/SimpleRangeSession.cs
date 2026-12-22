@@ -193,7 +193,7 @@ namespace MyLittleRangeBook.RangeSessions
             RoundsFired     = rangeSessionEvent.RoundsFired;
             AmmoDescription = rangeSessionEvent.AmmoDescription;
             Notes           = rangeSessionEvent.Notes;
-            Modified        = DateTimeOffset.UtcNow;
+            Modified        = rangeSessionEvent.OccurredUtc;
             Created         = rangeSessionEvent.EventDate.ToUtcDateTimeOffset();
             IsActive        = true;
             return this;

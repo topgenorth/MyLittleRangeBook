@@ -1,0 +1,3 @@
+# Synchronize with the original Google Sheets workbook
+
+Keep the existing Google Sheets workbook as the user-facing integration point for historical and ongoing range-session data, while making the application’s append-only event streams authoritative after records are imported. A manual CLI sync reconciles the workbook’s year-specific tabs with event-derived records, imports new sheet rows, restores missing active records, and propagates app-side deletions; stable event IDs link records across both systems, and conflicts on matched records stop sync rather than silently choosing a side.

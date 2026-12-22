@@ -24,6 +24,13 @@
         <TrimMode>partial</TrimMode>
     </PropertyGroup>
 
+    <ItemGroup Condition="'$(Configuration)' == 'Release'">
+        <TrimmerRootAssembly Include="Google.Apis" />
+        <TrimmerRootAssembly Include="Google.Apis.Core" />
+        <TrimmerRootAssembly Include="Google.Apis.Auth" />
+        <TrimmerRootAssembly Include="Google.Apis.Sheets.v4" />
+    </ItemGroup>
+
     <ItemGroup>
         <None Update="appsettings.json">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
@@ -44,11 +51,14 @@
         <PackageReference Include="dbup-core" Version="6.1.1" />
         <PackageReference Include="dbup-sqlite" Version="6.0.4" />
         <PackageReference Include="FluentResults" Version="4.0.0" />
+        <PackageReference Include="Google.Apis.Auth" Version="1.79.0" />
+        <PackageReference Include="Google.Apis.Sheets.v4" Version="1.79.0.4353" />
         <PackageReference Include="JetBrains.Annotations" Version="2026.2.0" />
         <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="11.0.0" />
         <PackageReference Include="Microsoft.Extensions.Configuration" Version="11.0.0" />
         <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
         <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.0" />
+        <PackageReference Include="NativeSecrets" Version="1.0.1" />
         <PackageReference Include="Serilog" Version="4.4.0" />
         <PackageReference Include="Serilog.Enrichers.Environment" Version="3.0.1" />
         <PackageReference Include="Serilog.Enrichers.Process" Version="3.0.0" />
