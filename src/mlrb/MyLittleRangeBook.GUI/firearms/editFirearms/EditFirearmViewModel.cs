@@ -1,94 +1,117 @@
-﻿using System.Threading;
+﻿using System.Collections.ObjectModel;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.Input;
+using Fisher;
+using Fisher.Linq;
+using FluentResults;
 using MyLittleRangeBook.Firearms;
-using MyLittleRangeBook.Sqlite;
+using MyLittleRangeBook.RangeSessions;
 using SharedControls.Controls;
 using SharedControls.Services;
 
 namespace MyLittleRangeBook.GUI
 {
-    public partial  class EditFirearmViewModel : ViewModelBase, IDialogParticipant
+    public partial class EditFirearmViewModel : ViewModelBase, IDialogParticipant
     {
         private readonly IDialogService _dialogService;
         private readonly ILogger _logger;
-        private readonly ISqliteHelper _sqliteHelper;
+        private readonly IDocumentSession _session;
+        private readonly IImageAssetStore _imageAssetStore;
 
         public EditFirearmViewModel(FirearmViewModel firearm,
-            Func<IDialogParticipant, IDialogService> dialogServiceFactory,
-            ISqliteHelper sqliteHelper,
-            ILogger logger)
+                                    Func<IDialogParticipant, IDialogService> dialogServiceFactory,
+                                    IDocumentSession session,
+                                    IImageAssetStore imageAssetStore,
+                                    ILogger logger)
         {
             Item = firearm;
             _dialogService = dialogServiceFactory(this);
+            _session = session;
+            _imageAssetStore = imageAssetStore;
             _logger = logger;
-            _sqliteHelper = sqliteHelper;
+            InitialLoadTask = LoadImagesAsync();
         }
-
 
         public FirearmViewModel Item { get; }
+        public ObservableCollection<FirearmImageViewModel> Images { get; } = [];
+        public Task InitialLoadTask { get; }
 
         [RelayCommand]
-        private async Task SaveAsync(CancellationToken cancellationToken)
+        void Close() => _dialogService.ReturnResultFromOverlayDialog(null);
+
+        async Task LoadImagesAsync(CancellationToken cancellationToken = default)
         {
-            Item.Validate();
-            if (Item.HasErrors)
-            {
-                await _dialogService.ShowOverlayDialogAsync<DialogResult>("Validation Error",
-                    "Please correct the errors in the form before saving.", DialogCommands.Ok);
-
-                return;
-            }
-
-            throw new NotImplementedException();
-            /*
-             var f = Item.ToFirearm();
             try
             {
-                await using ScopedSqliteConnection scope =
-                    await _sqliteHelper.GetScopedDatabaseConnectionAsync(cancellationToken);
-                var ctx = new DapperCommandContext(scope, cancellationToken);
-                Result<EntityId> result = await _firearmsDbService.UpsertAsync(ctx, f);
-                if (result.IsSuccess)
+                IReadOnlyList<SimpleRangeSession> sessions = await _session.Query<SimpleRangeSession>()
+                    .ToListAsync(cancellationToken);
+                string firearmNameKey = Firearm.NormalizeName(Item.Name);
+                IEnumerable<SimpleRangeSessionImage> images = sessions
+                    .Where(session => Firearm.NormalizeName(session.FirearmName) == firearmNameKey)
+                    .SelectMany(session => session.Images)
+                    .DistinctBy(image => image.ImageId);
+
+                foreach (SimpleRangeSessionImage image in images)
                 {
-                    _logger.Debug("Firearm {Id} saved RowId: {RowId}", f.Id, result.Value);
-                    _dialogService.ReturnResultFromOverlayDialog(new FirearmViewModel(f));
-                }
-                else
-                {
-                    await _dialogService.ShowOverlayDialogAsync<bool>("Error",
-                        "An error occured while trying to save the firearm.",
-                        DialogCommands.Ok);
+                    Result<byte[]> imageBytesResult = await _imageAssetStore.GetAsync(image.ImageId,
+                        cancellationToken);
+                    if (imageBytesResult.IsFailed)
+                    {
+                        _logger.Error("Could not load firearm image {ImageId}: {Errors}", image.ImageId,
+                                      imageBytesResult.Errors);
+                        continue;
+                    }
+
+                    try
+                    {
+                        using MemoryStream imageStream = new(imageBytesResult.Value);
+                        using Bitmap bitmap = new(imageStream);
+                        Images.Add(new FirearmImageViewModel(image.ImageId,
+                                                             image.OriginalFileName,
+                                                             bitmap.CreateScaledBitmap(new PixelSize(120, 90))));
+                    }
+                    catch (Exception exception)
+                    {
+                        _logger.Error(exception, "Could not decode firearm image {ImageId}.", image.ImageId);
+                    }
                 }
             }
-            catch (Exception ex)
+            catch (OperationCanceledException)
             {
-                _logger.Error(ex, "Failed to save firearm {Id}.", f.Id);
-                await _dialogService.ShowOverlayDialogAsync<bool>("Error",
-                    $"An unexpected error occured while trying to save the firearm: {ex.Message}",
-                    DialogCommands.Ok);
-            }*/
+                throw;
+            }
+            catch (Exception exception)
+            {
+                _logger.Error(exception, "Could not load images for firearm {FirearmName}.", Item.Name);
+            }
         }
 
-        [RelayCommand]
-        private async Task CancelAsync()
+        public async Task<Bitmap?> LoadImageForDisplayAsync(FirearmImageViewModel image,
+                                                            CancellationToken cancellationToken = default)
         {
-            DialogCommand[] commands = [DialogCommands.No, DialogCommands.Yes];
-            var userResponse = await _dialogService.ShowOverlayDialogAsync<DialogResult>(
-                "Cancel editing?",
-                "Do you want to discard your changes?",
-                commands);
-
-            switch (userResponse)
+            Result<byte[]> imageBytesResult = await _imageAssetStore.GetAsync(image.ImageId, cancellationToken);
+            if (imageBytesResult.IsFailed)
             {
-                case DialogResult.Yes:
-                    _dialogService.ReturnResultFromOverlayDialog(null);
+                _logger.Error("Could not load firearm image {ImageId}: {Errors}", image.ImageId,
+                              imageBytesResult.Errors);
+                return null;
+            }
 
-                    break;
-                case DialogResult.No:
-                    break;
-                default:
-                    throw new ArgumentOutOfRangeException();
+            try
+            {
+                using MemoryStream imageStream = new(imageBytesResult.Value);
+                return new Bitmap(imageStream);
+            }
+            catch (Exception exception)
+            {
+                _logger.Error(exception, "Could not decode firearm image {ImageId}.", image.ImageId);
+                return null;
             }
         }
     }

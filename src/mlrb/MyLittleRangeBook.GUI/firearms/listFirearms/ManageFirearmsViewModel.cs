@@ -35,6 +35,7 @@ namespace MyLittleRangeBook.GUI
         readonly Func<IDialogParticipant, IDialogService> _dialogServiceFactory;
         readonly IDocumentSession                         _session;
         readonly IFirearmRoundCountService                _firearmRoundCountService;
+        readonly IImageAssetStore                         _imageAssetStore;
         readonly SourceCache<FirearmViewModel, string>     _firearmViewModelCache = new(x => Firearm.NormalizeName(x.Name));
         readonly ReadOnlyObservableCollection<FirearmViewModel> _firearmViewModels = null!;
 
@@ -43,13 +44,15 @@ namespace MyLittleRangeBook.GUI
         public ManageFirearmsViewModel(Func<IDialogParticipant, IDialogService> dialogServiceFactory,
                                        ILogger                                  logger,
                                        IDocumentSession                         session,
-                                       IFirearmRoundCountService                firearmRoundCountService)
+                                       IFirearmRoundCountService                firearmRoundCountService,
+                                       IImageAssetStore                         imageAssetStore)
         {
             _dialogServiceFactory          = dialogServiceFactory;
             _dialogService                 = dialogServiceFactory(this);
             _logger                        = logger;
             _session                       = session;
             _firearmRoundCountService      = firearmRoundCountService;
+            _imageAssetStore               = imageAssetStore;
 
             WeakReferenceMessenger.Default.Register<UpdateDataMessage<SimpleRangeSession>>(this);
 
@@ -192,20 +195,20 @@ namespace MyLittleRangeBook.GUI
         }
 
         [RelayCommand(CanExecute = nameof(CanEditOrDeleteFirearm))]
-        async Task EditFirearmAsync(FirearmViewModel? firearm)
+        async Task EditFirearmAsync(FirearmViewModel? firearm, CancellationToken cancellationToken = default)
         {
-            if (firearm is null) { }
-
-            // EditFirearmViewModel vm = new(firearm.CloneFirearmViewModel(), _firearmsDbService, _dialogServiceFactory,
-            //                               _sqliteHelper, _logger);
-            // FirearmViewModel? result = await this.ShowOverlayDialogAsync<FirearmViewModel>(
-            //                             "Edit firearm", vm);
-
-
-            /*if (result is not null)
+            if (firearm is null)
             {
-                _firearmViewModelCache.AddOrUpdate(result);
-            }*/
+                return;
+            }
+
+            EditFirearmViewModel viewModel = new(firearm,
+                                                  _dialogServiceFactory,
+                                                  _session,
+                                                  _imageAssetStore,
+                                                  _logger);
+            await viewModel.InitialLoadTask.WaitAsync(cancellationToken);
+            await this.ShowOverlayDialogAsync<FirearmViewModel>("View firearm", viewModel);
         }
 
         [RelayCommand]

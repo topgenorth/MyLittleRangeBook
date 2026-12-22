@@ -28,7 +28,7 @@
                 </MenuItem.Icon>
             </MenuItem>
 
-            <MenuItem Header="View Item"
+            <MenuItem Header="View Firearm"
                       Command="{Binding #Root.((gui:ManageFirearmsViewModel)DataContext).EditFirearmCommand}"
                       CommandParameter="{Binding}">
                 <MenuItem.Icon>
@@ -77,7 +77,7 @@
                         Content="{DynamicResource PhosphorIcons.NotePencilLight}"
                         Command="{Binding EditFirearmCommand}"
                         CommandParameter="{Binding SelectedFirearm}"
-                        ToolTip.Tip="Edit Firearm" />
+                        ToolTip.Tip="View Firearm" />
                 <Button Classes="toolBar"
                         Content="{DynamicResource PhosphorIcons.TrashLight}"
                         Command="{Binding DeleteFirearmCommand}"

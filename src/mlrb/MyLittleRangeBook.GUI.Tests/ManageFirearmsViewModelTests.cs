@@ -4,6 +4,7 @@ using JasperFx.Events.Projections;
 using FluentResults;
 using Microsoft.Data.Sqlite;
 using MyLittleRangeBook.Firearms;
+using MyLittleRangeBook.RangeSessions;
 using NSubstitute;
 using Serilog;
 using SharedControls.Services;
@@ -57,7 +58,8 @@ namespace MyLittleRangeBook.GUI.Tests
                     _ => Substitute.For<IDialogService>(),
                     Substitute.For<ILogger>(),
                     session,
-                    roundCountService);
+                    roundCountService,
+                    Substitute.For<IImageAssetStore>());
 
                 await viewModel.InitialLoadTask;
 
@@ -119,7 +121,8 @@ namespace MyLittleRangeBook.GUI.Tests
                     _ => Substitute.For<IDialogService>(),
                     Substitute.For<ILogger>(),
                     session,
-                    roundCountService);
+                    roundCountService,
+                    Substitute.For<IImageAssetStore>());
                 await viewModel.InitialLoadTask;
 
                 Task loadTask = viewModel.LoadDataCommand.ExecuteAsync(null);
