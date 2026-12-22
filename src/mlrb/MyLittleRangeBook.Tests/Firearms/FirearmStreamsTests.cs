@@ -13,7 +13,7 @@ namespace MyLittleRangeBook.Tests.Firearms
         readonly string _databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-{Guid.NewGuid():N}.db");
         DocumentStore   _store        = null!;
 
-        public async Task InitializeAsync()
+        public async ValueTask InitializeAsync()
         {
             string connectionString = new SqliteConnectionStringBuilder { DataSource = _databasePath, Pooling = false }
                .ToString();
@@ -29,7 +29,7 @@ namespace MyLittleRangeBook.Tests.Firearms
             await _store.ApplyAllConfiguredChangesToDatabaseAsync();
         }
 
-        public async Task DisposeAsync()
+        public async ValueTask DisposeAsync()
         {
             await _store.DisposeAsync();
             SqliteConnection.ClearAllPools();

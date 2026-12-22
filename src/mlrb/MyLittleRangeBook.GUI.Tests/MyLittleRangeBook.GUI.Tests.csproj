@@ -2,6 +2,9 @@
 
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+        <TestingPlatformCommandLineArguments>--coverlet-exclude-assemblies-without-sources MissingAll</TestingPlatformCommandLineArguments>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <IsPackable>false</IsPackable>
@@ -13,14 +16,13 @@
     <ItemGroup>
         <PackageReference Include="Avalonia" Version="12.2.1" />
         <PackageReference Include="Avalonia.Headless.XUnit" Version="12.2.1" />
-        <PackageReference Include="coverlet.collector" Version="10.1.1">
+        <PackageReference Include="coverlet.MTP" Version="10.1.1">
           <PrivateAssets>all</PrivateAssets>
-          <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+          <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive; compile</IncludeAssets>
         </PackageReference>
-        <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
         <PackageReference Include="NSubstitute" Version="6.2.0" />
         <PackageReference Include="Shouldly" Version="4.3.0" />
-        <PackageReference Include="XUnit.v3" Version="4.0.3" />
+        <PackageReference Include="xunit.v3.mtp-v2" Version="3.2.2" />
     </ItemGroup>
 
     <ItemGroup>

@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using FluentResults;
 using Fisher;
 using Fisher.Linq;
-using Avalonia;
+using Avalonia.Headless.XUnit;
 using JasperFx.Events.Projections;
 using Microsoft.Data.Sqlite;
 using MyLittleRangeBook.Firearms;
@@ -21,10 +21,7 @@ namespace MyLittleRangeBook.GUI.Tests
     [Collection("Firearm image association")]
     public sealed class FirearmImageAssociationTests : TestBase
     {
-        static FirearmImageAssociationTests() => AvaloniaGuiTestApplication.BuildAvaloniaApp()
-            .SetupWithoutStarting();
-
-        [Fact]
+        [AvaloniaFact]
         public async Task InitialLoad_DoesNotShowImagesFromHistoricalSessionsUsingFirearmName()
         {
             string databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-gui-{Guid.CreateVersion7():N}.db");
@@ -65,7 +62,7 @@ namespace MyLittleRangeBook.GUI.Tests
             }
         }
 
-        [Fact]
+        [AvaloniaFact]
         public async Task InitialLoad_DoesNotAssociateSessionImagesWithCurrentFirearm()
         {
             string databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-gui-{Guid.CreateVersion7():N}.db");
@@ -133,7 +130,7 @@ namespace MyLittleRangeBook.GUI.Tests
             }
         }
 
-        [Fact]
+        [AvaloniaFact]
         public async Task InitialLoad_LoadsImagesFromSelectedFirearmStreamOnly()
         {
             string databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-gui-{Guid.CreateVersion7():N}.db");
@@ -194,7 +191,7 @@ namespace MyLittleRangeBook.GUI.Tests
             }
         }
 
-        [Fact]
+        [AvaloniaFact]
         public async Task AddImageAsync_AppendsFirearmImageEventAndStoresTheAsset()
         {
             string databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-gui-{Guid.CreateVersion7():N}.db");
@@ -267,7 +264,7 @@ namespace MyLittleRangeBook.GUI.Tests
             }
         }
 
-        [Fact]
+        [AvaloniaFact]
         public async Task SaveCommand_AppendsModificationEventAndUpdatesFirearmSnapshot()
         {
             string databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-gui-{Guid.CreateVersion7():N}.db");

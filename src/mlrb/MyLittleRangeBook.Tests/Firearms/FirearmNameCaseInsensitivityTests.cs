@@ -24,7 +24,7 @@ namespace MyLittleRangeBook.Tests.Firearms
             _connectionString = new SqliteConnectionStringBuilder { DataSource = _databasePath, Pooling = false }
                .ToString();
 
-        public async Task InitializeAsync()
+        public async ValueTask InitializeAsync()
         {
             _store = DocumentStore.For(opts =>
                                        {
@@ -66,7 +66,7 @@ namespace MyLittleRangeBook.Tests.Firearms
                 """);
         }
 
-        public async Task DisposeAsync()
+        public async ValueTask DisposeAsync()
         {
             await _store.DisposeAsync();
             SqliteConnection.ClearAllPools();
