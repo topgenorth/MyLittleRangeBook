@@ -14,6 +14,7 @@ namespace MyLittleRangeBook.GUI
     {
         public FirearmViewModel(FirearmTableRow firearmTableRow)
         {
+            Id = firearmTableRow.Id;
             Name = firearmTableRow.Name;
             RoundsFired = firearmTableRow.RoundsFired;
             Notes = firearmTableRow.Notes;
@@ -23,13 +24,14 @@ namespace MyLittleRangeBook.GUI
 
         public FirearmViewModel(Firearm firearm, int roundsFired)
         {
+            Id = firearm.Id;
             Name = firearm.Name;
             RoundsFired = roundsFired;
             Modified = firearm.Modified;
             Created = firearm.Created;
         }
 
-        [ObservableProperty] [Required] public partial long? Id { get; private set; }
+        [ObservableProperty] [Required] public partial Guid Id { get; private set; }
 
 
         [ObservableProperty] [Required] [NotifyDataErrorInfo] public partial string Name { get; set; }

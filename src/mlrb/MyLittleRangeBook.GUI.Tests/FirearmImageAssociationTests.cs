@@ -1,5 +1,6 @@
 using FluentResults;
 using Fisher;
+using Fisher.Linq;
 using Avalonia;
 using JasperFx.Events.Projections;
 using Microsoft.Data.Sqlite;
@@ -133,11 +134,73 @@ namespace MyLittleRangeBook.GUI.Tests
             }
         }
 
+        [Fact]
+        public async Task SaveCommand_AppendsModificationEventAndUpdatesFirearmSnapshot()
+        {
+            string databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-gui-{Guid.CreateVersion7():N}.db");
+            DocumentStore store = CreateStore(databasePath);
+            Guid firearmId = Guid.CreateVersion7();
+
+            try
+            {
+                await store.ApplyAllConfiguredChangesToDatabaseAsync(TestContext.Current.CancellationToken);
+                await using (IDocumentSession seedSession = store.IdentitySession())
+                {
+                    seedSession.Events.StartStream<Firearm>(firearmId,
+                        new FirearmCreated("Rifle", DateTimeOffset.UtcNow, Guid.CreateVersion7()));
+                    await seedSession.SaveChangesAsync(TestContext.Current.CancellationToken);
+                }
+
+                IImageAssetStore imageAssetStore = CreateImageAssetStore();
+                await using IDocumentSession editSession = store.IdentitySession();
+                Firearm firearm = Assert.Single(await editSession.Query<Firearm>()
+                    .ToListAsync(TestContext.Current.CancellationToken));
+                EditFirearmViewModel viewModel = new(new FirearmViewModel(firearm, 0),
+                    _ => Substitute.For<IDialogService>(),
+                    editSession,
+                    imageAssetStore,
+                    Substitute.For<ILogger>());
+                await viewModel.InitialLoadTask;
+                viewModel.ModificationDescription = "Replaced the sights.";
+
+                await viewModel.SaveCommand.ExecuteAsync(null);
+
+                await using IDocumentSession querySession = store.IdentitySession();
+                Firearm updatedFirearm = Assert.Single(await querySession.Query<Firearm>()
+                    .ToListAsync(TestContext.Current.CancellationToken));
+                IReadOnlyList<JasperFx.Events.IEvent> events = await querySession.Events.FetchStreamAsync(
+                    firearmId,
+                    token: TestContext.Current.CancellationToken);
+
+                Assert.Equal(2, events.Count);
+                Assert.Equal("Rifle", updatedFirearm.Name);
+                Assert.Equal(viewModel.Item.Modified, updatedFirearm.Modified);
+                Assert.Equal($"Firearm modified:  {Environment.NewLine}Replaced the sights.",
+                    Assert.Single(updatedFirearm.Notes).Content);
+                Assert.Equal(updatedFirearm.Modified, updatedFirearm.Notes[0].ModifiedUtc);
+                Assert.NotEqual(Guid.Empty, updatedFirearm.CorrelationId);
+                Assert.Equal(updatedFirearm.CorrelationId, updatedFirearm.CausationId);
+            }
+            finally
+            {
+                await store.DisposeAsync();
+                SqliteConnection.ClearAllPools();
+                if (File.Exists(databasePath))
+                {
+                    File.Delete(databasePath);
+                }
+            }
+        }
+
         static DocumentStore CreateStore(string databasePath) => DocumentStore.For(options =>
         {
             options.Connection($"Data Source={databasePath};Pooling=False");
             options.Schema.For<SimpleRangeSession>().UseNumericRevisions();
             options.Projections.Snapshot<SimpleRangeSession>(SnapshotLifecycle.Inline);
+            options.Schema.For<Firearm>()
+                .UniqueIndex(firearm => firearm.NameKey)
+                .UseNumericRevisions();
+            options.Projections.Snapshot<Firearm>(SnapshotLifecycle.Inline);
         });
 
         static void AddSessionWithImage(IDocumentSession session,

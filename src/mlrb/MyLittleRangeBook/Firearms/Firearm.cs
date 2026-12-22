@@ -95,7 +95,10 @@ namespace MyLittleRangeBook.Firearms
             StringBuilder sbModified = new StringBuilder("Firearm modified:  ")
                                       .AppendLine()
                                       .Append(e.Description);
-            AppendTextAsNote(sbModified.ToString());
+            AppendTextAsNote(sbModified.ToString(), e.OccurredUtc);
+            Modified      = e.OccurredUtc;
+            CorrelationId = e.CorrelationId;
+            CausationId   = e.CausationId;
         }
 
         public void Apply(FirearmNoteAdded e) => AppendTextAsNote(e.Text);
@@ -116,14 +119,21 @@ namespace MyLittleRangeBook.Firearms
         ///     Internal helper method to append the text the Notes property of the aggregate.
         /// </summary>
         /// <param name="text"></param>
-        void AppendTextAsNote(string? text)
+        void AppendTextAsNote(string? text, DateTimeOffset? occurredUtc = null)
         {
             if (string.IsNullOrWhiteSpace(text))
             {
                 return;
             }
 
-            Note note = new() { Content = text.Trim(), NoteType = "firearm" };
+            DateTimeOffset timestamp = occurredUtc ?? DateTimeOffset.UtcNow;
+            Note note = new()
+            {
+                Content = text.Trim(),
+                NoteType = "firearm",
+                CreatedUtc = timestamp,
+                ModifiedUtc = timestamp
+            };
             Notes.Add(note);
         }
 

@@ -6,10 +6,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Media.Imaging;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Fisher;
 using Fisher.Linq;
 using FluentResults;
+using JasperFx.Events;
 using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.RangeSessions;
 using SharedControls.Controls;
@@ -42,8 +44,62 @@ namespace MyLittleRangeBook.GUI
         public ObservableCollection<FirearmImageViewModel> Images { get; } = [];
         public Task InitialLoadTask { get; }
 
+        [ObservableProperty]
+        public partial string ModificationDescription { get; set; } = string.Empty;
+
         [RelayCommand]
-        void Close() => _dialogService.ReturnResultFromOverlayDialog(null);
+        void Cancel() => _dialogService.ReturnResultFromOverlayDialog(null);
+
+        [RelayCommand]
+        async Task SaveAsync(CancellationToken cancellationToken = default)
+        {
+            string description = ModificationDescription.Trim();
+            if (string.IsNullOrWhiteSpace(description))
+            {
+                await _dialogService.ShowOverlayDialogAsync<DialogResult>(
+                    "Validation Error",
+                    "Describe the changes before saving.",
+                    DialogCommands.Ok);
+                return;
+            }
+
+            if (Item.Id == Guid.Empty)
+            {
+                await _dialogService.ShowOverlayDialogAsync<DialogResult>(
+                    "Error",
+                    "The firearm could not be saved because its event stream was not found.",
+                    DialogCommands.Ok);
+                return;
+            }
+
+            try
+            {
+                Guid commandId = Guid.CreateVersion7();
+                DateTimeOffset occurredUtc = DateTimeOffset.UtcNow;
+                FirearmModified firearmModified = new(Item.Name,
+                                                       description,
+                                                       occurredUtc,
+                                                       commandId,
+                                                       commandId);
+                _session.Events.Append(Item.Id, firearmModified);
+                await _session.SaveChangesAsync(cancellationToken);
+
+                Item.Modified = occurredUtc;
+                _dialogService.ReturnResultFromOverlayDialog(Item);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                _logger.Error(exception, "Could not save changes to firearm {FirearmId}.", Item.Id);
+                await _dialogService.ShowOverlayDialogAsync<DialogResult>(
+                    "Error",
+                    $"An error occurred while saving the firearm: {exception.Message}",
+                    DialogCommands.Ok);
+            }
+        }
 
         async Task LoadImagesAsync(CancellationToken cancellationToken = default)
         {

@@ -208,7 +208,12 @@ namespace MyLittleRangeBook.GUI
                                                   _imageAssetStore,
                                                   _logger);
             await viewModel.InitialLoadTask.WaitAsync(cancellationToken);
-            await this.ShowOverlayDialogAsync<FirearmViewModel>("View firearm", viewModel);
+            FirearmViewModel? result = await this.ShowOverlayDialogAsync<FirearmViewModel>("Edit Firearm", viewModel);
+            if (result is not null)
+            {
+                _firearmViewModelCache.AddOrUpdate(result);
+                SelectedFirearm = result;
+            }
         }
 
         [RelayCommand]

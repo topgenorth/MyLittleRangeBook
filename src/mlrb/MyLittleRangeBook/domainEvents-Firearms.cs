@@ -125,7 +125,9 @@ namespace MyLittleRangeBook
     public record struct FirearmModified(
         [property: NaturalKey] string FirearmName,
         string                        Description,
-        DateTimeOffset                OccurredUtc);
+        DateTimeOffset                OccurredUtc,
+        Guid                          CorrelationId = default,
+        Guid                          CausationId = default);
 
     /// <summary>
     ///     Represents an event indicating that a note has been added to a firearm within the domain.

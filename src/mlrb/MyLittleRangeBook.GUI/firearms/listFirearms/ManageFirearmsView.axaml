@@ -28,7 +28,7 @@
                 </MenuItem.Icon>
             </MenuItem>
 
-            <MenuItem Header="View Firearm"
+            <MenuItem Header="Edit Firearm"
                       Command="{Binding #Root.((gui:ManageFirearmsViewModel)DataContext).EditFirearmCommand}"
                       CommandParameter="{Binding}">
                 <MenuItem.Icon>
@@ -77,7 +77,7 @@
                         Content="{DynamicResource PhosphorIcons.NotePencilLight}"
                         Command="{Binding EditFirearmCommand}"
                         CommandParameter="{Binding SelectedFirearm}"
-                        ToolTip.Tip="View Firearm" />
+                        ToolTip.Tip="Edit Firearm" />
                 <Button Classes="toolBar"
                         Content="{DynamicResource PhosphorIcons.TrashLight}"
                         Command="{Binding DeleteFirearmCommand}"
@@ -135,7 +135,8 @@
             <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="gui:FirearmViewModel">
                     <Grid ColumnDefinitions="*, Auto"
-                          ColumnSpacing="10">
+                          ColumnSpacing="10"
+                          DoubleTapped="Firearm_OnDoubleTapped">
 
                         <!-- Left Column: Name and Round Count -->
                         <Grid Grid.Column="0"
