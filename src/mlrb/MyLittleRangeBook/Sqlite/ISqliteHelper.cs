@@ -64,8 +64,10 @@ namespace MyLittleRangeBook.Sqlite
         /// <returns>
         /// A task representing the asynchronous operation.
         /// </returns>
-        Task CheckpointWalAsync(SqliteConnection connection);
+        Task CheckpointWalAsync(SqliteConnection connection, CancellationToken cancellationToken = default);
 
-        Task VacuumAync(SqliteConnection connection);
+        Task VacuumAync(SqliteConnection connection, CancellationToken cancellationToken = default);
+
+        Task<Result> MaintainDatabaseAsync(CancellationToken cancellationToken = default);
     }
 }

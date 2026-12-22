@@ -175,21 +175,52 @@ namespace MyLittleRangeBook.Sqlite
             return rows.AsList();
         }
 
-        public async Task CheckpointWalAsync(SqliteConnection connection)
+        public async Task CheckpointWalAsync(SqliteConnection connection, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(connection);
 
-            await connection.ExecuteAsync("PRAGMA wal_checkpoint(TRUNCATE);");
+            await connection.ExecuteAsync(new CommandDefinition("PRAGMA wal_checkpoint(TRUNCATE);",
+                cancellationToken: cancellationToken));
         }
 
-        public async Task VacuumAync(SqliteConnection connection)
+        public async Task VacuumAync(SqliteConnection connection, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(connection);
             // VACUUM must run outside an explicit transaction.
             await using (SqliteCommand vacuum = connection.CreateCommand())
             {
                 vacuum.CommandText = "VACUUM;";
-                vacuum.ExecuteNonQuery();
+                await vacuum.ExecuteNonQueryAsync(cancellationToken);
+            }
+        }
+
+        public async Task<Result> MaintainDatabaseAsync(CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                await using ScopedSqliteConnection scope =
+                    await GetScopedDatabaseConnectionAsync(cancellationToken).ConfigureAwait(false);
+
+                await CheckpointWalAsync(scope.Connection, cancellationToken).ConfigureAwait(false);
+                await VacuumAync(scope.Connection, cancellationToken).ConfigureAwait(false);
+
+                await using SqliteCommand command = scope.Connection.CreateCommand();
+                command.CommandText = "REINDEX;";
+                await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+
+                command.CommandText = "ANALYZE;";
+                await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+
+                return Result.Ok();
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                _logger.Error(exception, "Failed to maintain SQLite database.");
+                return Result.Fail(new Error("Failed to maintain SQLite database.").CausedBy(exception));
             }
         }
 

@@ -1,10 +1,17 @@
 ﻿using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Avalonia.Styling;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using FluentResults;
 using JetBrains.Annotations;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using MyLittleRangeBook;
 using MyLittleRangeBook.GUI.Properties;
+using MyLittleRangeBook.Sqlite;
 using SharedControls.Services;
 
 namespace MyLittleRangeBook.GUI
@@ -13,13 +20,15 @@ namespace MyLittleRangeBook.GUI
     ///     ViewModel responsible for managing application settings and data operations.
     ///     Handles theme switching, data import/export, and database management.
     /// </summary>
-    public class SettingsViewModel : ViewModelBase, IDialogParticipant
+    public partial class SettingsViewModel : ViewModelBase, IDialogParticipant
     {
         readonly IConfiguration _config;
+        readonly ISqliteHelper _sqliteHelper;
 
-        public SettingsViewModel(IConfiguration config)
+        public SettingsViewModel(IConfiguration config, ISqliteHelper sqliteHelper)
         {
             _config       = config;
+            _sqliteHelper = sqliteHelper;
         }
 
         /// <summary>
@@ -40,6 +49,19 @@ namespace MyLittleRangeBook.GUI
         }
 
         public string FullPathToDatabase => Path.GetFullPath(PathToDatabase);
+
+        [ObservableProperty]
+        public partial string? MaintenanceStatus { get; set; }
+
+        [RelayCommand]
+        async Task MaintainDatabaseAsync(CancellationToken cancellationToken)
+        {
+            MaintenanceStatus = "Maintaining database...";
+            Result result = await _sqliteHelper.MaintainDatabaseAsync(cancellationToken);
+            MaintenanceStatus = result.IsSuccess
+                ? "Database vacuumed, indexes rebuilt, and statistics updated."
+                : string.Join("; ", result.Errors.Select(error => error.Message));
+        }
 
         public string PathToAssets
         {

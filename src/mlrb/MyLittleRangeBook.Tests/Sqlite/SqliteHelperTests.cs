@@ -1,4 +1,5 @@
 ﻿using System.Text.Json.Nodes;
+using Dapper;
 using FluentResults;
 using Microsoft.Data.Sqlite;
 
@@ -60,6 +61,54 @@ namespace MyLittleRangeBook.Sqlite
             Result<bool> result = await helper.ApplyDbupMigrationsAsync();
 
             result.IsSuccess.ShouldBeTrue();
+        }
+
+        [Fact]
+        public async Task MaintainDatabase_VacuumsRebuildsIndexesAndAnalyzes()
+        {
+            string databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-maintenance-{Guid.NewGuid():N}.db");
+            SqliteHelper helper = new(_logger, $"Data Source={databasePath};Pooling=False");
+
+            try
+            {
+                await using (ScopedSqliteConnection scope =
+                             await helper.GetScopedDatabaseConnectionAsync(TestContext.Current.CancellationToken))
+                {
+                    CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+                    await scope.Connection.ExecuteAsync(new CommandDefinition(
+                        "CREATE TABLE MaintenanceTest (Id INTEGER PRIMARY KEY, Value TEXT);",
+                        cancellationToken: cancellationToken));
+                    await scope.Connection.ExecuteAsync(new CommandDefinition(
+                        "CREATE INDEX IX_MaintenanceTest_Value ON MaintenanceTest (Value);",
+                        cancellationToken: cancellationToken));
+                    await scope.Connection.ExecuteAsync(new CommandDefinition(
+                        "INSERT INTO MaintenanceTest (Value) VALUES ('value');",
+                        cancellationToken: cancellationToken));
+                }
+
+                Result result = await helper.MaintainDatabaseAsync(TestContext.Current.CancellationToken);
+
+                result.IsSuccess.ShouldBeTrue(string.Join("; ", result.Errors.Select(error => error.Message)));
+                await using ScopedSqliteConnection verificationScope =
+                    await helper.GetScopedDatabaseConnectionAsync(TestContext.Current.CancellationToken);
+                string integrityCheck = await verificationScope.Connection.QuerySingleAsync<string>(
+                    new CommandDefinition("PRAGMA integrity_check;",
+                        cancellationToken: TestContext.Current.CancellationToken));
+                int analyzedIndexes = await verificationScope.Connection.ExecuteScalarAsync<int>(
+                    new CommandDefinition("SELECT COUNT(*) FROM sqlite_stat1 WHERE tbl = 'MaintenanceTest';",
+                        cancellationToken: TestContext.Current.CancellationToken));
+
+                integrityCheck.ShouldBe("ok");
+                analyzedIndexes.ShouldBeGreaterThan(0);
+            }
+            finally
+            {
+                SqliteConnection.ClearAllPools();
+                if (File.Exists(databasePath))
+                {
+                    File.Delete(databasePath);
+                }
+            }
         }
 
         [Theory(Skip="Switching to Fisher, might not be needed")]

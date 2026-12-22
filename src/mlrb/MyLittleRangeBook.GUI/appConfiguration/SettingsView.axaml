@@ -30,6 +30,12 @@
                 <TextBox Text="{Binding PathToAssets}" />
             </controls:LabeledControl>
 
+            <TextBlock Classes="h1" Text="Database" />
+            <Button Content="Vacuum database, rebuild indexes, and analyze"
+                    Command="{Binding MaintainDatabaseCommand}"
+                    HorizontalAlignment="Left" />
+            <TextBlock Text="{Binding MaintenanceStatus}" TextWrapping="Wrap" />
+
             <TextBlock Classes="h1" Text="Appearance" />
 
             <!-- Selects the AppTheme -->
