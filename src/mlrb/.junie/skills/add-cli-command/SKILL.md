@@ -1,6 +1,6 @@
 ---
 name: add-cli-command
-description: Add a new ConsoleAppFramework CLI command for MyLittleRangeBook using async patterns, Spectre.Console output, and DI.
+description: Add or modify a ConsoleAppFramework CLI command for MyLittleRangeBook using async patterns, Spectre.Console output, and DI.
 ---
 
 # Purpose
@@ -28,6 +28,10 @@ Use this skill when asked to add or modify a CLI command in MyLittleRangeBook.
 9. Add or update tests where the repo pattern suggests.
 10. Keep changes minimal and consistent with existing naming.
 11. Spectre.Console commands return an integer value for any issues.  Update the file ReturnCodes.cs with a descriptive constant for the integer.
+
+## Command logging
+
+Follow [`cli-command-logging`](../cli-command-logging/SKILL.md) for command start and completion logs and exception handling.
 
 # Output expectations
 - Show files to add/change.

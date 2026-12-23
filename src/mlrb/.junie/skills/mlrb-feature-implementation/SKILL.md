@@ -74,6 +74,7 @@ When implementing CLI features:
 - Use Spectre.Console output conventions already present in the repo.
 - Reuse existing printers such as range session, firearms, and table printers when possible.
 - Return meaningful success/failure results instead of throwing for expected user errors.
+- For command start/completion logging and exception handling, follow [`cli-command-logging`](../cli-command-logging/SKILL.md).
 
 ### Data access rules
 
