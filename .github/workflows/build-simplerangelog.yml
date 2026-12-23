@@ -117,6 +117,11 @@ jobs:
             -p:IncludeNativeLibrariesForSelfExtract=true \
             -o "../../out/${{ matrix.platform }}/MyLittleRangeBook-GUI"
 
+      - name: Remove environment-specific appsettings files
+        shell: bash
+        run: |
+          find out -type f -name 'appsettings.*.json' -delete
+
       - name: Archive Windows release assets
         if: steps.compute-version.outputs.is_release == 'true' && matrix.platform == 'windows'
         shell: pwsh
