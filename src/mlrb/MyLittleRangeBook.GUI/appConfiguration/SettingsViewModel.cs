@@ -1,6 +1,8 @@
 ﻿using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Globalization;
+using System.Security;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
@@ -28,13 +30,23 @@ namespace MyLittleRangeBook.GUI
         readonly IConfiguration _config;
         readonly ISqliteHelper _sqliteHelper;
         readonly IGitHubGuiReleaseUpdater _releaseUpdater;
+        readonly IAppSettingsConfigurationWriter _settingsWriter;
+        string _pathToDatabase;
+        string? _logsDirectory;
 
         public SettingsViewModel(IConfiguration config, ISqliteHelper sqliteHelper,
-                                 IGitHubGuiReleaseUpdater releaseUpdater)
+                                 IGitHubGuiReleaseUpdater releaseUpdater,
+                                 IAppSettingsConfigurationWriter settingsWriter)
         {
             _config         = config;
             _sqliteHelper   = sqliteHelper;
             _releaseUpdater = releaseUpdater;
+            _settingsWriter = settingsWriter;
+
+            string connectionString = _config.GetConnectionString("SqliteConnection") ?? string.Empty;
+            _pathToDatabase = new SqliteConnectionStringBuilder(connectionString).DataSource;
+            _logsDirectory = Path.GetDirectoryName(_config["Serilog:WriteTo:2:Args:path"] ?? string.Empty)
+                             ?? "UNKNOWN";
         }
 
         /// <summary>
@@ -46,15 +58,59 @@ namespace MyLittleRangeBook.GUI
 
         public string PathToDatabase
         {
-            get
+            get => _pathToDatabase;
+            set
             {
-                string                        s = _config.GetConnectionString("SqliteConnection") ?? "";
-                SqliteConnectionStringBuilder b = new(s);
-                return b.DataSource;
+                if (!SetProperty(ref _pathToDatabase, value))
+                {
+                    return;
+                }
+
+                OnPropertyChanged(nameof(FullPathToDatabase));
+                OnPropertyChanged(nameof(PathToAssets));
+                OnPropertyChanged(nameof(DatabaseSize));
+                _ = SaveDatabasePathAsync(value);
+            }
+        }
+
+        public string? LogsDirectory
+        {
+            get => _logsDirectory;
+            set
+            {
+                if (!SetProperty(ref _logsDirectory, value))
+                {
+                    return;
+                }
+
+                MlrbAppSettings.Default.LogsDirectory = value;
+                _ = SaveLogsDirectoryAsync(value);
             }
         }
 
         public string FullPathToDatabase => Path.GetFullPath(PathToDatabase);
+
+        public string DatabaseSize
+        {
+            get
+            {
+                if (string.IsNullOrWhiteSpace(PathToDatabase))
+                {
+                    return "Not found";
+                }
+
+                try
+                {
+                    FileInfo databaseFile = new(PathToDatabase);
+                    return databaseFile.Exists ? FormatFileSize(databaseFile.Length) : "Not found";
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or
+                                           NotSupportedException or SecurityException)
+                {
+                    return "Unavailable";
+                }
+            }
+        }
 
         [ObservableProperty]
         public partial string? MaintenanceStatus { get; set; }
@@ -64,6 +120,9 @@ namespace MyLittleRangeBook.GUI
 
         [ObservableProperty]
         public partial string? LogsFolderStatus { get; set; }
+
+        [ObservableProperty]
+        public partial string? SettingsStatus { get; set; }
 
         [RelayCommand]
         void OpenLogsFolder(string? logsDirectory)
@@ -93,6 +152,35 @@ namespace MyLittleRangeBook.GUI
             catch (Exception ex)
             {
                 LogsFolderStatus = $"Could not open logs folder: {ex.Message}";
+            }
+        }
+
+        async Task SaveDatabasePathAsync(string databasePath)
+        {
+            await SaveSettingsAsync(() => _settingsWriter.SaveDatabasePathAsync(databasePath));
+        }
+
+        async Task SaveLogsDirectoryAsync(string? logsDirectory)
+        {
+            if (string.IsNullOrWhiteSpace(logsDirectory))
+            {
+                SettingsStatus = "The logs directory cannot be empty.";
+                return;
+            }
+
+            await SaveSettingsAsync(() => _settingsWriter.SaveLogsDirectoryAsync(logsDirectory));
+        }
+
+        async Task SaveSettingsAsync(Func<Task> saveSettings)
+        {
+            try
+            {
+                await saveSettings();
+                SettingsStatus = "Settings saved. Restart the application to use the new paths.";
+            }
+            catch (Exception ex)
+            {
+                SettingsStatus = $"Could not save settings: {ex.Message}";
             }
         }
 
@@ -128,6 +216,31 @@ namespace MyLittleRangeBook.GUI
             MaintenanceStatus = result.IsSuccess
                 ? "Database vacuumed, indexes rebuilt, and statistics updated."
                 : string.Join("; ", result.Errors.Select(error => error.Message));
+            OnPropertyChanged(nameof(DatabaseSize));
+        }
+
+        static string FormatFileSize(long sizeInBytes)
+        {
+            string[] units = ["B", "KB", "MB", "GB", "TB", "PB", "EB"];
+            double size = sizeInBytes;
+            int unitIndex = 0;
+
+            while (size >= 1024 && unitIndex < units.Length - 1)
+            {
+                size /= 1024;
+                unitIndex++;
+            }
+
+            if (unitIndex > 0 && Math.Round(size, 1, MidpointRounding.AwayFromZero) >= 1024 &&
+                unitIndex < units.Length - 1)
+            {
+                size /= 1024;
+                unitIndex++;
+            }
+
+            return unitIndex == 0
+                ? $"{sizeInBytes}{units[unitIndex]}"
+                : $"{size.ToString("0.#", CultureInfo.InvariantCulture)}{units[unitIndex]}";
         }
 
         public string PathToAssets

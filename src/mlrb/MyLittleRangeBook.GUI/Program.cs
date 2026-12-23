@@ -81,6 +81,8 @@ namespace MyLittleRangeBook.GUI
             Trace.Listeners.Add(new SerilogTraceListener.SerilogTraceListener());
 
             services.AddSingleton<IConfiguration>(configuration);
+            services.AddSingleton<IAppSettingsConfigurationWriter>(serviceProvider =>
+                new AppSettingsConfigurationWriter(serviceProvider.GetRequiredService<IConfiguration>()));
             services.AddSingleton(new HttpClient());
             services.AddSingleton<IGuiUpdateLauncher, GuiUpdateLauncher>();
             services.AddSingleton<IGitHubGuiReleaseUpdater, GitHubGuiReleaseUpdater>();
