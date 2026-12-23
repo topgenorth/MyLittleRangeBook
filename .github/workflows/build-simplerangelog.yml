@@ -38,13 +38,25 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 10.0.x
+          global-json-file: src/mlrb/global.json
+
+      - name: Verify .NET SDK
+        shell: bash
+        working-directory: src/mlrb
+        run: |
+          SDK_VERSION="$(dotnet --version)"
+          echo "Using .NET SDK $SDK_VERSION"
+          if [[ "$SDK_VERSION" != 10.* ]]; then
+            echo "Expected a .NET 10 SDK, but found $SDK_VERSION." >&2
+            exit 1
+          fi
 
       - name: Compute version metadata
         id: compute-version
         shell: bash
+        working-directory: src/mlrb
         run: |
-          VERSION_OUTPUT="$(dotnet msbuild src/mlrb/MyLittleRangeBook.CLI/MyLittleRangeBook.CLI.csproj \
+          VERSION_OUTPUT="$(dotnet msbuild MyLittleRangeBook.CLI/MyLittleRangeBook.CLI.csproj \
             -target:MlrbPrintVersion \
             -nologo \
             -v:minimal)"
@@ -63,42 +75,47 @@ jobs:
 
       - name: Restore CLI
         shell: bash
+        working-directory: src/mlrb
         run: |
-          dotnet restore src/mlrb/MyLittleRangeBook.CLI/MyLittleRangeBook.CLI.csproj \
+          dotnet restore MyLittleRangeBook.CLI/MyLittleRangeBook.CLI.csproj \
             -r "${{ matrix.rid }}"
 
       - name: Run tests
         shell: bash
+        working-directory: src/mlrb
         run: |
-          dotnet test --project src/mlrb/MyLittleRangeBook.Tests/MyLittleRangeBook.Tests.csproj -c Release
+          dotnet test --project MyLittleRangeBook.Tests/MyLittleRangeBook.Tests.csproj -c Release
 
       - name: Publish CLI
         shell: bash
+        working-directory: src/mlrb
         run: |
-          dotnet publish src/mlrb/MyLittleRangeBook.CLI/MyLittleRangeBook.CLI.csproj \
+          dotnet publish MyLittleRangeBook.CLI/MyLittleRangeBook.CLI.csproj \
             -c Release \
             -r "${{ matrix.rid }}" \
             --self-contained true \
             -p:PublishSingleFile=true \
             -p:IncludeNativeLibrariesForSelfExtract=true \
-            -o "./out/${{ matrix.platform }}/MyLittleRangeBook-CLI"
+            -o "../../out/${{ matrix.platform }}/MyLittleRangeBook-CLI"
 
       - name: Restore GUI
         shell: bash
+        working-directory: src/mlrb
         run: |
-          dotnet restore src/mlrb/MyLittleRangeBook.GUI/MyLittleRangeBook.GUI.csproj \
+          dotnet restore MyLittleRangeBook.GUI/MyLittleRangeBook.GUI.csproj \
             -r "${{ matrix.rid }}"
 
       - name: Publish GUI
         shell: bash
+        working-directory: src/mlrb
         run: |
-          dotnet publish src/mlrb/MyLittleRangeBook.GUI/MyLittleRangeBook.GUI.csproj \
+          dotnet publish MyLittleRangeBook.GUI/MyLittleRangeBook.GUI.csproj \
             -c Release \
             -r "${{ matrix.rid }}" \
             --self-contained true \
             -p:PublishSingleFile=true \
             -p:IncludeNativeLibrariesForSelfExtract=true \
-            -o "./out/${{ matrix.platform }}/MyLittleRangeBook-GUI"
+            -o "../../out/${{ matrix.platform }}/MyLittleRangeBook-GUI"
 
       - name: Archive Windows release assets
         if: steps.compute-version.outputs.is_release == 'true' && matrix.platform == 'windows'
