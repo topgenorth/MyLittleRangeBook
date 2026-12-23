@@ -8,8 +8,9 @@ using System.Text.RegularExpressions;
 
 namespace MyLittleRangeBook
 {
-    public sealed class GitHubReleaseArchiveDownloader(HttpClient httpClient)
+    public sealed class GitHubReleaseArchiveDownloader(HttpClient httpClient, ILogger? logger = null)
     {
+        readonly ILogger? _logger = logger;
         const string ReleaseApiUrl = "https://api.github.com/repos/topgenorth/MyLittleRangeBook/releases/latest";
         static readonly Regex StableTagPattern = new(
             @"^v(?<major>0|[1-9][0-9]*)\.(?<minor>0|[1-9][0-9]*)\.(?<patch>0|[1-9][0-9]*)$",
@@ -21,7 +22,9 @@ namespace MyLittleRangeBook
             ArgumentNullException.ThrowIfNull(httpClient);
             ArgumentException.ThrowIfNullOrWhiteSpace(downloadDirectory);
 
+            _logger?.Information("Checking for the latest stable GitHub Release");
             GitHubRelease release = await GetLatestStableReleaseAsync(cancellationToken).ConfigureAwait(false);
+            _logger?.Information("Found latest stable GitHub Release {ReleaseTag}", release.TagName);
             GitHubReleaseAsset[] releaseAssets = release.Assets
                 ?? throw new InvalidDataException("GitHub did not return release assets.");
             string archiveName = FindCliArchiveAssetName(release.TagName!, platform,
@@ -30,6 +33,7 @@ namespace MyLittleRangeBook
                 ?? throw new InvalidDataException($"The latest stable GitHub Release is missing {archiveName}.");
             GitHubReleaseAsset checksumAsset = releaseAssets.SingleOrDefault(asset => asset.Name == "SHA256SUMS.txt")
                 ?? throw new InvalidDataException("The latest stable GitHub Release is missing SHA256SUMS.txt.");
+            _logger?.Information("Selected CLI release archive {ArchiveName} for {Platform}", archiveName, platform);
 
             Directory.CreateDirectory(downloadDirectory);
             string archivePath = Path.Combine(downloadDirectory, archiveName);
@@ -49,6 +53,7 @@ namespace MyLittleRangeBook
                 throw new InvalidDataException($"SHA-256 checksum verification failed for {archiveName}.");
             }
 
+            _logger?.Information("Verified SHA-256 checksum for CLI release archive {ArchiveName}", archiveName);
             return archivePath;
         }
 
@@ -61,6 +66,8 @@ namespace MyLittleRangeBook
                .ConfigureAwait(false);
             string executablePath = await ExtractExecutableAsync(archivePath, downloadDirectory, executableName,
                                                                   cancellationToken).ConfigureAwait(false);
+            _logger?.Information("Extracted CLI executable {ExecutableName} from the verified release archive",
+                                 executableName);
             string? destinationDirectory = Path.GetDirectoryName(destinationPath);
             if (string.IsNullOrWhiteSpace(destinationDirectory))
             {
@@ -94,6 +101,8 @@ namespace MyLittleRangeBook
                                      UnixFileMode.GroupRead | UnixFileMode.GroupExecute |
                                      UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
             }
+
+            _logger?.Information("Installed CLI executable at {DestinationPath}", destinationPath);
         }
 
         public static string FindCliArchiveAssetName(string releaseTag, OSPlatform platform,
@@ -270,6 +279,7 @@ namespace MyLittleRangeBook
             await using FileStream destination = new(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None,
                                                       81920, FileOptions.Asynchronous);
             await source.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
+            _logger?.Information("Downloaded GitHub Release asset {AssetName}", asset.Name);
         }
 
         static async Task<string?> FindExpectedChecksumAsync(string checksumPath, string archiveName,

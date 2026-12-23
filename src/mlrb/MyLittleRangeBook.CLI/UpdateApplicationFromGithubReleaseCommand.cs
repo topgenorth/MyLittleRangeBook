@@ -24,6 +24,7 @@ namespace MyLittleRangeBook
         public async Task<int> UpdateAsync(CancellationToken ct = default)
         {
             CliDisplay.PrintCommandHeader("Update MyLittleRangeBook from GitHub Release");
+            Logger.Information("Starting CLI update from the latest stable GitHub Release");
 
             OSPlatform platform;
             string destinationDir;
@@ -58,18 +59,20 @@ namespace MyLittleRangeBook
             string destinationPath = Path.Combine(destinationDir, executableName);
             string tempRoot = Path.Combine(Path.GetTempPath(), "mlrb-cli-install", Guid.NewGuid().ToString("N"));
             string downloadDir = Path.Combine(tempRoot, "download");
+            Logger.Information("Updating CLI for platform {Platform} to {DestinationPath}", platform, destinationPath);
             try
             {
                 Directory.CreateDirectory(downloadDir);
                 CliDisplay.PrintInfo($"Installing to {destinationPath}...");
                 CliDisplay.PrintInfo("Finding and verifying the latest stable GitHub Release archive...");
                 using HttpClient httpClient = new();
-                GitHubReleaseArchiveDownloader downloader = new(httpClient);
+                GitHubReleaseArchiveDownloader downloader = new(httpClient, Logger);
                 await downloader.InstallLatestCliExecutableAsync(
                     platform, executableName, downloadDir, destinationPath,
                     (ex, oldPath) => Logger.Warning(ex,
                         "Failed to move existing executable to {oldPath}. Attempting direct overwrite.", oldPath), ct)
                     .ConfigureAwait(false);
+                Logger.Information("CLI executable installed at {DestinationPath}", destinationPath);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -93,6 +96,7 @@ namespace MyLittleRangeBook
             }
 
             CliDisplay.PrintInfo("Migrating database and running maintenance tasks...");
+            Logger.Information("Starting post-update database maintenance");
 
             // Run post-update tasks using the newly installed executable
             await RunProcessAsync(destinationPath, "db migrate", ct, true).ConfigureAwait(false);
@@ -101,6 +105,7 @@ namespace MyLittleRangeBook
             await RunProcessAsync(destinationPath, "db maintenance", ct, true).ConfigureAwait(false);
 
             CliDisplay.PrintSuccess($"Installed {executableName} to: {destinationPath}");
+            Logger.Information("CLI update completed for {DestinationPath}", destinationPath);
             return ReturnCodes.SUCCESS;
         }
 
@@ -150,11 +155,22 @@ namespace MyLittleRangeBook
 
             try
             {
+                Logger.Information("Running post-update command {Arguments}", arguments);
                 process.Start();
                 process.BeginOutputReadLine();
                 process.BeginErrorReadLine();
 
                 await process.WaitForExitAsync(ct).ConfigureAwait(false);
+
+                if (process.ExitCode == 0)
+                {
+                    Logger.Information("Post-update command {Arguments} completed successfully", arguments);
+                }
+                else
+                {
+                    Logger.Warning("Post-update command {Arguments} exited with code {ExitCode}", arguments,
+                                   process.ExitCode);
+                }
 
                 return (process.ExitCode, output.ToString());
             }

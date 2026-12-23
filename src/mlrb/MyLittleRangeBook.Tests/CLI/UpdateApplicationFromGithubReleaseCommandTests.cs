@@ -44,7 +44,8 @@ namespace MyLittleRangeBook.Tests.CLI
             string archiveName = "MyLittleRangeBook-CLI-1.2.3+abc.run.4.attempt.1-win-x64.zip";
             string checksum = Convert.ToHexString(SHA256.HashData(archiveBytes)).ToLowerInvariant();
             using HttpClient client = CreateHttpClient(archiveName, archiveBytes, $"{checksum}  {archiveName}\n");
-            GitHubReleaseArchiveDownloader downloader = new(client);
+            ILogger logger = Substitute.For<ILogger>();
+            GitHubReleaseArchiveDownloader downloader = new(client, logger);
             string downloadDirectory = CreateTemporaryDirectory();
 
             try
@@ -54,6 +55,8 @@ namespace MyLittleRangeBook.Tests.CLI
 
                 Path.GetFileName(archivePath).ShouldBe(archiveName);
                 (await File.ReadAllBytesAsync(archivePath, cancellationToken)).ShouldBe(archiveBytes);
+                logger.Received(1).Information("Verified SHA-256 checksum for CLI release archive {ArchiveName}",
+                                               archiveName);
             }
             finally
             {

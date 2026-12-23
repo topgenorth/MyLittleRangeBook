@@ -6,6 +6,7 @@ using Avalonia;
 using System;
 using System.Diagnostics;
 using System.Linq;
+using System.Net.Http;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Configuration;
@@ -23,6 +24,11 @@ namespace MyLittleRangeBook.GUI
         [STAThread]
         public static void Main(string[] args)
         {
+            if (GuiUpdateLauncher.TryRunUpdater(args))
+            {
+                return;
+            }
+
             IAppSettingsBootstrapper bootstrapper = new AppSettingsJsonFileBootstrapper()
                                                    .AddBootStrapper(SerilogAppSettingsJsonFileBootstrap.SerilogSection)
                                                    .AddBootStrapper(SqliteHelperExtensions
@@ -75,6 +81,9 @@ namespace MyLittleRangeBook.GUI
             Trace.Listeners.Add(new SerilogTraceListener.SerilogTraceListener());
 
             services.AddSingleton<IConfiguration>(configuration);
+            services.AddSingleton(new HttpClient());
+            services.AddSingleton<IGuiUpdateLauncher, GuiUpdateLauncher>();
+            services.AddSingleton<IGitHubGuiReleaseUpdater, GitHubGuiReleaseUpdater>();
             services.AddSingleton<Func<IDialogParticipant, IDialogService>>(_ => participant => new DialogService(participant));
             services.AddTransient<MainViewModel>();
             services.AddTransient<ListSimpleRangeSessionsViewModel>();

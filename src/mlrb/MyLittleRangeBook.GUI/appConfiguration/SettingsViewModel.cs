@@ -2,6 +2,8 @@
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Styling;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -24,11 +26,14 @@ namespace MyLittleRangeBook.GUI
     {
         readonly IConfiguration _config;
         readonly ISqliteHelper _sqliteHelper;
+        readonly IGitHubGuiReleaseUpdater _releaseUpdater;
 
-        public SettingsViewModel(IConfiguration config, ISqliteHelper sqliteHelper)
+        public SettingsViewModel(IConfiguration config, ISqliteHelper sqliteHelper,
+                                 IGitHubGuiReleaseUpdater releaseUpdater)
         {
-            _config       = config;
-            _sqliteHelper = sqliteHelper;
+            _config         = config;
+            _sqliteHelper   = sqliteHelper;
+            _releaseUpdater = releaseUpdater;
         }
 
         /// <summary>
@@ -52,6 +57,33 @@ namespace MyLittleRangeBook.GUI
 
         [ObservableProperty]
         public partial string? MaintenanceStatus { get; set; }
+
+        [ObservableProperty]
+        public partial string? UpdateStatus { get; set; }
+
+        [RelayCommand]
+        async Task CheckForUpdatesAsync(CancellationToken cancellationToken)
+        {
+            UpdateStatus = "Checking for updates...";
+            try
+            {
+                GuiReleaseUpdateResult result = await _releaseUpdater
+                   .CheckAndInstallUpdateAsync(AppVersion, cancellationToken);
+                UpdateStatus = result.Message;
+                if (result.UpdateStarted && Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+                {
+                    desktop.Shutdown();
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                UpdateStatus = "Update check cancelled.";
+            }
+            catch (Exception ex)
+            {
+                UpdateStatus = $"Could not check for updates: {ex.Message}";
+            }
+        }
 
         [RelayCommand]
         async Task MaintainDatabaseAsync(CancellationToken cancellationToken)

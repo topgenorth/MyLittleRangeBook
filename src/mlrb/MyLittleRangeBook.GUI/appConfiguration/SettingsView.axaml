@@ -56,6 +56,10 @@
             <controls:LabeledControl Header="Version">
                 <TextBlock Text="{Binding AppVersion}" VerticalAlignment="Center" />
             </controls:LabeledControl>
+            <Button Content="Check for updates"
+                    Command="{Binding CheckForUpdatesCommand}"
+                    HorizontalAlignment="Left" />
+            <TextBlock Text="{Binding UpdateStatus}" TextWrapping="Wrap" />
 
         </StackPanel>
     </ScrollViewer>

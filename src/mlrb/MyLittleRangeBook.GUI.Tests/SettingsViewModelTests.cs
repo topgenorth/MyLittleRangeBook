@@ -18,7 +18,7 @@ namespace MyLittleRangeBook.GUI.Tests
                     ["ConnectionStrings:SqliteConnection"] = "Data Source=relative.db"
                 })
                 .Build();
-            SettingsViewModel viewModel = new(configuration, Substitute.For<ISqliteHelper>());
+            SettingsViewModel viewModel = CreateViewModel(configuration);
 
             viewModel.FullPathToDatabase.ShouldBe(Path.GetFullPath("relative.db"));
         }
@@ -27,7 +27,7 @@ namespace MyLittleRangeBook.GUI.Tests
         public void AppVersion_UsesTheGuiAssemblyInformationalVersion()
         {
             IConfiguration configuration = new ConfigurationBuilder().Build();
-            SettingsViewModel viewModel = new(configuration, Substitute.For<ISqliteHelper>());
+            SettingsViewModel viewModel = CreateViewModel(configuration);
 
             viewModel.AppVersion.ShouldBe(typeof(SettingsViewModel).Assembly.GetAssemblyVersionInformation());
         }
@@ -38,7 +38,7 @@ namespace MyLittleRangeBook.GUI.Tests
             IConfiguration configuration = new ConfigurationBuilder().Build();
             ISqliteHelper sqliteHelper = Substitute.For<ISqliteHelper>();
             sqliteHelper.MaintainDatabaseAsync(Arg.Any<CancellationToken>()).Returns(Result.Ok());
-            SettingsViewModel viewModel = new(configuration, sqliteHelper);
+            SettingsViewModel viewModel = CreateViewModel(configuration, sqliteHelper);
 
             await viewModel.MaintainDatabaseCommand.ExecuteAsync(null);
 
@@ -52,11 +52,47 @@ namespace MyLittleRangeBook.GUI.Tests
             IConfiguration configuration = new ConfigurationBuilder().Build();
             ISqliteHelper sqliteHelper = Substitute.For<ISqliteHelper>();
             sqliteHelper.MaintainDatabaseAsync(Arg.Any<CancellationToken>()).Returns(Result.Fail("Database is locked."));
-            SettingsViewModel viewModel = new(configuration, sqliteHelper);
+            SettingsViewModel viewModel = CreateViewModel(configuration, sqliteHelper);
 
             await viewModel.MaintainDatabaseCommand.ExecuteAsync(null);
 
             viewModel.MaintenanceStatus.ShouldBe("Database is locked.");
+        }
+
+        [Fact]
+        public async Task CheckForUpdatesCommand_ReportsUpdaterResult()
+        {
+            IConfiguration configuration = new ConfigurationBuilder().Build();
+            IGitHubGuiReleaseUpdater updater = Substitute.For<IGitHubGuiReleaseUpdater>();
+            updater.CheckAndInstallUpdateAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+                   .Returns(new GuiReleaseUpdateResult(false, "You have the latest version (1.2.3)."));
+            SettingsViewModel viewModel = CreateViewModel(configuration, releaseUpdater: updater);
+
+            await viewModel.CheckForUpdatesCommand.ExecuteAsync(null);
+
+            await updater.Received(1).CheckAndInstallUpdateAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+            viewModel.UpdateStatus.ShouldBe("You have the latest version (1.2.3).");
+        }
+
+        [Fact]
+        public async Task CheckForUpdatesCommand_ReportsUpdaterFailure()
+        {
+            IConfiguration configuration = new ConfigurationBuilder().Build();
+            IGitHubGuiReleaseUpdater updater = Substitute.For<IGitHubGuiReleaseUpdater>();
+            updater.CheckAndInstallUpdateAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+                   .Returns<Task<GuiReleaseUpdateResult>>(_ => throw new HttpRequestException("GitHub is unavailable."));
+            SettingsViewModel viewModel = CreateViewModel(configuration, releaseUpdater: updater);
+
+            await viewModel.CheckForUpdatesCommand.ExecuteAsync(null);
+
+            viewModel.UpdateStatus.ShouldBe("Could not check for updates: GitHub is unavailable.");
+        }
+
+        static SettingsViewModel CreateViewModel(IConfiguration configuration, ISqliteHelper? sqliteHelper = null,
+                                                 IGitHubGuiReleaseUpdater? releaseUpdater = null)
+        {
+            return new SettingsViewModel(configuration, sqliteHelper ?? Substitute.For<ISqliteHelper>(),
+                                         releaseUpdater ?? Substitute.For<IGitHubGuiReleaseUpdater>());
         }
     }
 }
