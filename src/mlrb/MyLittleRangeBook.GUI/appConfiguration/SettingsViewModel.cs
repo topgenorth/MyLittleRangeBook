@@ -1,4 +1,5 @@
-﻿using System.IO;
+﻿using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -60,6 +61,40 @@ namespace MyLittleRangeBook.GUI
 
         [ObservableProperty]
         public partial string? UpdateStatus { get; set; }
+
+        [ObservableProperty]
+        public partial string? LogsFolderStatus { get; set; }
+
+        [RelayCommand]
+        void OpenLogsFolder(string? logsDirectory)
+        {
+            if (string.IsNullOrWhiteSpace(logsDirectory))
+            {
+                LogsFolderStatus = "The logs directory is not configured.";
+                return;
+            }
+
+            try
+            {
+                string fullPath = Path.GetFullPath(logsDirectory);
+                if (!Directory.Exists(fullPath))
+                {
+                    LogsFolderStatus = "The logs directory does not exist.";
+                    return;
+                }
+
+                ProcessStartInfo startInfo = new(fullPath)
+                {
+                    UseShellExecute = true
+                };
+                using Process? folderProcess = Process.Start(startInfo);
+                LogsFolderStatus = null;
+            }
+            catch (Exception ex)
+            {
+                LogsFolderStatus = $"Could not open logs folder: {ex.Message}";
+            }
+        }
 
         [RelayCommand]
         async Task CheckForUpdatesAsync(CancellationToken cancellationToken)

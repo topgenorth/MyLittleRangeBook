@@ -23,8 +23,15 @@
             </controls:LabeledControl>
 
             <controls:LabeledControl Header="Logs:" Width="600">
-                <TextBox Text="{Binding MlrbAppSettings.LogsDirectory}" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBox Grid.Column="0" Text="{Binding MlrbAppSettings.LogsDirectory}" />
+                    <Button Grid.Column="1"
+                            Content="Open folder"
+                            Command="{Binding OpenLogsFolderCommand}"
+                            CommandParameter="{Binding MlrbAppSettings.LogsDirectory}" />
+                </Grid>
             </controls:LabeledControl>
+            <TextBlock Text="{Binding LogsFolderStatus}" TextWrapping="Wrap" />
 
             <controls:LabeledControl Header="Assets:" Width="600">
                 <TextBox Text="{Binding PathToAssets}" />

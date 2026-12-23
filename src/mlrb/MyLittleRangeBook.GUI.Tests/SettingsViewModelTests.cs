@@ -33,6 +33,17 @@ namespace MyLittleRangeBook.GUI.Tests
         }
 
         [Fact]
+        public void OpenLogsFolderCommand_ReportsWhenLogsDirectoryIsNotConfigured()
+        {
+            IConfiguration configuration = new ConfigurationBuilder().Build();
+            SettingsViewModel viewModel = CreateViewModel(configuration);
+
+            viewModel.OpenLogsFolderCommand.Execute("");
+
+            viewModel.LogsFolderStatus.ShouldBe("The logs directory is not configured.");
+        }
+
+        [Fact]
         public async Task MaintainDatabaseCommand_RunsMaintenanceAndReportsSuccess()
         {
             IConfiguration configuration = new ConfigurationBuilder().Build();
