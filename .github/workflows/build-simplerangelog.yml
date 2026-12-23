@@ -70,7 +70,7 @@ jobs:
       - name: Run tests
         shell: bash
         run: |
-          dotnet test src/mlrb/MyLittleRangeBook.Tests/MyLittleRangeBook.Tests.csproj -c Release
+          dotnet test --project src/mlrb/MyLittleRangeBook.Tests/MyLittleRangeBook.Tests.csproj -c Release
 
       - name: Publish CLI
         shell: bash

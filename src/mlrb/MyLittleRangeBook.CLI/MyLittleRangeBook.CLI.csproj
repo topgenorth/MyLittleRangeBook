@@ -19,7 +19,6 @@
         <PublishSingleFile>true</PublishSingleFile>
         <PublishTrimmed>true</PublishTrimmed>
         <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
-        <SelfContained>true</SelfContained>
         <InvariantGlobalization>true</InvariantGlobalization>
         <TrimMode>partial</TrimMode>
     </PropertyGroup>
