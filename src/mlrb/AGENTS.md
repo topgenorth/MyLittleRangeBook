@@ -1,3 +1,8 @@
+## C# code style
+
+- Use block-scoped namespaces in C# files.
+- Related classes, structs, and records may share a file when they form a coherent group and co-location is convenient; keep unrelated types separate.
+
 ## Event sourcing
 
 - Treat event streams as the authoritative history. Rebuild model snapshots, projections, and Fisher documents derived from events by replaying those streams.

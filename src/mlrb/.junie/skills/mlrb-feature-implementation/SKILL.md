@@ -50,7 +50,8 @@ Important projects under `src/mlrb` include:
 
 ### General
 
-- Match existing naming, file placement, and namespace conventions.
+- Match existing naming and file-placement conventions.
+- Use block-scoped namespaces in C# files; follow the root `AGENTS.md` guidance on grouping related types in one file.
 - Use `MlrbId` for all entity and aggregate identifiers.
 - Use `Result<T>` or `Result` (from `FluentResults`) for return types in services and repositories.
 - Do not introduce unnecessary architectural layers.
