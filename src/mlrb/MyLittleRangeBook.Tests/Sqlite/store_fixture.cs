@@ -2,6 +2,7 @@
 using Fisher;
 using JasperFx.Events.Projections;
 using MyLittleRangeBook.Cartridges;
+using MyLittleRangeBook.Models;
 
 // ReSharper disable once CheckNamespace
 namespace MyLittleRangeBook.Sqlite
@@ -29,6 +30,7 @@ namespace MyLittleRangeBook.Sqlite
             Store = DocumentStore.For(opts =>
                                       {
                                           opts.Schema.For<Cartridge>()
+                                              .Identity(x => x.Id)
                                               .Index(x => x.CommonName)
                                               .UniqueIndex(x => x.Name)
                                               .UseNumericRevisions()
@@ -54,7 +56,7 @@ namespace MyLittleRangeBook.Sqlite
             session.Store(cartridge);
             await session.SaveChangesAsync();
 
-            Cartridge? loaded = await session.LoadAsync<Cartridge>((Guid)cartridge.Id);
+            Cartridge? loaded = await session.LoadAsync<Cartridge, MlrbId>(cartridge.Id);
             Debug.WriteLine($"Loaded cartridge: {loaded?.CommonName}");
         }
     }

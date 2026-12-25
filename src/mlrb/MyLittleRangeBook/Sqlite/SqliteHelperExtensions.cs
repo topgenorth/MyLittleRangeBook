@@ -132,8 +132,13 @@ namespace MyLittleRangeBook.Sqlite
                                                      m.CreatedAt.MapTo(x => x.Created);
                                                      m.LastModified.MapTo(x => x.Modified);
                                                  })
+                                       .Identity(x => x.Id)
                                        .Index(x => x.CommonName)
                                        .UniqueIndex(x => x.Name)
+                                       .UseNumericRevisions();
+
+                                   opts.Schema.For<CartridgeCatalogEntry>()
+                                       .Identity(x => x.Id)
                                        .UseNumericRevisions();
 
                                    opts.Schema.For<SimpleRangeSession>()
@@ -179,6 +184,7 @@ namespace MyLittleRangeBook.Sqlite
                                                      m.Headers.Enabled       = true;
                                                  })
                                        .Index(x => x.Cartridge.Name)
+                                       .Index(x => x.Cartridge.CatalogId)
                                        .UseOptimisticConcurrency();
 
                                    opts.Schema.For<AmmoDescriptionSentence>()
@@ -198,6 +204,7 @@ namespace MyLittleRangeBook.Sqlite
                                    opts.Projections.Add<AmmoDescriptionProjection>(ProjectionLifecycle.Inline);
 
                                    opts.Projections.Snapshot<Firearm>(SnapshotLifecycle.Inline);
+                                   opts.Projections.Snapshot<CartridgeCatalogEntry>(SnapshotLifecycle.Inline);
                                    opts.Projections.Add(new FirearmRoundCountProjection(), ProjectionLifecycle.Inline);
                                    opts.Projections.Add<RoundCountAdjustmentImportIdentityProjection>(
                                        ProjectionLifecycle.Inline);
@@ -209,6 +216,10 @@ namespace MyLittleRangeBook.Sqlite
 
             services.TryAddScoped<IRangeSessionEventWriter, RangeSessionEventWriter>();
             services.TryAddScoped<IFirearmEventWriter, FirearmEventWriter>();
+            services.TryAddScoped<ICartridgeLegacyMigrationService, CartridgeLegacyMigrationService>();
+            services.TryAddSingleton<ICartridgeReferenceCatalogProvider, EmbeddedCartridgeReferenceCatalogProvider>();
+            services.TryAddScoped<ICartridgeCatalogService, CartridgeCatalogService>();
+            services.TryAddScoped<IRecipeCartridgeCatalogLinker, RecipeCartridgeCatalogLinker>();
             services.TryAddScoped<IImageAssetStore, SqliteImageAssetStore>();
             return services;
         }

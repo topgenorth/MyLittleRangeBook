@@ -42,6 +42,9 @@
     <ItemGroup>
         <EmbeddedResource Include="Config\AppSettings\*.json" />
         <EmbeddedResource Include="Sqlite\Scripts\*.sql" />
+        <EmbeddedResource Include="Cartridges\Reference\cartridge-catalog.v1.json">
+            <LogicalName>MyLittleRangeBook.Cartridges.Reference.cartridge-catalog.v1.json</LogicalName>
+        </EmbeddedResource>
         <None Remove="ParseGarminShotViewFile\ParseGarminShotView_llama32.txt" />
         <EmbeddedResource Include="ParseGarminShotViewFile\ParseGarminShotView_llama32.txt" />
         <None Remove="Sqlite\dbup_migration_scripts\00001-ammo_description_table.sql" />

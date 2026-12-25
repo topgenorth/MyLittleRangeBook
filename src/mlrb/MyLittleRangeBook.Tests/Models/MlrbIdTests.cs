@@ -46,6 +46,16 @@ namespace MyLittleRangeBook.Models
         }
 
         [Fact]
+        public void IParsable_accepts_GUID_and_ULID_forms()
+        {
+            MlrbId expected = new();
+
+            Assert.Equal(expected, MlrbId.Parse(expected.ToGuid().ToString(), null));
+            Assert.True(MlrbId.TryParse(expected.ToUlidString(), null, out MlrbId parsed));
+            Assert.Equal(expected, parsed);
+        }
+
+        [Fact]
         public void ToUlidString_uses_standard_ULID_encoding_for_GUID_bytes()
         {
             MlrbId id = new(Guid.Parse("01890f3e-7c00-7000-8000-000000000000"));
@@ -54,13 +64,24 @@ namespace MyLittleRangeBook.Models
             Assert.Equal(id.ToGuid(), MlrbId.FromString(id.ToUlidString()).ToGuid());
         }
 
+        [Theory]
+        [InlineData("01890f3e-7c00-4000-8000-000000000000")]
+        [InlineData("01890f3e-7c00-7000-0000-000000000000")]
+        [InlineData("00000000-0000-0000-0000-000000000000")]
+        public void Guid_constructor_rejects_non_UUID_v7_values(string guidString)
+        {
+            Guid guid = Guid.Parse(guidString);
+
+            Assert.Throws<ArgumentException>(() => new MlrbId(guid));
+        }
+
         [Fact]
         public void DateTimeOffset_is_read_from_the_GUID_v7_timestamp()
         {
             DateTimeOffset timestamp = new(2026, 12, 14, 20, 0, 0, TimeSpan.Zero);
             MlrbId id = new(Guid.CreateVersion7(timestamp));
 
-            Assert.Equal(timestamp.ToUnixTimeMilliseconds(), id.DateTimeOffset.ToUnixTimeMilliseconds());
+            Assert.Equal(timestamp.ToUnixTimeMilliseconds(), id.GetDateTimeOffset().ToUnixTimeMilliseconds());
         }
 
         [Fact]
@@ -72,7 +93,7 @@ namespace MyLittleRangeBook.Models
             Assert.Equal(first, second);
             Assert.Equal('7', first.ToGuid().ToString("D")[14]);
             Assert.True("89ab".Contains(first.ToGuid().ToString("D")[19]));
-            Assert.Equal(DateTimeOffset.UnixEpoch, first.DateTimeOffset);
+            Assert.Equal(DateTimeOffset.UnixEpoch, first.GetDateTimeOffset());
         }
 
         [Fact]
@@ -83,7 +104,7 @@ namespace MyLittleRangeBook.Models
             MlrbId second = MlrbId.FromString("repeatable", timestamp);
 
             Assert.Equal(first, second);
-            Assert.Equal(timestamp.ToUnixTimeMilliseconds(), first.DateTimeOffset.ToUnixTimeMilliseconds());
+            Assert.Equal(timestamp.ToUnixTimeMilliseconds(), first.GetDateTimeOffset().ToUnixTimeMilliseconds());
         }
 
         [Fact]

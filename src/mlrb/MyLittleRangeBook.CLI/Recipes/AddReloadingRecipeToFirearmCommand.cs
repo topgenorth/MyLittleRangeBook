@@ -1,5 +1,6 @@
 ﻿using System.Text.Json;
 using ConsoleAppFramework;
+using FluentResults;
 using Fisher;
 using JetBrains.Annotations;
 using MyLittleRangeBook.Console;
@@ -14,14 +15,17 @@ namespace MyLittleRangeBook
         readonly ICliDisplay      _cliDisplay;
         readonly ILogger          _logger;
         readonly IDocumentSession _session;
+        readonly IRecipeCartridgeCatalogLinker _recipeCatalogLinker;
 
         public AddReloadingRecipeToFirearmCommand(ICliDisplay      cliDisplay,
                                                   ILogger          logger,
-                                                  IDocumentSession session)
+                                                  IDocumentSession session,
+                                                  IRecipeCartridgeCatalogLinker recipeCatalogLinker)
         {
-            _cliDisplay   = cliDisplay;
-            _logger       = logger;
-            _session = session;
+            _cliDisplay          = cliDisplay;
+            _logger              = logger;
+            _session             = session;
+            _recipeCatalogLinker = recipeCatalogLinker;
         }
 
         /// <summary>
@@ -83,6 +87,40 @@ namespace MyLittleRangeBook
             }
 
             return returnCode;
+        }
+
+        [Command("backfill-cartridge-catalog-ids")]
+        [UsedImplicitly]
+        public async Task<int> BackfillCartridgeCatalogIds(CancellationToken cancellationToken = default)
+        {
+            _cliDisplay.PrintCommandHeader("Link recipes to cartridge catalog");
+            try
+            {
+                Result<RecipeCartridgeCatalogLinkResult> result =
+                    await _recipeCatalogLinker.BackfillAsync(cancellationToken).ConfigureAwait(false);
+                if (result.IsFailed)
+                {
+                    _cliDisplay.PrintFailure("Failed to link recipe cartridges: " +
+                                             string.Join("; ", result.Errors.Select(error => error.Message)));
+                    return ReturnCodes.FAILURE;
+                }
+
+                RecipeCartridgeCatalogLinkResult counts = result.Value;
+                _cliDisplay.PrintSuccess(
+                    $"Linked {counts.LinkedCount}; already linked {counts.AlreadyLinkedCount}; " +
+                    $"ambiguous {counts.AmbiguousCount}; unmatched {counts.UnmatchedCount}.");
+                return ReturnCodes.SUCCESS;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                _logger.Error(exception, "Failed to backfill recipe cartridge catalog IDs.");
+                _cliDisplay.PrintFailure("Failed to link recipe cartridges: " + exception.Message);
+                return ReturnCodes.FAILURE;
+            }
         }
     }
 }

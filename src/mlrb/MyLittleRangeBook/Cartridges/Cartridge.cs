@@ -18,13 +18,14 @@ namespace MyLittleRangeBook.Cartridges
         {
            ArgumentException.ThrowIfNullOrWhiteSpace(uniqueName);
            Name = uniqueName;
-           Id = MlrbId.FromString(uniqueName).ToGuid();
+           Id = MlrbId.FromString(uniqueName);
         }
 
         /// <summary>
         ///     An ID to uniquely identify the Cartridge.
         /// </summary>
-        public Guid Id { get; set; } = new MlrbId().ToGuid();
+        [Identity]
+        public MlrbId Id { get; set; } = new();
 
         /// <summary>
         ///     The name of the Cartridge. This must be unique across all cartridges.

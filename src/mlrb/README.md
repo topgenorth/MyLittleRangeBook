@@ -5,6 +5,58 @@
 * Bash/Zsh &mdash; `find . -type d -name "bin" -exec rm -rf {} + 2>/dev/null || del /s /q bin` and then
   `find . -type d -name "obj" -exec rm -rf {} + 2>/dev/null || del /s /q obj`
 
+### Cartridge reference catalog
+
+The versioned, embedded cartridge reference catalog is `MyLittleRangeBook/Cartridges/Reference/cartridge-catalog.v1.json`. Add one entry per distinct cartridge identity, not one entry per spelling or source. Keep `version` at `1` when adding entries that use this schema; increment it only when the catalog format changes.
+
+Example shape (all names, revisions, class, diameter, URL, and ID below are placeholders, not verified cartridge reference data):
+
+```json
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "0193a2aa-2250-7000-8000-000000000001",
+      "sources": [
+        {
+          "source": "Saami",
+          "designation": "Example designation",
+          "fullName": "Example full name",
+          "revision": "Example revision",
+          "sourceUrl": "https://example.org/standard",
+          "status": "Current",
+          "technicalClass": "Example class",
+          "projectileDiameter": {
+            "value": 0.357,
+            "unit": "Inch"
+          }
+        }
+      ],
+      "aliases": [
+        {
+          "name": "Example former designation",
+          "kind": "Historical",
+          "source": "Saami",
+          "sourceRevision": "Earlier example revision"
+        }
+      ],
+      "useTags": ["Handgun", "Rifle"]
+    }
+  ]
+}
+```
+
+Populate entries using these rules:
+
+- `id` must be a unique, stable UUIDv7-backed `MlrbId`. Keep it unchanged when names or source data change; do not reuse the example ID.
+- `sources` must contain at least one source designation. For `Saami` or `Cip`, include the exact `designation`, `revision`, absolute `sourceUrl`, and `status` (`Current` or `Historical`). An independently authored or redistribution-cleared names-only source may use `UserProvided` with `status: "Unverified"`; its `sourceUrl` may be omitted and it must not be presented as an official SAAMI/C.I.P. entry. `fullName`, `technicalClass`, and `projectileDiameter` are optional. An entry can include both authorities, but only one revision per source at a time.
+- `projectileDiameter` is optional and belongs to that source and revision. Store one positive `value` with its original `unit` (`Inch` or `Millimeter`); the other unit can be calculated for display.
+- `aliases` are optional alternate names for the same cartridge identity. `kind` is `Official`, `Abbreviation`, `Historical`, `Common`, or `User`. For source-backed aliases, provide both `source` and `sourceRevision`, or neither; `Historical` aliases require both. Keep superseded official names as historical aliases rather than replacing them.
+- `useTags` are optional, distinct values from `Handgun`, `Rifle`, and `Shotgun`. They describe known use, not firearm compatibility or safety. Keep each authority's technical class in its source's `technicalClass` field.
+- The display name is selected from the SAAMI `fullName` when present; otherwise the C.I.P. `designation` is preferred, followed by the SAAMI and then `UserProvided` `designation`.
+
+Use the latest available source revisions and retain the source link and revision for verification. A cartridge remains current overall if either authority lists it as current; preserve a delisted identity and mark its source status historical. Do not copy substantial SAAMI- or C.I.P.-derived material into the embedded catalog until redistribution rights are cleared; attribution alone does not establish permission. Independently authored, redistribution-cleared names may be included as `UserProvided`/`Unverified`, but this is not an official approval or current-status claim. The MIT-licensed Ammolytics dataset is an incomplete discovery aid, not an authority for source revision or status.
+
 ### Range session storage
 
 The legacy `simple_range_sessions` table is intentionally retained. The application currently uses event streams and Fisher snapshots for range sessions, but the table may contain historical data and is preserved by the schema migration. Do not remove it without first reconciling its data and adding a forward-only migration.

@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using MyLittleRangeBook.Cartridges;
 using MyLittleRangeBook.Models;
 
 namespace MyLittleRangeBook.Persistence
@@ -19,6 +20,7 @@ namespace MyLittleRangeBook.Persistence
                                     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
                                     PropertyNameCaseInsensitive = true)]
     [JsonSerializable(typeof(MlrbId))]
+    [JsonSerializable(typeof(CartridgeReferenceCatalog))]
     public partial class MlrbJsonSerializerContext : JsonSerializerContext
     {
         // TODO [TO20260531] Need to consolidate this with SystemTextJsonEventSerializer.

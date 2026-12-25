@@ -1,0 +1,401 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "01a2aded-91a7-7929-9990-518b14bb7a2a",
+      "sources": [{ "source": "UserProvided", "designation": ".17 HMR", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7a02-b1b0-97da14898b2f",
+      "sources": [{ "source": "UserProvided", "designation": ".17 Mach 2", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7828-a212-b938b4d378a0",
+      "sources": [{ "source": "UserProvided", "designation": ".22 BB Cap", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": []
+    },
+    {
+      "id": "01a2aded-91a7-73a8-a5b2-a32034f3ca7d",
+      "sources": [{ "source": "UserProvided", "designation": ".22 Short", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun", "Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7bb0-b3d6-0b54f4f23ba7",
+      "sources": [{ "source": "UserProvided", "designation": ".22 Long", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun", "Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7532-9b75-e581e4ac7b8c",
+      "sources": [{ "source": "UserProvided", "designation": ".22 Long Rifle", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [
+        { "name": ".22 LR", "kind": "Abbreviation", "source": "UserProvided", "sourceRevision": "Unversioned input supplied 2026-12-25" }
+      ],
+      "useTags": ["Handgun", "Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7145-850f-059774c21b91",
+      "sources": [{ "source": "UserProvided", "designation": ".22 WMR", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [
+        { "name": ".22 Magnum", "kind": "Common", "source": "UserProvided", "sourceRevision": "Unversioned input supplied 2026-12-25" }
+      ],
+      "useTags": ["Handgun", "Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7461-a859-2eee941aabb8",
+      "sources": [{ "source": "UserProvided", "designation": ".17 WSM", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7c9a-83d4-2351144e9ba7",
+      "sources": [{ "source": "UserProvided", "designation": "5.45×39mm", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7d01-b23f-42e284e1b8bc",
+      "sources": [{ "source": "UserProvided", "designation": "5.56×45mm NATO", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7f1f-9987-0f30246da83c",
+      "sources": [{ "source": "UserProvided", "designation": ".223 Remington", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7961-9b5a-5df2044e980f",
+      "sources": [{ "source": "UserProvided", "designation": "6mm ARC", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7e2e-baf8-079cf4fc3bbb",
+      "sources": [{ "source": "UserProvided", "designation": "6mm Creedmoor", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7139-b42a-c2a9446a0af6",
+      "sources": [{ "source": "UserProvided", "designation": "6mm Remington", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-758e-af92-d4a604c53a6c",
+      "sources": [{ "source": "UserProvided", "designation": "6.5 Creedmoor", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7152-8c2f-a9d8d410e848",
+      "sources": [{ "source": "UserProvided", "designation": "6.5 Grendel", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-79c5-b56d-0b0d94ac9800",
+      "sources": [{ "source": "UserProvided", "designation": "6.5 PRC", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-721e-aa7f-2365848769ff",
+      "sources": [{ "source": "UserProvided", "designation": "6.5×55mm Swedish", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7be2-9406-14a074f10bc5",
+      "sources": [{ "source": "UserProvided", "designation": "6.8 Western", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7c66-819a-531e6404b822",
+      "sources": [{ "source": "UserProvided", "designation": "6.8mm Remington SPC", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7c30-96c1-b3ec4486fbed",
+      "sources": [{ "source": "UserProvided", "designation": "7mm-08 Remington", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-72fb-a549-3072c4b72b9b",
+      "sources": [{ "source": "UserProvided", "designation": "7mm Mauser", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [
+        { "name": "7×57mm", "kind": "Common", "source": "UserProvided", "sourceRevision": "Unversioned input supplied 2026-12-25" }
+      ],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7bdc-b7c3-0a3544756b67",
+      "sources": [{ "source": "UserProvided", "designation": "7mm Remington Magnum", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7a9f-9bdb-e07df4a67b56",
+      "sources": [{ "source": "UserProvided", "designation": "7mm PRC", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-723a-aaf9-3036c49b1899",
+      "sources": [{ "source": "UserProvided", "designation": "7.62×39mm", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-717b-a3fc-365824c53819",
+      "sources": [{ "source": "UserProvided", "designation": "7.62×51mm NATO", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-72d2-8b9e-345e74d3bb79",
+      "sources": [{ "source": "UserProvided", "designation": ".308 Winchester", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7936-a5ba-416c54394bbb",
+      "sources": [{ "source": "UserProvided", "designation": "7.62×54mmR", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-79af-a07c-60acc4ccda88",
+      "sources": [{ "source": "UserProvided", "designation": ".30-06 Springfield", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7b52-959b-7700449eda08",
+      "sources": [{ "source": "UserProvided", "designation": ".30-30 Winchester", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7705-8afc-44a344e43a59",
+      "sources": [{ "source": "UserProvided", "designation": ".300 Winchester Magnum", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7d4c-b5e7-050204d94ad4",
+      "sources": [{ "source": "UserProvided", "designation": ".300 WSM", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-78be-b156-c1146486baa5",
+      "sources": [{ "source": "UserProvided", "designation": ".300 PRC", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-75d3-a9ee-bf2a748789f6",
+      "sources": [{ "source": "UserProvided", "designation": ".303 British", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7c8b-8f74-ca08545f0a58",
+      "sources": [{ "source": "UserProvided", "designation": "8×57mm Mauser", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7996-ae0f-ccd3642d0b9a",
+      "sources": [{ "source": "UserProvided", "designation": ".338 Lapua Magnum", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-75c1-ad2e-3bc7c4133b48",
+      "sources": [{ "source": "UserProvided", "designation": ".338 Winchester Magnum", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7331-bfbf-f46394849886",
+      "sources": [{ "source": "UserProvided", "designation": ".375 H&H Magnum", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7b91-bd73-45ed8467a861",
+      "sources": [{ "source": "UserProvided", "designation": ".45-70 Government", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-79f8-9bbe-cd5394d94a91",
+      "sources": [{ "source": "UserProvided", "designation": ".444 Marlin", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7028-ae31-c2a434a69b34",
+      "sources": [{ "source": "UserProvided", "designation": ".458 Winchester Magnum", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7606-862d-1bcd646f292f",
+      "sources": [{ "source": "UserProvided", "designation": ".50 BMG", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-76b4-9e3a-97b8d470c82f",
+      "sources": [{ "source": "UserProvided", "designation": ".25 ACP", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2aded-91a7-788f-b560-01d54476b9b6",
+      "sources": [{ "source": "UserProvided", "designation": ".32 ACP", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2aded-91a7-7539-93db-3f34247628b1",
+      "sources": [{ "source": "UserProvided", "designation": ".380 ACP", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [
+        { "name": ".380 Auto", "kind": "Common", "source": "UserProvided", "sourceRevision": "Unversioned input supplied 2026-12-25" }
+      ],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2aded-91a7-77c9-971a-e44f1448fab1",
+      "sources": [{ "source": "UserProvided", "designation": "9×18mm Makarov", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2aded-91a7-7005-8319-9f3c04bf99c4",
+      "sources": [{ "source": "UserProvided", "designation": "9×19mm", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [
+        { "name": "9mm Luger", "kind": "Common", "source": "UserProvided", "sourceRevision": "Unversioned input supplied 2026-12-25" }
+      ],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2aded-91a7-781d-a661-a6cfb49aab9a",
+      "sources": [{ "source": "UserProvided", "designation": ".38 Special", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2aded-91a7-70e9-ae21-734b140e2a93",
+      "sources": [{ "source": "UserProvided", "designation": ".357 Magnum", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun", "Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7409-9f61-c2da54d0ba8b",
+      "sources": [{ "source": "UserProvided", "designation": ".357 SIG", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2aded-91a7-76a9-a71e-75ba4462fba9",
+      "sources": [{ "source": "UserProvided", "designation": ".40 S&W", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2aded-91a7-7b65-82b1-70c7844b5ad2",
+      "sources": [{ "source": "UserProvided", "designation": "10mm Auto", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2aded-91a7-75ab-94fd-929994799bf2",
+      "sources": [{ "source": "UserProvided", "designation": ".44 Special", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2aded-91a7-7c4d-a051-d77b34a679c0",
+      "sources": [{ "source": "UserProvided", "designation": ".44 Magnum", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun", "Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7602-9997-35acf47af9fb",
+      "sources": [{ "source": "UserProvided", "designation": ".45 ACP", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [
+        { "name": ".45 Auto", "kind": "Common", "source": "UserProvided", "sourceRevision": "Unversioned input supplied 2026-12-25" }
+      ],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2aded-91a7-78e4-91de-0b40f46d69b1",
+      "sources": [{ "source": "UserProvided", "designation": ".45 Colt", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun", "Rifle"]
+    },
+    {
+      "id": "01a2aded-91a7-7a68-8be1-7b6dc40b3897",
+      "sources": [{ "source": "UserProvided", "designation": ".454 Casull", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2aded-91a7-76e7-9058-130c84ed6b89",
+      "sources": [{ "source": "UserProvided", "designation": ".500 S&W Magnum", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2aded-91a7-7cd7-b0eb-ff3ae432ba0d",
+      "sources": [{ "source": "UserProvided", "designation": "10 Gauge", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Shotgun"]
+    },
+    {
+      "id": "01a2aded-91a7-7965-af5b-261e4494189c",
+      "sources": [{ "source": "UserProvided", "designation": "12 Gauge", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Shotgun"]
+    },
+    {
+      "id": "01a2aded-91a7-7a98-9502-fae4d47f0b67",
+      "sources": [{ "source": "UserProvided", "designation": "16 Gauge", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Shotgun"]
+    },
+    {
+      "id": "01a2aded-91a7-7bfb-baee-85ed14065949",
+      "sources": [{ "source": "UserProvided", "designation": "20 Gauge", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Shotgun"]
+    },
+    {
+      "id": "01a2aded-91a7-7979-a6d6-5559a4f4c869",
+      "sources": [{ "source": "UserProvided", "designation": "28 Gauge", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Shotgun"]
+    },
+    {
+      "id": "01a2aded-91a7-7e11-aee5-5569b41e98fe",
+      "sources": [{ "source": "UserProvided", "designation": ".410 Bore", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Shotgun"]
+    }
+  ]
+}

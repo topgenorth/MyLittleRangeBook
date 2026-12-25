@@ -1,4 +1,5 @@
 ﻿using System.Text.Json.Serialization;
+using MyLittleRangeBook.Models;
 
 namespace MyLittleRangeBook.Recipes
 {
@@ -12,14 +13,14 @@ namespace MyLittleRangeBook.Recipes
     {
         public Recipe()
         {
-            Guid id = Guid.CreateVersion7();
+            MlrbId id = new();
             Id            = id;
-            CorrelationId = id;
+            CorrelationId = id.ToGuid();
             Headers       = string.Empty;
-            CausationId   = id;
+            CausationId   = id.ToGuid();
         }
 
-        public required Guid Id            { get; set; }
+        public required MlrbId Id          { get; set; }
         public required Guid CorrelationId { get; set; }
         public required Guid CausationId   { get; set; }
 
@@ -91,7 +92,8 @@ namespace MyLittleRangeBook.Recipes
         /// </summary>
         public class CartridgeValues
         {
-            [JsonPropertyName("name")] public required string Name { get; set; }
+            [JsonPropertyName("name")]       public required string Name      { get; set; }
+            [JsonPropertyName("catalog_id")] public MlrbId? CatalogId { get; set; }
         }
 
         /// <summary>

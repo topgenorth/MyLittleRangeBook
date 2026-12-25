@@ -1,0 +1,1 @@
+The versioned resource is intentionally empty until rights to distribute source-derived cartridge entries are cleared or an independently authored baseline is prepared. Attribution alone does not establish redistribution permission. No case drawings or graphics are included.

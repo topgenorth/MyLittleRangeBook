@@ -6,26 +6,30 @@ namespace MyLittleRangeBook.Models
     ///     A unique ID backed by a UUID version 7 and displayed as a ULID.
     /// </summary>
     [JsonConverter(typeof(MlrbIdJsonConverter))]
-    public readonly record struct MlrbId : IComparable<MlrbId>, IEquatable<MlrbId>
+    public readonly record struct MlrbId : IComparable<MlrbId>, IEquatable<MlrbId>, IParsable<MlrbId>
     {
         const string ULID_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
-        public static readonly MlrbId Empty = new(Guid.Empty);
+        public static readonly MlrbId Empty = default;
 
         readonly Guid _id;
 
         public MlrbId() : this(Guid.CreateVersion7()) { }
 
-        public MlrbId(Guid guid) => _id = guid;
+        public MlrbId(Guid guid) : this(guid, allowLegacyUlid: false) { }
 
         public MlrbId(DateTimeOffset dto) : this(Guid.CreateVersion7(dto)) { }
 
         public MlrbId(byte[] sha256, DateTimeOffset? utcNow = null)
             : this(CreateDeterministicVersion7(sha256, utcNow ?? DateTimeOffset.UtcNow)) { }
 
-        public Guid            Value          => _id;
-        public DateTime        DateTimeLocal  => DateTimeOffset.ToLocalTime().DateTime;
-        public DateTimeOffset  DateTimeOffset => System.DateTimeOffset.FromUnixTimeMilliseconds(GetUnixMilliseconds(_id));
+        public Guid Value => _id;
+
+        public DateTime GetDateTimeLocal() => GetDateTimeOffset().ToLocalTime().DateTime;
+
+        public DateTimeOffset GetDateTimeOffset() =>
+            System.DateTimeOffset.FromUnixTimeMilliseconds(GetUnixMilliseconds(_id));
+
         public int             CompareTo(MlrbId other) => _id.CompareTo(other._id);
 
         /// <summary>
@@ -65,11 +69,16 @@ namespace MyLittleRangeBook.Models
             ArgumentException.ThrowIfNullOrWhiteSpace(stringValue);
             if (TryParseUlid(stringValue, out Guid parsedGuid))
             {
-                return new MlrbId(parsedGuid);
+                return new MlrbId(parsedGuid, allowLegacyUlid: true);
             }
 
             if (Guid.TryParse(stringValue, out parsedGuid))
             {
+                if (parsedGuid == Guid.Empty)
+                {
+                    return Empty;
+                }
+
                 return new MlrbId(parsedGuid);
             }
 
@@ -77,6 +86,27 @@ namespace MyLittleRangeBook.Models
         }
 
         public Guid ToGuid() => _id;
+
+        public static MlrbId Parse(string s, IFormatProvider? provider) => FromString(s);
+
+        public static bool TryParse(string? s, IFormatProvider? provider, out MlrbId result)
+        {
+            result = Empty;
+            if (string.IsNullOrWhiteSpace(s))
+            {
+                return false;
+            }
+
+            try
+            {
+                result = FromString(s);
+                return true;
+            }
+            catch (ArgumentException)
+            {
+                return false;
+            }
+        }
 
         public string ToUlidString()
         {
@@ -110,6 +140,24 @@ namespace MyLittleRangeBook.Models
         public static explicit operator Guid(MlrbId id) => id.ToGuid();
 
         public static explicit operator MlrbId(Guid guid) => new(guid);
+
+        MlrbId(Guid guid, bool allowLegacyUlid)
+        {
+            if (!allowLegacyUlid && !IsUuidVersion7(guid))
+            {
+                throw new ArgumentException("GUID must be a valid UUID version 7.", nameof(guid));
+            }
+
+            _id = guid;
+        }
+
+        static bool IsUuidVersion7(Guid guid)
+        {
+            Span<byte> bytes = stackalloc byte[16];
+            guid.TryWriteBytes(bytes, bigEndian: true, out _);
+
+            return (bytes[6] & 0xF0) == 0x70 && (bytes[8] & 0xC0) == 0x80;
+        }
 
         static Guid CreateDeterministicVersion7(byte[] entropy, DateTimeOffset timestamp)
         {
