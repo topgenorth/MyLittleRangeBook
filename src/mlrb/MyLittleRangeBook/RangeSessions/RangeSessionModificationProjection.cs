@@ -4,6 +4,7 @@ using MyLittleRangeBook.Firearms;
 
 namespace MyLittleRangeBook.RangeSessions
 {
+
     public sealed partial class RangeSessionModificationProjection : EventProjection
     {
         const string DecrementRangeVisitCountSql = """

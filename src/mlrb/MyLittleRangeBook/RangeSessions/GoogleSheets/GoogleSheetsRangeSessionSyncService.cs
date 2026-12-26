@@ -4,9 +4,9 @@ using System.Security.Cryptography;
 using Fisher;
 using MyLittleRangeBook.Models;
 
-namespace MyLittleRangeBook.RangeSessions
+namespace MyLittleRangeBook.RangeSessions.GoogleSheets
 {
-    public sealed class GoogleSheetsRangeSessionSyncService
+    public sealed class GoogleSheetsRangeSessionSyncService : IGoogleSheetsRangeSessionSyncService
     {
         const int EventIdColumnIndex = 10;
         const string EventDateFormat = "yyyy-MM-dd";
@@ -31,6 +31,59 @@ namespace MyLittleRangeBook.RangeSessions
 
         public async Task<Result<GoogleSheetsSyncSummary>> SyncAsync(string spreadsheetId,
                                                                       CancellationToken cancellationToken = default)
+        {
+            _logger.Information("Starting Google Sheets range-session sync.");
+
+            try
+            {
+                Result<GoogleSheetsSyncSummary> result = await SyncCoreAsync(spreadsheetId, cancellationToken)
+                    .ConfigureAwait(false);
+                LogSyncResult(result);
+                return result;
+            }
+            catch (OperationCanceledException)
+            {
+                _logger.Information("Google Sheets range-session sync was canceled.");
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.Error(ex, "Unexpected exception when syncing with Google Shets.");
+                throw;
+            }
+            finally
+            {
+                _logger.Debug("Finished Google Sheets range-session sync.");
+            }
+        }
+
+        void LogSyncResult(Result<GoogleSheetsSyncSummary> result)
+        {
+            if (result.IsSuccess)
+            {
+                GoogleSheetsSyncSummary summary = result.Value;
+                _logger.Information(
+                    "Google Sheets range-session sync results: exported {ExportedRangeSessions} range sessions " +
+                    "and {ExportedRoundCountAdjustments} round-count adjustments; imported {ImportedRangeSessions} " +
+                    "range sessions and {ImportedRoundCountAdjustments} round-count adjustments; reconciled " +
+                    "{ReconciledRows} rows; {WarningCount} warnings: {Warnings}",
+                    summary.ExportedRangeSessions,
+                    summary.ExportedRoundCountAdjustments,
+                    summary.ImportedRangeSessions,
+                    summary.ImportedRoundCountAdjustments,
+                    summary.ReconciledRows,
+                    summary.Warnings.Count,
+                    string.Join(Environment.NewLine, summary.Warnings));
+                return;
+            }
+
+            _logger.Information("Google Sheets range-session sync results: failed with {ErrorCount} errors: {Errors}",
+                                result.Errors.Count,
+                                string.Join(Environment.NewLine, result.Errors.Select(error => error.Message)));
+        }
+
+        async Task<Result<GoogleSheetsSyncSummary>> SyncCoreAsync(string spreadsheetId,
+                                                                    CancellationToken cancellationToken)
         {
             if (string.IsNullOrWhiteSpace(spreadsheetId))
             {

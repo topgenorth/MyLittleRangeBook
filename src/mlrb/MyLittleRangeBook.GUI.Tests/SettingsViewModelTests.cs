@@ -1,6 +1,11 @@
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using FluentResults;
 using Microsoft.Extensions.Configuration;
 using MyLittleRangeBook;
+using MyLittleRangeBook.RangeSessions;
+using MyLittleRangeBook.RangeSessions.GoogleSheets;
 using MyLittleRangeBook.Sqlite;
 using NSubstitute;
 using Shouldly;
@@ -177,13 +182,94 @@ namespace MyLittleRangeBook.GUI.Tests
             viewModel.UpdateStatus.ShouldBe("Could not check for updates: GitHub is unavailable.");
         }
 
+        [Fact]
+        public async Task SyncRangeSessionsWithGoogleSheetsCommand_ReportsSummaryAndWarnings()
+        {
+            IConfiguration configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    [$"{GoogleSheetsSyncConfiguration.SectionName}:{GoogleSheetsSyncConfiguration.SpreadsheetIdKey}"] =
+                        "spreadsheet-id"
+                })
+                .Build();
+            IGoogleSheetsRangeSessionSyncService syncService =
+                Substitute.For<IGoogleSheetsRangeSessionSyncService>();
+            syncService.SyncAsync("spreadsheet-id", Arg.Any<CancellationToken>())
+                       .Returns(Result.Ok(new GoogleSheetsSyncSummary(2, 1, 3, 4, 5, ["One row was skipped."])));
+            SettingsViewModel viewModel = CreateViewModel(configuration, googleSheetsSyncService: syncService);
+
+            await viewModel.SyncRangeSessionsWithGoogleSheetsCommand.ExecuteAsync(null);
+
+            await syncService.Received(1).SyncAsync("spreadsheet-id", Arg.Any<CancellationToken>());
+            string status = viewModel.GoogleSheetsSyncStatus ??
+                            throw new InvalidOperationException("The sync command did not report a status.");
+            status.ShouldContain("completed with warnings");
+            status.ShouldContain("Exported 2 range sessions");
+            status.ShouldContain("One row was skipped.");
+        }
+
+        [Fact]
+        public async Task SyncRangeSessionsWithGoogleSheetsCommand_ReportsSyncFailure()
+        {
+            IConfiguration configuration = new ConfigurationBuilder().Build();
+            IGoogleSheetsRangeSessionSyncService syncService =
+                Substitute.For<IGoogleSheetsRangeSessionSyncService>();
+            syncService.SyncAsync(string.Empty, Arg.Any<CancellationToken>())
+                       .Returns(Result.Fail<GoogleSheetsSyncSummary>("A Google spreadsheet ID is required."));
+            SettingsViewModel viewModel = CreateViewModel(configuration, googleSheetsSyncService: syncService);
+
+            await viewModel.SyncRangeSessionsWithGoogleSheetsCommand.ExecuteAsync(null);
+
+            await syncService.Received(1).SyncAsync(string.Empty, Arg.Any<CancellationToken>());
+            viewModel.GoogleSheetsSyncStatus.ShouldBe(
+                "Google Sheets sync failed: A Google spreadsheet ID is required.");
+        }
+
+        [AvaloniaFact]
+        public async Task SettingsView_SyncButton_ExecutesSyncCommandThroughCompiledBinding()
+        {
+            IConfiguration configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    [$"{GoogleSheetsSyncConfiguration.SectionName}:{GoogleSheetsSyncConfiguration.SpreadsheetIdKey}"] =
+                        "spreadsheet-id"
+                })
+                .Build();
+            IGoogleSheetsRangeSessionSyncService syncService =
+                Substitute.For<IGoogleSheetsRangeSessionSyncService>();
+            syncService.SyncAsync("spreadsheet-id", Arg.Any<CancellationToken>())
+                       .Returns(Result.Ok(new GoogleSheetsSyncSummary(0, 0, 0, 0, 0, [])));
+            SettingsViewModel viewModel = CreateViewModel(configuration, googleSheetsSyncService: syncService);
+            SettingsView view = new() { DataContext = viewModel };
+            Window window = new() { Content = view };
+            window.Show();
+
+            try
+            {
+                Button syncButton = window.GetVisualDescendants().OfType<Button>()
+                    .Single(button => button.Content?.ToString() == "Sync range sessions with Google Sheets");
+
+                syncButton.Command!.Execute(null);
+                await viewModel.SyncRangeSessionsWithGoogleSheetsCommand.ExecutionTask!;
+
+                await syncService.Received(1).SyncAsync("spreadsheet-id", Arg.Any<CancellationToken>());
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+
         static SettingsViewModel CreateViewModel(IConfiguration configuration, ISqliteHelper? sqliteHelper = null,
                                                  IGitHubGuiReleaseUpdater? releaseUpdater = null,
-                                                 IAppSettingsConfigurationWriter? settingsWriter = null)
+                                                 IAppSettingsConfigurationWriter? settingsWriter = null,
+                                                 IGoogleSheetsRangeSessionSyncService? googleSheetsSyncService = null)
         {
             return new SettingsViewModel(configuration, sqliteHelper ?? Substitute.For<ISqliteHelper>(),
                                          releaseUpdater ?? Substitute.For<IGitHubGuiReleaseUpdater>(),
-                                         settingsWriter ?? Substitute.For<IAppSettingsConfigurationWriter>());
+                                         settingsWriter ?? Substitute.For<IAppSettingsConfigurationWriter>(),
+                                         googleSheetsSyncService ??
+                                         Substitute.For<IGoogleSheetsRangeSessionSyncService>());
         }
     }
 }

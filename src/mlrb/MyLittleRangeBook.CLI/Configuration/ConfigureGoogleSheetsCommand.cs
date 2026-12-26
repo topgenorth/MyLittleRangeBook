@@ -4,6 +4,7 @@ using Google.Apis.Auth.OAuth2;
 using JetBrains.Annotations;
 using MyLittleRangeBook.Console;
 using MyLittleRangeBook.RangeSessions;
+using MyLittleRangeBook.RangeSessions.GoogleSheets;
 using ConfigurationExtensions = MyLittleRangeBook.Config.ConfigurationExtensions;
 
 namespace MyLittleRangeBook.Configuration

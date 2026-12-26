@@ -3,6 +3,9 @@ using Fisher;
 using FluentResults;
 using MyLittleRangeBook.Models;
 using MyLittleRangeBook.RangeSessions;
+using MyLittleRangeBook.RangeSessions.GoogleSheets;
+using Serilog.Core;
+using Serilog.Events;
 
 namespace MyLittleRangeBook.Tests.RangeSessions
 {
@@ -56,6 +59,57 @@ namespace MyLittleRangeBook.Tests.RangeSessions
             await writer.DidNotReceive().ImportFromCsvAsync(
                 Arg.Any<IEnumerable<RangeSessionImportRequest>>(),
                 Arg.Any<CancellationToken>());
+        }
+
+        [Fact]
+        public async Task SyncAsync_LogsStartResultsAndDebugCompletionOnSuccess()
+        {
+            CapturingLogSink sink = new();
+            using Logger logger = new Serilog.LoggerConfiguration().MinimumLevel.Verbose()
+                                                              .WriteTo.Sink(sink)
+                                                              .CreateLogger();
+            GoogleSheetsSyncEventRow record = EventRow(Guid.CreateVersion7(), new DateOnly(2025, 6, 12));
+            (GoogleSheetsRangeSessionSyncService service, _, _) = CreateService([record], logger: logger);
+
+            Result<GoogleSheetsSyncSummary> result = await service.SyncAsync("spreadsheet-id");
+
+            result.IsSuccess.ShouldBeTrue();
+            Assert.Contains(sink.Events, logEvent => logEvent.Level == LogEventLevel.Information &&
+                                                      logEvent.RenderMessage() ==
+                                                      "Starting Google Sheets range-session sync.");
+            Assert.Contains(sink.Events, logEvent => logEvent.Level == LogEventLevel.Information &&
+                                                      logEvent.RenderMessage().Contains(
+                                                          "exported 1 range sessions",
+                                                          StringComparison.Ordinal));
+            Assert.Contains(sink.Events, logEvent => logEvent.Level == LogEventLevel.Debug &&
+                                                      logEvent.RenderMessage() ==
+                                                      "Finished Google Sheets range-session sync.");
+        }
+
+        [Fact]
+        public async Task SyncAsync_LogsFailureResultAndDebugCompletion()
+        {
+            CapturingLogSink sink = new();
+            using Logger logger = new Serilog.LoggerConfiguration().MinimumLevel.Verbose()
+                                                              .WriteTo.Sink(sink)
+                                                              .CreateLogger();
+            string[] badHeader = Header();
+            badHeader[5] = "Rounds";
+            (GoogleSheetsRangeSessionSyncService service, _, _) = CreateService(
+                [],
+                Workbook(Sheet(1, "2025", badHeader)),
+                logger);
+
+            Result<GoogleSheetsSyncSummary> result = await service.SyncAsync("spreadsheet-id");
+
+            result.IsFailed.ShouldBeTrue();
+            Assert.Contains(sink.Events, logEvent => logEvent.Level == LogEventLevel.Information &&
+                                                      logEvent.RenderMessage().Contains(
+                                                          "sync results: failed with 1 errors",
+                                                          StringComparison.Ordinal));
+            Assert.Contains(sink.Events, logEvent => logEvent.Level == LogEventLevel.Debug &&
+                                                      logEvent.RenderMessage() ==
+                                                      "Finished Google Sheets range-session sync.");
         }
 
         [Fact]
@@ -351,17 +405,19 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                 InMemoryGoogleSheetsSyncClient Client,
                 IRangeSessionEventWriter Writer) CreateService(
             IReadOnlyList<GoogleSheetsSyncEventRow> eventRows,
-            GoogleSheetsWorkbook? workbook = null)
+            GoogleSheetsWorkbook? workbook = null,
+            Serilog.ILogger? logger = null)
         {
             InMemoryGoogleSheetsSyncClient client = new(workbook ?? Workbook());
-            return CreateService(eventRows, client);
+            return CreateService(eventRows, client, logger);
         }
 
         static (GoogleSheetsRangeSessionSyncService Service,
                 InMemoryGoogleSheetsSyncClient Client,
                 IRangeSessionEventWriter Writer) CreateService(
             IReadOnlyList<GoogleSheetsSyncEventRow> eventRows,
-            InMemoryGoogleSheetsSyncClient client)
+            InMemoryGoogleSheetsSyncClient client,
+            Serilog.ILogger? logger = null)
         {
             IGoogleSheetsRangeSessionExporter exporter = Substitute.For<IGoogleSheetsRangeSessionExporter>();
             exporter.ExportAsync(Arg.Any<IDocumentSession>(), Arg.Any<CancellationToken>())
@@ -371,8 +427,15 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                                                                writer,
                                                                exporter,
                                                                client,
-                                                               Substitute.For<ILogger>());
+                                                               logger ?? Substitute.For<ILogger>());
             return (service, client, writer);
+        }
+
+        sealed class CapturingLogSink : ILogEventSink
+        {
+            public List<LogEvent> Events { get; } = [];
+
+            public void Emit(LogEvent logEvent) => Events.Add(logEvent);
         }
 
         static GoogleSheetsSyncEventRow EventRow(Guid eventId,

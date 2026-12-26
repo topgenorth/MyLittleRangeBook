@@ -5,6 +5,7 @@ using JasperFx.Events.Projections;
 using Microsoft.Data.Sqlite;
 using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.RangeSessions;
+using MyLittleRangeBook.RangeSessions.GoogleSheets;
 
 namespace MyLittleRangeBook.Tests.RangeSessions
 {

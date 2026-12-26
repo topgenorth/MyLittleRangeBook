@@ -1,3 +1,6 @@
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using Fisher;
 using MyLittleRangeBook.GUI.listSimpleRangeSession;
 using MyLittleRangeBook.RangeSessions;
@@ -78,6 +81,55 @@ namespace MyLittleRangeBook.GUI.Tests
                 viewModel.SelectedSimpleRangeSession = viewModel.SimpleRangeSessions[1];
                 Assert.False(viewModel.SimpleRangeSessions[0].IsSelected);
                 Assert.True(viewModel.SimpleRangeSessions[1].IsSelected);
+            }
+            finally
+            {
+                if (File.Exists(databasePath))
+                {
+                    File.Delete(databasePath);
+                }
+            }
+        }
+
+        [AvaloniaFact]
+        public async Task RefreshButton_ExecutesRefreshCommandThroughCompiledBinding()
+        {
+            string databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-gui-{Guid.NewGuid():N}.db");
+
+            try
+            {
+                await using DocumentStore store = DocumentStore.For(options =>
+                                                                    {
+                                                                        options.Connection(
+                                                                            $"Data Source={databasePath};Pooling=False");
+                                                                        options.Schema.For<SimpleRangeSession>();
+                                                                    });
+                await store.ApplyAllConfiguredChangesToDatabaseAsync(TestContext.Current.CancellationToken);
+
+                await using IDocumentSession session = store.IdentitySession();
+                SynchronizationContext.SetSynchronizationContext(new ImmediateSynchronizationContext());
+                ListSimpleRangeSessionsViewModel viewModel = new(
+                    Substitute.For<ILogger>(),
+                    _ => Substitute.For<IDialogService>(),
+                    session,
+                    Substitute.For<IRangeSessionEventWriter>(),
+                    Substitute.For<IImageAssetStore>());
+                await viewModel.InitialLoadTask;
+
+                ListSimpleRangeSessionView view = new() { DataContext = viewModel };
+                Window window = new() { Content = view };
+                window.Show();
+                try
+                {
+                    Button refreshButton = window.GetVisualDescendants().OfType<Button>().First();
+
+                    refreshButton.Command!.Execute(null);
+                    await viewModel.RefreshSimpleRangeSessionsListCommand.ExecutionTask!;
+                }
+                finally
+                {
+                    window.Close();
+                }
             }
             finally
             {

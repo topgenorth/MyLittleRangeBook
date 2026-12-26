@@ -13,6 +13,8 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using MyLittleRangeBook.Sqlite;
+using MyLittleRangeBook.RangeSessions;
+using MyLittleRangeBook.RangeSessions.GoogleSheets;
 using ListSimpleRangeSessionsViewModel = MyLittleRangeBook.GUI.listSimpleRangeSession.ListSimpleRangeSessionsViewModel;
 
 namespace MyLittleRangeBook.GUI
@@ -92,6 +94,9 @@ namespace MyLittleRangeBook.GUI
             services.AddTransient<ListSimpleRangeSessionsViewModel>();
             services.AddTransient<ManageFirearmsViewModel>();
             services.AddTransient<SettingsViewModel>();
+            services.AddTransient<IGoogleSheetsSyncClient, GoogleSheetsSyncClient>();
+            services.AddTransient<IGoogleSheetsRangeSessionExporter, GoogleSheetsRangeSessionExporter>();
+            services.AddTransient<IGoogleSheetsRangeSessionSyncService, GoogleSheetsRangeSessionSyncService>();
             services.RegisterMyLittleRangeBookSqlite(configuration);
             services.RegisterFisherForMyLittleRangeBook(configuration);
             App.RegisterAppServices(services);

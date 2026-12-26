@@ -16,6 +16,8 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using MyLittleRangeBook;
 using MyLittleRangeBook.GUI.Properties;
+using MyLittleRangeBook.RangeSessions;
+using MyLittleRangeBook.RangeSessions.GoogleSheets;
 using MyLittleRangeBook.Sqlite;
 using SharedControls.Services;
 
@@ -31,17 +33,20 @@ namespace MyLittleRangeBook.GUI
         readonly ISqliteHelper _sqliteHelper;
         readonly IGitHubGuiReleaseUpdater _releaseUpdater;
         readonly IAppSettingsConfigurationWriter _settingsWriter;
+        readonly IGoogleSheetsRangeSessionSyncService _googleSheetsSyncService;
         string _pathToDatabase;
         string? _logsDirectory;
 
         public SettingsViewModel(IConfiguration config, ISqliteHelper sqliteHelper,
                                  IGitHubGuiReleaseUpdater releaseUpdater,
-                                 IAppSettingsConfigurationWriter settingsWriter)
+                                 IAppSettingsConfigurationWriter settingsWriter,
+                                 IGoogleSheetsRangeSessionSyncService googleSheetsSyncService)
         {
             _config         = config;
             _sqliteHelper   = sqliteHelper;
             _releaseUpdater = releaseUpdater;
             _settingsWriter = settingsWriter;
+            _googleSheetsSyncService = googleSheetsSyncService;
 
             string connectionString = _config.GetConnectionString("SqliteConnection") ?? string.Empty;
             _pathToDatabase = new SqliteConnectionStringBuilder(connectionString).DataSource;
@@ -123,6 +128,49 @@ namespace MyLittleRangeBook.GUI
 
         [ObservableProperty]
         public partial string? SettingsStatus { get; set; }
+
+        [ObservableProperty]
+        public partial string? GoogleSheetsSyncStatus { get; set; }
+
+        [RelayCommand]
+        async Task SyncRangeSessionsWithGoogleSheetsAsync(CancellationToken cancellationToken)
+        {
+            GoogleSheetsSyncStatus = "Syncing range sessions with Google Sheets...";
+            string spreadsheetId = _config[
+                $"{GoogleSheetsSyncConfiguration.SectionName}:{GoogleSheetsSyncConfiguration.SpreadsheetIdKey}"] ??
+                                   string.Empty;
+            try
+            {
+                Result<GoogleSheetsSyncSummary> result = await _googleSheetsSyncService
+                    .SyncAsync(spreadsheetId, cancellationToken);
+                if (result.IsFailed)
+                {
+                    GoogleSheetsSyncStatus =
+                        $"Google Sheets sync failed: {string.Join(Environment.NewLine, result.Errors.Select(error => error.Message))}";
+                    return;
+                }
+
+                GoogleSheetsSyncSummary summary = result.Value;
+                GoogleSheetsSyncStatus =
+                    $"Google Sheets sync {(summary.IsComplete ? "completed" : "completed with warnings")}. " +
+                    $"Exported {summary.ExportedRangeSessions} range sessions and " +
+                    $"{summary.ExportedRoundCountAdjustments} round-count adjustments; imported " +
+                    $"{summary.ImportedRangeSessions} range sessions and " +
+                    $"{summary.ImportedRoundCountAdjustments} adjustments; reconciled {summary.ReconciledRows} rows.";
+                if (!summary.IsComplete)
+                {
+                    GoogleSheetsSyncStatus += $"{Environment.NewLine}{string.Join(Environment.NewLine, summary.Warnings)}";
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                GoogleSheetsSyncStatus = "Google Sheets sync cancelled.";
+            }
+            catch (Exception ex)
+            {
+                GoogleSheetsSyncStatus = $"Google Sheets sync failed: {ex.Message}";
+            }
+        }
 
         [RelayCommand]
         void OpenLogsFolder(string? logsDirectory)

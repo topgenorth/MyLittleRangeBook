@@ -1,7 +1,7 @@
 using Fisher;
 using JasperFx.Events;
 
-namespace MyLittleRangeBook.RangeSessions
+namespace MyLittleRangeBook.RangeSessions.GoogleSheets
 {
     public sealed class GoogleSheetsRangeSessionExporter : IGoogleSheetsRangeSessionExporter
     {

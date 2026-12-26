@@ -43,6 +43,12 @@
             <TextBlock Text="{Binding LogsFolderStatus}" TextWrapping="Wrap" />
             <TextBlock Text="{Binding SettingsStatus}" TextWrapping="Wrap" />
 
+            <TextBlock Classes="h1" Text="Google Sheets" />
+            <Button Content="Sync range sessions with Google Sheets"
+                    Command="{Binding SyncRangeSessionsWithGoogleSheetsCommand}"
+                    HorizontalAlignment="Left" />
+            <TextBlock Text="{Binding GoogleSheetsSyncStatus}" TextWrapping="Wrap" />
+
             <TextBlock Classes="h1" Text="Appearance" />
 
             <!-- Selects the AppTheme -->

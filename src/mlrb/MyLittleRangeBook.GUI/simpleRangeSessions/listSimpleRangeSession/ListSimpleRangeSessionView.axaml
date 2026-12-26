@@ -116,7 +116,7 @@
             <WrapPanel ItemSpacing="5">
                 <Button Classes="toolBar"
                         Content="{DynamicResource PhosphorIcons.ArrowCounterClockwiseLight}"
-                        Command="{Binding RefreshSimpleRangeSessionsList}"
+                        Command="{Binding RefreshSimpleRangeSessionsListCommand}"
                         ToolTip.Tip="Refresh the List" />
 
                 <Separator VerticalAlignment="Stretch" Width="1" Height="NaN"

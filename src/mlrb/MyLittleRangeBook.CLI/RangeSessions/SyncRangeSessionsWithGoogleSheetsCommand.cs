@@ -3,6 +3,7 @@ using FluentResults;
 using JetBrains.Annotations;
 using Microsoft.Extensions.Configuration;
 using MyLittleRangeBook.Console;
+using MyLittleRangeBook.RangeSessions.GoogleSheets;
 
 namespace MyLittleRangeBook.RangeSessions
 {

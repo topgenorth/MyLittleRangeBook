@@ -10,6 +10,7 @@ using MyLittleRangeBook.FIT;
 using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.IO;
 using MyLittleRangeBook.RangeSessions;
+using MyLittleRangeBook.RangeSessions.GoogleSheets;
 using MyLittleRangeBook.Sqlite;
 using Serilog.Exceptions;
 using static MyLittleRangeBook.Config.ConfigurationExtensions;
