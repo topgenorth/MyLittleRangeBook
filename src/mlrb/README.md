@@ -1,3 +1,25 @@
+### Supported builds
+
+For now, GitHub Actions builds, tests, and publishes only the Windows (`win-x64`) GUI and CLI. The Linux and macOS builds are temporarily disabled, not removed.
+
+To re-enable a platform, edit `.github/workflows/build-simplerangelog.yml` at the repository root:
+
+1. In the `build` job, under `strategy.matrix.include`, uncomment all three lines (`platform`, `os`, and `rid`) for the platform you want. Keep them aligned with the `windows` entry:
+
+   ```yaml
+   - platform: linux
+     os: ubuntu-22.04
+     rid: linux-x64
+   - platform: macos
+     os: macos-latest
+     rid: osx-x64
+   ```
+
+2. In the `release` job, increase `EXPECTED_ARCHIVES` by 2 for each platform you enable (one CLI archive and one GUI archive): use `4` for Windows plus one other platform, or `6` for all three. If this number is wrong, tagged releases fail.
+3. Commit and push the change, then check that the new platform's `build` job passes before you push a release tag.
+
+The packaging steps for both platforms are still in the workflow, so nothing else needs to change.
+
 ### Fix all Dapper.AOT errors by deleting all bin &amp; and obj directories:
 
 * Powershell &mdash;

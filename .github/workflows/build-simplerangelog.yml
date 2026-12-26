@@ -20,12 +20,15 @@ jobs:
           - platform: windows
             os: windows-2022
             rid: win-x64
-          - platform: linux
-            os: ubuntu-22.04
-            rid: linux-x64
-          - platform: macos
-            os: macos-latest
-            rid: osx-x64
+          # Linux and macOS are temporarily disabled. To re-enable a platform,
+          # uncomment it here and add 2 (CLI + GUI) to EXPECTED_ARCHIVES in the
+          # release job.
+          # - platform: linux
+          #   os: ubuntu-22.04
+          #   rid: linux-x64
+          # - platform: macos
+          #   os: macos-latest
+          #   rid: osx-x64
 
     runs-on: ${{ matrix.os }}
 
@@ -205,11 +208,16 @@ jobs:
       - name: Create SHA-256 checksums
         if: steps.validate-tag.outputs.is_release == 'true'
         shell: bash
+        env:
+          # Two archives (CLI + GUI) per platform enabled in the build matrix.
+          EXPECTED_ARCHIVES: 2
         run: |
           cd release-assets
+          # Without nullglob, a pattern with no matches is counted as a file.
+          shopt -s nullglob
           archives=( *.zip *.tar.gz )
-          if [[ "${#archives[@]}" -ne 6 ]]; then
-            echo "Expected six release archives, found ${#archives[@]}." >&2
+          if [[ "${#archives[@]}" -ne "$EXPECTED_ARCHIVES" ]]; then
+            echo "Expected $EXPECTED_ARCHIVES release archives, found ${#archives[@]}." >&2
             exit 1
           fi
           sha256sum "${archives[@]}" | sort -k2 > SHA256SUMS.txt
