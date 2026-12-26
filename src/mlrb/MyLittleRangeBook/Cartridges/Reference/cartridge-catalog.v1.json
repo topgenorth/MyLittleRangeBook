@@ -110,7 +110,9 @@
     {
       "id": "01a2aded-91a7-721e-aa7f-2365848769ff",
       "sources": [{ "source": "UserProvided", "designation": "6.5×55mm Swedish", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
-      "aliases": [],
+      "aliases": [
+        { "name": "6.5x55 SKAN", "kind": "Common", "source": "UserProvided", "sourceRevision": "Unversioned input supplied 2026-12-25" }
+      ],
       "useTags": ["Rifle"]
     },
     {
