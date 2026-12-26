@@ -7,6 +7,7 @@ using MyLittleRangeBook;
 using MyLittleRangeBook.Config;
 using MyLittleRangeBook.Console;
 using MyLittleRangeBook.FIT;
+using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.IO;
 using MyLittleRangeBook.RangeSessions;
 using MyLittleRangeBook.Sqlite;
@@ -61,6 +62,9 @@ ConsoleApp.ConsoleAppBuilder app = ConsoleApp.Create();
 
 ILogger logger = host.Services.GetRequiredService<ILogger>();
 logger.Debug("MyLittleRangeBook CLI v{AppVersion}", typeof(ReturnCodes).Assembly.GetAssemblyVersionInformation());
+
+// A failure is logged by the repair, and doesn't stop the command from running.
+await host.Services.GetRequiredService<IFirearmNameKeyRepair>().RepairAsync().ConfigureAwait(false);
 
 await app.RunAsync(args).ConfigureAwait(false);
 

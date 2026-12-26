@@ -30,8 +30,13 @@ namespace MyLittleRangeBook.Firearms
         ///     The natural key of the firearm: <see cref="Name" /> normalized by <see cref="NormalizeName" />.  This is
         ///     what makes "Glock 19", "glock 19" and " GLOCK 19 " the same firearm.
         /// </summary>
+        /// <remarks>
+        ///     Always derived, never read back from a snapshot, because snapshots written before this property existed don't contain it.
+        ///     Otherwise, updating such a snapshot would save an empty key, and the second one would violate the unique
+        ///     index.
+        /// </remarks>
         [NaturalKey]
-        public string NameKey { get; set; } = string.Empty;
+        public string NameKey => NormalizeName(Name);
 
         /// <summary>
         ///     Gets or sets the date and time when the firearm was created.
@@ -76,7 +81,6 @@ namespace MyLittleRangeBook.Firearms
         public void Apply(FirearmCreated e)
         {
             Name        = e.FirearmName.Trim();
-            NameKey     = NormalizeName(e.FirearmName);
             CartridgeId = e.CartridgeId;
             Type        = e.Type;
             Created     = e.OccurredUtc;

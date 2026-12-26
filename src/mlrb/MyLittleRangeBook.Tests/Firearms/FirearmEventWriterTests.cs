@@ -121,6 +121,53 @@ namespace MyLittleRangeBook.Tests.Firearms
             Assert.IsType<FirearmModified>(events[2].Data);
         }
 
+        [Fact]
+        public async Task UpdateDetailsAsync_UpdatesSeveralFirearmsWhoseSnapshotsPredateNameKey()
+        {
+            MlrbId cartridgeId = new(Guid.CreateVersion7());
+            ICartridgeCatalogService catalog = CreateCatalog(new CartridgeCatalogItem(
+                cartridgeId, ".22 LR", null, [], [], [], null, 0, 0, false, true, true));
+            Guid[] firearmIds = [Guid.CreateVersion7(), Guid.CreateVersion7()];
+            string[] names = ["Armalite M15A4", "CZ-457"];
+            await using (IDocumentSession seedSession = _store.IdentitySession())
+            {
+                for (int i = 0; i < firearmIds.Length; i++)
+                {
+                    seedSession.Events.StartStream<Firearm>(firearmIds[i],
+                        new FirearmCreated(names[i], DateTimeOffset.UtcNow));
+                }
+
+                await seedSession.SaveChangesAsync(TestContext.Current.CancellationToken);
+            }
+
+            // Snapshots written before NameKey was added to the aggregate don't have the property at all.
+            await using (SqliteConnection connection = new($"Data Source={_databasePath};Pooling=False"))
+            {
+                await connection.OpenAsync(TestContext.Current.CancellationToken);
+                await using SqliteCommand command = connection.CreateCommand();
+                command.CommandText = "UPDATE fi_doc_firearm SET data = json_remove(data, '$.nameKey');";
+                Assert.Equal(2, await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken));
+            }
+
+            foreach (Guid firearmId in firearmIds)
+            {
+                await using IDocumentSession session = _store.IdentitySession();
+                FirearmEventWriter writer = new(session, catalog, Substitute.For<ILogger>());
+                Result<DateTimeOffset> result = await writer.UpdateDetailsAsync(
+                    firearmId, cartridgeId, FirearmType.Rifle,
+                    cancellationToken: TestContext.Current.CancellationToken);
+                Assert.True(result.IsSuccess, string.Join(Environment.NewLine, result.Errors));
+            }
+
+            // Querying by NameKey reads the stored JSON, so this proves the key was persisted.
+            await using IQuerySession query = _store.QuerySession();
+            Firearm firearm = Assert.Single(await query.Query<Firearm>()
+                .Where(x => x.NameKey == "cz-457")
+                .ToListAsync(TestContext.Current.CancellationToken));
+            Assert.Equal(firearmIds[1], firearm.Id);
+            Assert.Equal(cartridgeId, firearm.CartridgeId);
+        }
+
         static ICartridgeCatalogService CreateCatalog(params CartridgeCatalogItem[] cartridges)
         {
             ICartridgeCatalogService service = Substitute.For<ICartridgeCatalogService>();

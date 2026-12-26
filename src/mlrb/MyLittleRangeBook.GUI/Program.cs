@@ -1,4 +1,5 @@
 ﻿using MyLittleRangeBook.Config;
+using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.GUI.ViewModels;
 using SharedControls.Services;
 using ConfigurationExtensions = MyLittleRangeBook.Config.ConfigurationExtensions;
@@ -108,6 +109,12 @@ namespace MyLittleRangeBook.GUI
                                             "No error details were returned.";
                     throw new InvalidOperationException($"Failed to apply DbUp migrations: {migrationError}");
                 }
+
+                // A failure is logged by the repair, and doesn't stop the application from starting.
+                App.Services.GetRequiredService<IFirearmNameKeyRepair>()
+                   .RepairAsync()
+                   .GetAwaiter()
+                   .GetResult();
 
                 Log.Information("Starting Avalonia Desktop app (AOT={AOT}), environment {Env}, OS {OperatingSystem}",
                                 !RuntimeFeature.IsDynamicCodeCompiled,
