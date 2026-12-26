@@ -1,5 +1,7 @@
 ﻿using System.Text.Json.Serialization;
 using JasperFx.Events.Aggregation;
+using MyLittleRangeBook.Firearms;
+using MyLittleRangeBook.Models;
 
 namespace MyLittleRangeBook
 {
@@ -92,7 +94,17 @@ namespace MyLittleRangeBook
     public record struct FirearmCreated(
         [property: NaturalKey] string FirearmName,
         DateTimeOffset                OccurredUtc,
-        Guid                          CausationId = default);
+        Guid                          CausationId = default,
+        MlrbId                        CartridgeId = default,
+        FirearmType                   Type = FirearmType.Unknown);
+
+    public record struct FirearmDetailsChanged(
+        [property: NaturalKey] string FirearmName,
+        MlrbId                        CartridgeId,
+        FirearmType                   Type,
+        Guid                          CorrelationId,
+        Guid                          CausationId,
+        DateTimeOffset                OccurredUtc);
 
     /// <summary>
     ///     Represents an event indicating that a firearm has been marked as inactive within the domain.

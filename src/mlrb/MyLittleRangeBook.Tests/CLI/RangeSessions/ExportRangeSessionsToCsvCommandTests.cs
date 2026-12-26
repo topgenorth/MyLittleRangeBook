@@ -51,7 +51,12 @@ namespace MyLittleRangeBook.Tests.CLI.RangeSessions
                     result = await command.ExportToCsvFile(csvPath);
                 }
 
-                result.ShouldBe(ReturnCodes.SUCCESS);
+                string exceptionDetails = string.Join(Environment.NewLine,
+                    logger.ReceivedCalls()
+                        .SelectMany(call => call.GetArguments())
+                        .OfType<Exception>()
+                        .Select(exception => exception.ToString()));
+                result.ShouldBe(ReturnCodes.SUCCESS, exceptionDetails);
                 display.Received(1).PrintSuccess(Arg.Is<string>(message => message.Contains("Exported 2 range sessions")));
 
                 using StringReader reader = new(await File.ReadAllTextAsync(csvPath));
@@ -70,12 +75,12 @@ namespace MyLittleRangeBook.Tests.CLI.RangeSessions
                 }
 
                 rows.Count.ShouldBe(2);
-                rows[0][0].ShouldBe(((MlrbId)secondCreationEventId).ToUlidString());
+                AssertExportedEventId(rows[0][0], secondCreationEventId);
                 rows[0][1].ShouldBe("2");
                 rows[0][2].ShouldBe("2025-01-02");
                 rows[0][3].ShouldBe("Second");
                 rows[0][10].ShouldBe(secondCreationEventId.ToString("D"));
-                rows[1][0].ShouldBe(((MlrbId)firstCreationEventId).ToUlidString());
+                AssertExportedEventId(rows[1][0], firstCreationEventId);
                 rows[1][1].ShouldBe("1");
                 rows[1][2].ShouldBe("2025-01-03");
                 rows[1][3].ShouldBe("Updated");
@@ -97,6 +102,14 @@ namespace MyLittleRangeBook.Tests.CLI.RangeSessions
                     File.Delete(csvPath);
                 }
             }
+        }
+
+        static void AssertExportedEventId(string value, Guid expectedEventId)
+        {
+            Guid actualEventId = Guid.TryParse(value, out Guid guid)
+                ? guid
+                : MlrbId.FromString(value).ToGuid();
+            actualEventId.ShouldBe(expectedEventId);
         }
 
         static async Task<Guid> AddSessionAsync(DocumentStore store,

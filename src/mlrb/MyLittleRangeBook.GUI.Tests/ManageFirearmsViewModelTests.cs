@@ -3,7 +3,9 @@ using JasperFx.Events;
 using JasperFx.Events.Projections;
 using FluentResults;
 using Microsoft.Data.Sqlite;
+using MyLittleRangeBook.Cartridges;
 using MyLittleRangeBook.Firearms;
+using MyLittleRangeBook.Models;
 using MyLittleRangeBook.RangeSessions;
 using NSubstitute;
 using Serilog;
@@ -34,40 +36,51 @@ namespace MyLittleRangeBook.GUI.Tests
                 await using (IDocumentSession seedSession = store.IdentitySession())
                 {
                     DateTimeOffset now = DateTimeOffset.UtcNow;
-                    seedSession.Events.StartStream<Firearm>(Guid.CreateVersion7(), new FirearmCreated("Zulu", now));
-                    seedSession.Events.StartStream<Firearm>(Guid.CreateVersion7(), new FirearmCreated("alpha", now));
-                    seedSession.Events.StartStream<Firearm>(Guid.CreateVersion7(), new FirearmCreated("Echo", now));
+                    MlrbId cartridgeId = new(Guid.CreateVersion7());
                     seedSession.Events.StartStream<Firearm>(Guid.CreateVersion7(),
-                        new FirearmCreated("Beta", now), new FirearmDeactivated("Beta", now));
+                        new FirearmCreated("Zulu", now, Guid.CreateVersion7(), cartridgeId, FirearmType.Rifle));
+                    seedSession.Events.StartStream<Firearm>(Guid.CreateVersion7(),
+                        new FirearmCreated("alpha", now, Guid.CreateVersion7(), cartridgeId, FirearmType.Pistol));
+                    seedSession.Events.StartStream<Firearm>(Guid.CreateVersion7(),
+                        new FirearmCreated("Echo", now, Guid.CreateVersion7(), cartridgeId, FirearmType.Shotgun));
+                    seedSession.Events.StartStream<Firearm>(Guid.CreateVersion7(),
+                        new FirearmCreated("Beta", now, Guid.CreateVersion7(), cartridgeId, FirearmType.Rifle),
+                        new FirearmDeactivated("Beta", now));
                     await seedSession.SaveChangesAsync(TestContext.Current.CancellationToken);
+                    ICartridgeCatalogService catalog = CreateCartridgeCatalogService(new CartridgeCatalogItem(
+                        cartridgeId, "9mm Luger", null, [], [], [], null, 0, 0, false, true, true));
+
+                    IReadOnlyList<FirearmRoundCount> roundCounts =
+                    [
+                        new() { Name = "alpha", RoundCount = 25 },
+                        new() { Name = "Zulu", RoundCount = 120 },
+                        new() { Name = "Beta", RoundCount = 400 }
+                    ];
+                    IFirearmRoundCountService roundCountService = Substitute.For<IFirearmRoundCountService>();
+                    roundCountService.GetRoundCountsAsync(Arg.Any<CancellationToken>())
+                        .Returns(Result.Ok(roundCounts));
+
+                    SynchronizationContext.SetSynchronizationContext(new ImmediateSynchronizationContext());
+                    await using IDocumentSession session = store.IdentitySession();
+                    ManageFirearmsViewModel viewModel = new(
+                        _ => Substitute.For<IDialogService>(),
+                        Substitute.For<ILogger>(),
+                        session,
+                        roundCountService,
+                        catalog,
+                        Substitute.For<IImageAssetStore>(),
+                        Substitute.For<IFirearmEventWriter>());
+
+                    await viewModel.InitialLoadTask;
+
+                    Assert.Equal(new[] { "alpha", "Echo", "Zulu" },
+                        viewModel.FirearmViewModels.Select(firearm => firearm.Name));
+                    Assert.Equal(new[] { 25, 0, 120 },
+                        viewModel.FirearmViewModels.Select(firearm => firearm.RoundsFired));
+                    Assert.Equal(new[] { FirearmType.Pistol, FirearmType.Shotgun, FirearmType.Rifle },
+                        viewModel.FirearmViewModels.Select(firearm => firearm.Type));
+                    Assert.All(viewModel.FirearmViewModels, firearm => Assert.Equal("9mm Luger", firearm.CartridgeName));
                 }
-
-                IReadOnlyList<FirearmRoundCount> roundCounts =
-                [
-                    new() { Name = "alpha", RoundCount = 25 },
-                    new() { Name = "Zulu", RoundCount = 120 },
-                    new() { Name = "Beta", RoundCount = 400 }
-                ];
-                IFirearmRoundCountService roundCountService = Substitute.For<IFirearmRoundCountService>();
-                roundCountService.GetRoundCountsAsync(Arg.Any<CancellationToken>())
-                    .Returns(Result.Ok(roundCounts));
-
-                SynchronizationContext.SetSynchronizationContext(new ImmediateSynchronizationContext());
-                await using IDocumentSession session = store.IdentitySession();
-                ManageFirearmsViewModel viewModel = new(
-                    _ => Substitute.For<IDialogService>(),
-                    Substitute.For<ILogger>(),
-                    session,
-                    roundCountService,
-                    Substitute.For<IImageAssetStore>(),
-                    Substitute.For<IFirearmEventWriter>());
-
-                await viewModel.InitialLoadTask;
-
-                Assert.Equal(new[] { "alpha", "Echo", "Zulu" },
-                    viewModel.FirearmViewModels.Select(firearm => firearm.Name));
-                Assert.Equal(new[] { 25, 0, 120 },
-                    viewModel.FirearmViewModels.Select(firearm => firearm.RoundsFired));
             }
             finally
             {
@@ -123,6 +136,7 @@ namespace MyLittleRangeBook.GUI.Tests
                     Substitute.For<ILogger>(),
                     session,
                     roundCountService,
+                    CreateCartridgeCatalogService(),
                     Substitute.For<IImageAssetStore>(),
                     Substitute.For<IFirearmEventWriter>());
                 await viewModel.InitialLoadTask;
@@ -150,6 +164,14 @@ namespace MyLittleRangeBook.GUI.Tests
         sealed class ImmediateSynchronizationContext : SynchronizationContext
         {
             public override void Post(SendOrPostCallback callback, object? state) => callback(state);
+        }
+
+        static ICartridgeCatalogService CreateCartridgeCatalogService(params CartridgeCatalogItem[] cartridges)
+        {
+            ICartridgeCatalogService service = Substitute.For<ICartridgeCatalogService>();
+            service.GetAllAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult(Result.Ok<IReadOnlyList<CartridgeCatalogItem>>(cartridges)));
+            return service;
         }
     }
 }

@@ -5,7 +5,9 @@ using Fisher.Linq;
 using Avalonia.Headless.XUnit;
 using JasperFx.Events.Projections;
 using Microsoft.Data.Sqlite;
+using MyLittleRangeBook.Cartridges;
 using MyLittleRangeBook.Firearms;
+using MyLittleRangeBook.Models;
 using MyLittleRangeBook.RangeSessions;
 using NSubstitute;
 using Serilog;
@@ -169,6 +171,7 @@ namespace MyLittleRangeBook.GUI.Tests
                     editSession,
                     imageAssetStore,
                     Substitute.For<IFirearmEventWriter>(),
+                    CreateCartridgeCatalogService(),
                     Substitute.For<ILogger>());
                 await viewModel.InitialLoadTask;
 
@@ -220,7 +223,9 @@ namespace MyLittleRangeBook.GUI.Tests
                 }
 
                 await using IDocumentSession session = store.IdentitySession();
-                FirearmEventWriter writer = new(session, Substitute.For<ILogger>());
+                FirearmEventWriter writer = new(session,
+                    CreateCartridgeCatalogService(),
+                    Substitute.For<ILogger>());
                 Result<FirearmImageAddedToFirearm> result = await writer.AddImageAsync(
                     firearmId,
                     "C:\\private\\rifle.png",
@@ -265,6 +270,55 @@ namespace MyLittleRangeBook.GUI.Tests
         }
 
         [AvaloniaFact]
+        public async Task SaveCommand_CreatesFirearmWithSelectedCartridgeAndType()
+        {
+            string databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-gui-{Guid.CreateVersion7():N}.db");
+            DocumentStore store = CreateStore(databasePath);
+            MlrbId cartridgeId = new(Guid.CreateVersion7());
+            CartridgeCatalogItem cartridge = new(cartridgeId, "9mm Luger", null, [], [],
+                [CartridgeUseType.Handgun], null, 0, 0,
+                false, true, true);
+            ICartridgeCatalogService cartridgeService = CreateCartridgeCatalogService(cartridge);
+
+            try
+            {
+                await store.ApplyAllConfiguredChangesToDatabaseAsync(TestContext.Current.CancellationToken);
+                await using IDocumentSession session = store.IdentitySession();
+                EditFirearmViewModel viewModel = new(new FirearmViewModel(),
+                    _ => Substitute.For<IDialogService>(),
+                    session,
+                    CreateImageAssetStore(),
+                    new FirearmEventWriter(session, cartridgeService, Substitute.For<ILogger>()),
+                    cartridgeService,
+                    Substitute.For<ILogger>());
+                await viewModel.InitialLoadTask;
+                viewModel.Item.Name = "Glock 19";
+                viewModel.SelectedCartridge = cartridge;
+                viewModel.SelectedType = FirearmType.Pistol;
+
+                await viewModel.SaveCommand.ExecuteAsync(null);
+
+                Assert.NotEqual(Guid.Empty, viewModel.Item.Id);
+                await using IQuerySession query = store.QuerySession();
+                Firearm firearm = Assert.Single(await query.Query<Firearm>()
+                    .ToListAsync(TestContext.Current.CancellationToken));
+                Assert.Equal(viewModel.Item.Id, firearm.Id);
+                Assert.Equal("Glock 19", firearm.Name);
+                Assert.Equal(cartridgeId, firearm.CartridgeId);
+                Assert.Equal(FirearmType.Pistol, firearm.Type);
+            }
+            finally
+            {
+                await store.DisposeAsync();
+                SqliteConnection.ClearAllPools();
+                if (File.Exists(databasePath))
+                {
+                    File.Delete(databasePath);
+                }
+            }
+        }
+
+        [AvaloniaFact]
         public async Task SaveCommand_AppendsModificationEventAndUpdatesFirearmSnapshot()
         {
             string databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-gui-{Guid.CreateVersion7():N}.db");
@@ -276,41 +330,62 @@ namespace MyLittleRangeBook.GUI.Tests
                 await store.ApplyAllConfiguredChangesToDatabaseAsync(TestContext.Current.CancellationToken);
                 await using (IDocumentSession seedSession = store.IdentitySession())
                 {
+                    MlrbId cartridgeId = new(Guid.CreateVersion7());
                     seedSession.Events.StartStream<Firearm>(firearmId,
-                        new FirearmCreated("Rifle", DateTimeOffset.UtcNow, Guid.CreateVersion7()));
+                        new FirearmCreated("Rifle",
+                                           DateTimeOffset.UtcNow,
+                                           Guid.CreateVersion7(),
+                                           cartridgeId,
+                                           FirearmType.Rifle));
                     await seedSession.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+                    MlrbId updatedCartridgeId = new(Guid.CreateVersion7());
+                    CartridgeCatalogItem updatedCartridge = new(updatedCartridgeId, "12 Gauge", null, [], [],
+                        [CartridgeUseType.Shotgun],
+                        null, 0, 0, false, true, true);
+                    ICartridgeCatalogService cartridgeService = CreateCartridgeCatalogService(
+                        new CartridgeCatalogItem(cartridgeId, ".223 Remington", null, [], [],
+                            [CartridgeUseType.Rifle], null, 0, 0,
+                            false, true, true),
+                        updatedCartridge);
+                    IImageAssetStore imageAssetStore = CreateImageAssetStore();
+                    await using IDocumentSession editSession = store.IdentitySession();
+                    Firearm firearm = Assert.Single(await editSession.Query<Firearm>()
+                        .ToListAsync(TestContext.Current.CancellationToken));
+                    EditFirearmViewModel viewModel = new(new FirearmViewModel(firearm, 0),
+                        _ => Substitute.For<IDialogService>(),
+                        editSession,
+                        imageAssetStore,
+                        new FirearmEventWriter(editSession, cartridgeService, Substitute.For<ILogger>()),
+                        cartridgeService,
+                        Substitute.For<ILogger>());
+                    await viewModel.InitialLoadTask;
+                    viewModel.ModificationDescription = "Replaced the sights.";
+                    viewModel.SelectedCartridge = updatedCartridge;
+                    viewModel.SelectedType = FirearmType.Shotgun;
+
+                    await viewModel.SaveCommand.ExecuteAsync(null);
+
+                    await using IDocumentSession querySession = store.IdentitySession();
+                    Firearm updatedFirearm = Assert.Single(await querySession.Query<Firearm>()
+                        .ToListAsync(TestContext.Current.CancellationToken));
+                    IReadOnlyList<JasperFx.Events.IEvent> events = await querySession.Events.FetchStreamAsync(
+                        firearmId,
+                        token: TestContext.Current.CancellationToken);
+
+                    Assert.Equal(3, events.Count);
+                    Assert.IsType<FirearmDetailsChanged>(events[1].Data);
+                    Assert.IsType<FirearmModified>(events[2].Data);
+                    Assert.Equal("Rifle", updatedFirearm.Name);
+                    Assert.Equal(updatedCartridgeId, updatedFirearm.CartridgeId);
+                    Assert.Equal(FirearmType.Shotgun, updatedFirearm.Type);
+                    Assert.Equal(viewModel.Item.Modified, updatedFirearm.Modified);
+                    Assert.Equal($"Firearm modified:  {Environment.NewLine}Replaced the sights.",
+                        Assert.Single(updatedFirearm.Notes).Content);
+                    Assert.Equal(updatedFirearm.Modified, updatedFirearm.Notes[0].ModifiedUtc);
+                    Assert.NotEqual(Guid.Empty, updatedFirearm.CorrelationId);
+                    Assert.Equal(updatedFirearm.CorrelationId, updatedFirearm.CausationId);
                 }
-
-                IImageAssetStore imageAssetStore = CreateImageAssetStore();
-                await using IDocumentSession editSession = store.IdentitySession();
-                Firearm firearm = Assert.Single(await editSession.Query<Firearm>()
-                    .ToListAsync(TestContext.Current.CancellationToken));
-                EditFirearmViewModel viewModel = new(new FirearmViewModel(firearm, 0),
-                    _ => Substitute.For<IDialogService>(),
-                    editSession,
-                    imageAssetStore,
-                    Substitute.For<IFirearmEventWriter>(),
-                    Substitute.For<ILogger>());
-                await viewModel.InitialLoadTask;
-                viewModel.ModificationDescription = "Replaced the sights.";
-
-                await viewModel.SaveCommand.ExecuteAsync(null);
-
-                await using IDocumentSession querySession = store.IdentitySession();
-                Firearm updatedFirearm = Assert.Single(await querySession.Query<Firearm>()
-                    .ToListAsync(TestContext.Current.CancellationToken));
-                IReadOnlyList<JasperFx.Events.IEvent> events = await querySession.Events.FetchStreamAsync(
-                    firearmId,
-                    token: TestContext.Current.CancellationToken);
-
-                Assert.Equal(2, events.Count);
-                Assert.Equal("Rifle", updatedFirearm.Name);
-                Assert.Equal(viewModel.Item.Modified, updatedFirearm.Modified);
-                Assert.Equal($"Firearm modified:  {Environment.NewLine}Replaced the sights.",
-                    Assert.Single(updatedFirearm.Notes).Content);
-                Assert.Equal(updatedFirearm.Modified, updatedFirearm.Notes[0].ModifiedUtc);
-                Assert.NotEqual(Guid.Empty, updatedFirearm.CorrelationId);
-                Assert.Equal(updatedFirearm.CorrelationId, updatedFirearm.CausationId);
             }
             finally
             {
@@ -371,6 +446,14 @@ namespace MyLittleRangeBook.GUI.Tests
             return imageAssetStore;
         }
 
+        static ICartridgeCatalogService CreateCartridgeCatalogService(params CartridgeCatalogItem[] cartridges)
+        {
+            ICartridgeCatalogService service = Substitute.For<ICartridgeCatalogService>();
+            service.GetAllAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult(Result.Ok<IReadOnlyList<CartridgeCatalogItem>>(cartridges)));
+            return service;
+        }
+
         static EditFirearmViewModel CreateViewModel(string firearmName,
                                                     IDocumentSession session,
                                                     IImageAssetStore imageAssetStore) =>
@@ -379,6 +462,7 @@ namespace MyLittleRangeBook.GUI.Tests
                 session,
                 imageAssetStore,
                 Substitute.For<IFirearmEventWriter>(),
+                CreateCartridgeCatalogService(),
                 Substitute.For<ILogger>());
     }
 }

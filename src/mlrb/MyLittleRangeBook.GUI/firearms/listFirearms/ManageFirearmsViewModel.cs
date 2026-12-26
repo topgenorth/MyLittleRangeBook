@@ -14,8 +14,10 @@ using DynamicData.Kernel;
 using Fisher;
 using Fisher.Linq;
 using FluentResults;
+using MyLittleRangeBook.Cartridges;
 using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.GUI.Messages;
+using MyLittleRangeBook.Models;
 using MyLittleRangeBook.RangeSessions;
 using SharedControls.Controls;
 using SharedControls.Services;
@@ -35,6 +37,7 @@ namespace MyLittleRangeBook.GUI
         readonly Func<IDialogParticipant, IDialogService> _dialogServiceFactory;
         readonly IDocumentSession                         _session;
         readonly IFirearmRoundCountService                _firearmRoundCountService;
+        readonly ICartridgeCatalogService                 _cartridgeCatalogService;
         readonly IImageAssetStore                         _imageAssetStore;
         readonly IFirearmEventWriter                      _firearmEventWriter;
         readonly SourceCache<FirearmViewModel, string>     _firearmViewModelCache = new(x => Firearm.NormalizeName(x.Name));
@@ -46,6 +49,7 @@ namespace MyLittleRangeBook.GUI
                                        ILogger                                  logger,
                                        IDocumentSession                         session,
                                        IFirearmRoundCountService                firearmRoundCountService,
+                                       ICartridgeCatalogService                 cartridgeCatalogService,
                                        IImageAssetStore                         imageAssetStore,
                                        IFirearmEventWriter                      firearmEventWriter)
         {
@@ -54,6 +58,7 @@ namespace MyLittleRangeBook.GUI
             _logger                        = logger;
             _session                       = session;
             _firearmRoundCountService      = firearmRoundCountService;
+            _cartridgeCatalogService       = cartridgeCatalogService;
             _imageAssetStore               = imageAssetStore;
             _firearmEventWriter            = firearmEventWriter;
 
@@ -113,10 +118,26 @@ namespace MyLittleRangeBook.GUI
                     .GroupBy(roundCount => Firearm.NormalizeName(roundCount.Name))
                     .ToDictionary(group => group.Key, group => group.Sum(roundCount => roundCount.RoundCount));
 
+                Result<IReadOnlyList<CartridgeCatalogItem>> cartridgesResult =
+                    await _cartridgeCatalogService.GetAllAsync(cancellationToken: cancellationToken);
+                Dictionary<MlrbId, string> cartridgeNames = [];
+                if (cartridgesResult.IsSuccess)
+                {
+                    cartridgeNames = cartridgesResult.Value
+                        .Where(cartridge => cartridge.IsActive)
+                        .ToDictionary(cartridge => cartridge.Id, cartridge => cartridge.Name);
+                }
+                else
+                {
+                    _logger.Error("Failed to load cartridges for firearms: {Errors}",
+                                  string.Join("; ", cartridgesResult.Errors.Select(error => error.Message)));
+                }
+
                 _firearmViewModelCache.Clear();
                 _firearmViewModelCache.AddOrUpdate(firearms.Select(firearm =>
                     new FirearmViewModel(firearm,
-                        roundCounts.GetValueOrDefault(Firearm.NormalizeName(firearm.Name)))));
+                        roundCounts.GetValueOrDefault(Firearm.NormalizeName(firearm.Name)),
+                        cartridgeNames.GetValueOrDefault(firearm.CartridgeId, "Not assigned"))));
             }
             catch (OperationCanceledException)
             {
@@ -129,12 +150,8 @@ namespace MyLittleRangeBook.GUI
         }
 
         [RelayCommand]
-        async Task AddNewFirearmAsync()
-        {
-            FirearmTableRow firearmTableRow = new();
-
-            // await EditFirearmAsync(new FirearmViewModel(firearmTableRow));
-        }
+        Task AddNewFirearmAsync(CancellationToken cancellationToken = default) =>
+            EditFirearmAsync(new FirearmViewModel(), cancellationToken);
 
         [RelayCommand(CanExecute = nameof(CanEditOrDeleteFirearm))]
         async Task AddRangeSessionForFirearmAsync(FirearmViewModel? firearm)
@@ -210,9 +227,11 @@ namespace MyLittleRangeBook.GUI
                                                   _session,
                                                   _imageAssetStore,
                                                   _firearmEventWriter,
+                                                  _cartridgeCatalogService,
                                                   _logger);
             await viewModel.InitialLoadTask.WaitAsync(cancellationToken);
-            FirearmViewModel? result = await this.ShowOverlayDialogAsync<FirearmViewModel>("Edit Firearm", viewModel);
+            string dialogTitle = firearm.Id == Guid.Empty ? "Add Firearm" : "Edit Firearm";
+            FirearmViewModel? result = await this.ShowOverlayDialogAsync<FirearmViewModel>(dialogTitle, viewModel);
             if (result is not null)
             {
                 _firearmViewModelCache.AddOrUpdate(result);

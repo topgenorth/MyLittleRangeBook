@@ -6,6 +6,7 @@ using JasperFx.Events;
 using JasperFx.Events.Projections;
 using Microsoft.Data.Sqlite;
 using MyLittleRangeBook.Firearms;
+using MyLittleRangeBook.Models;
 using MyLittleRangeBook.Recipes;
 using MyLittleRangeBook.RangeSessions;
 using Weasel.Core.Identity;
@@ -30,7 +31,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
         }
 
         [Fact]
-        public async Task CreateAsync_CreatesFirearmsWithTrimmedNamesAndRangeSessionCausationIds()
+        public async Task CreateAsync_UsesAssignedFirearmsWithTrimmedNames()
         {
             string databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-{Guid.NewGuid():N}.db");
             string connectionString = new SqliteConnectionStringBuilder { DataSource = databasePath, Pooling = false }
@@ -73,6 +74,12 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                                                                          SnapshotLifecycle.Inline);
                                                                     });
                 await store.ApplyAllConfiguredChangesToDatabaseAsync();
+
+                IReadOnlyDictionary<string, Guid> firearmCausationIds;
+                await using (IDocumentSession seedSession = store.IdentitySession())
+                {
+                    firearmCausationIds = await SeedFirearmsAsync(seedSession, "rIfLe", "Shotgun", "Carbine");
+                }
 
                 await using (SqliteConnection schemaConnection = new(connectionString))
                 {
@@ -192,7 +199,8 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                     Result zeroRoundRangedResult = await writer.CreateAsync(zeroRoundRangedSessionEvent);
                     Result unnamedRangeResult = await writer.CreateAsync(unnamedRangeSessionEvent);
 
-                    result.IsSuccess.ShouldBeTrue();
+                    result.IsSuccess.ShouldBeTrue(
+                        string.Join(Environment.NewLine, result.Errors.Select(error => error.Message)));
                     guiResult.IsSuccess.ShouldBeTrue();
                     zeroRoundResult.IsSuccess.ShouldBeTrue();
                     rangedResult.IsSuccess.ShouldBeTrue();
@@ -217,7 +225,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                 IReadOnlyList<Firearm> firearms = await query.Query<Firearm>().ToListAsync();
                 firearms.Count.ShouldBe(3);
                 Firearm rifle = firearms.Single(firearm => firearm.Name == "rIfLe");
-                rifle.CausationId.ShouldBe(rangeSessionEvent.Id);
+                rifle.CausationId.ShouldBe(firearmCausationIds[Firearm.NormalizeName("rIfLe")]);
 
                 await using SqliteConnection connection = new(connectionString);
                 IReadOnlyList<FirearmRoundCount> roundCounts =
@@ -335,7 +343,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
         }
 
         [Fact]
-        public async Task CreateAsync_ForRangeSessionBatch_CreatesOneCaseInsensitiveFirearm()
+        public async Task CreateAsync_ForRangeSessionBatch_UsesOnePreexistingCaseInsensitiveFirearm()
         {
             string databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-{Guid.NewGuid():N}.db");
             string connectionString = new SqliteConnectionStringBuilder
@@ -355,6 +363,11 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                     opts.Projections.Snapshot<Firearm>(SnapshotLifecycle.Inline);
                 });
                 await store.ApplyAllConfiguredChangesToDatabaseAsync();
+
+                await using (IDocumentSession seedSession = store.IdentitySession())
+                {
+                    await SeedFirearmsAsync(seedSession, "rIfLe");
+                }
 
                 Guid firstSessionId = Guid.CreateVersion7();
                 SimpleRangeSessionCreatedFromCli[] events =
@@ -390,7 +403,8 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                 await using IQuerySession query = store.QuerySession();
                 Firearm firearm = (await query.Query<Firearm>().ToListAsync()).Single();
                 firearm.Name.ShouldBe("rIfLe");
-                firearm.CausationId.ShouldBe(firstSessionId);
+                firearm.CartridgeId.ShouldNotBe(MlrbId.Empty);
+                firearm.Type.ShouldBe(FirearmType.Rifle);
                 SimpleRangeSession rangeSession = (await query.Query<SimpleRangeSession>()
                     .Where(x => x.Id == firstSessionId)
                     .ToListAsync()).Single();
@@ -435,6 +449,11 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                 {
                     await connection.ExecuteAsync(
                         "CREATE TABLE firearm_round_counts (firearm_name TEXT PRIMARY KEY NOT NULL, round_count INTEGER DEFAULT 0 NOT NULL);");
+                }
+
+                await using (IDocumentSession seedSession = store.IdentitySession())
+                {
+                    await SeedFirearmsAsync(seedSession, "Rifle");
                 }
 
                 SimpleRangeSessionCreatedFromCli adjustmentRow = new(
@@ -553,6 +572,11 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                     opts.Projections.Snapshot<Firearm>(SnapshotLifecycle.Inline);
                 });
                 await store.ApplyAllConfiguredChangesToDatabaseAsync();
+
+                await using (IDocumentSession seedSession = store.IdentitySession())
+                {
+                    await SeedFirearmsAsync(seedSession, "Rifle", "Pistol", "Shotgun");
+                }
 
                 Guid activeSessionId = Guid.CreateVersion7();
                 Guid inactiveSessionId = Guid.CreateVersion7();
@@ -721,6 +745,11 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                         "CREATE TABLE firearm_round_counts (firearm_name TEXT PRIMARY KEY NOT NULL, round_count INTEGER DEFAULT 0 NOT NULL);");
                 }
 
+                await using (IDocumentSession seedSession = store.IdentitySession())
+                {
+                    await SeedFirearmsAsync(seedSession, "Rifle", "Pistol");
+                }
+
                 Guid staleSessionEventId = Guid.CreateVersion7();
                 Guid staleAdjustmentEventId = Guid.CreateVersion7();
                 await using (IDocumentSession importSession = store.IdentitySession())
@@ -732,7 +761,8 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                             new(staleAdjustmentEventId, CreateRangeSessionEvent(Guid.Empty, "Pistol", -5))
                         ]);
 
-                    result.IsSuccess.ShouldBeTrue();
+                    result.IsSuccess.ShouldBeTrue(
+                        string.Join(Environment.NewLine, result.Errors.Select(error => error.Message)));
                     result.Value.Select(outcome => outcome.Imported).ShouldBe([true, true]);
                     result.Value.Select(outcome => outcome.Kind).ShouldBe(
                         [RangeSessionImportKind.RangeSession, RangeSessionImportKind.RoundCountAdjustment]);
@@ -866,6 +896,11 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                         """);
                 }
 
+                await using (IDocumentSession seedSession = store.IdentitySession())
+                {
+                    await SeedFirearmsAsync(seedSession, "Rifle");
+                }
+
                 Guid rangeSessionId = Guid.CreateVersion7();
                 DateTimeOffset occurredUtc = DateTimeOffset.UtcNow;
                 SimpleRangeSessionCreatedFromGui createdEvent = new(
@@ -974,6 +1009,31 @@ namespace MyLittleRangeBook.Tests.RangeSessions
             deserialized.ShouldNotBeNull();
             deserialized.Value.EventDate.ShouldBe(new DateOnly(2026, 12, 13));
             deserialized.Value.OccurredUtc.ShouldBe(occurredUtc);
+        }
+
+        static async Task<IReadOnlyDictionary<string, Guid>> SeedFirearmsAsync(IDocumentSession session,
+                                                                               params string[] names)
+        {
+            Dictionary<string, Guid> causationIds = new(StringComparer.Ordinal);
+            foreach (string name in names)
+            {
+                Guid causationId = Guid.CreateVersion7();
+                FirearmType type = name.StartsWith("shotgun", StringComparison.OrdinalIgnoreCase)
+                    ? FirearmType.Shotgun
+                    : name.StartsWith("pistol", StringComparison.OrdinalIgnoreCase)
+                        ? FirearmType.Pistol
+                        : FirearmType.Rifle;
+                session.Events.StartStream<Firearm>(Guid.CreateVersion7(),
+                    new FirearmCreated(name,
+                                       DateTimeOffset.UtcNow,
+                                       causationId,
+                                       new MlrbId(Guid.CreateVersion7()),
+                                       type));
+                causationIds.Add(Firearm.NormalizeName(name), causationId);
+            }
+
+            await session.SaveChangesAsync();
+            return causationIds;
         }
 
         sealed class AmmoDescriptionRow

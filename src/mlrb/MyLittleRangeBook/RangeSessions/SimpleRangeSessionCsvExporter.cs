@@ -130,7 +130,7 @@ namespace MyLittleRangeBook.RangeSessions
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 SimpleRangeSession rangeSession = row.RangeSession;
-                csv.WriteField(((MlrbId)row.EventId).ToUlidString());
+                csv.WriteField(row.EventId.FormatEventId());
                 csv.WriteField(row.RowId.ToString(CultureInfo.InvariantCulture));
                 csv.WriteField(DateOnly.FromDateTime(rangeSession.EventDate)
                     .ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));

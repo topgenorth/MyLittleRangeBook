@@ -140,6 +140,7 @@
 
                         <!-- Left Column: Name and Round Count -->
                         <Grid Grid.Column="0"
+                              RowDefinitions="Auto,Auto"
                               ColumnSpacing="10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -147,12 +148,20 @@
                             </Grid.ColumnDefinitions>
                             <!-- Firearm Name -->
                             <TextBlock Grid.Column="0"
+                                       Grid.Row="0"
                                        HorizontalAlignment="Left"
                                        FontWeight="SemiBold"
                                        Text="{Binding Name}" />
+                            <TextBlock Grid.Column="0"
+                                       Grid.Row="1"
+                                       FontSize="12"
+                                       Text="{Binding DetailsText}" />
                             <!-- Round Count -->
                             <TextBlock Grid.Column="1"
+                                       Grid.Row="0"
+                                       Grid.RowSpan="2"
                                        HorizontalAlignment="Right"
+                                       VerticalAlignment="Center"
                                        Text="{Binding RoundsFired, StringFormat='Rounds fired: {0}'}" />
                         </Grid>
 

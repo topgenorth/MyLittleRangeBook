@@ -42,9 +42,8 @@ namespace MyLittleRangeBook.RangeSessions
                     CausationId = GetCausationId(rangeSessionEvent.CausationId, rangeSessionEvent.Id)
                 };
 
-                Result<Guid> firearmResult = await _session.FetchOrStartFirearmAsync(createEvent.FirearmName,
-                                                                                       createEvent.Id,
-                                                                                       cancellationToken)
+                Result<Guid> firearmResult = await _session.FindFirearmAsync(createEvent.FirearmName,
+                                                                              cancellationToken)
                                                             .ConfigureAwait(false);
                 if (firearmResult.IsFailed)
                 {
@@ -247,9 +246,8 @@ namespace MyLittleRangeBook.RangeSessions
                     string firearmNameKey = Firearm.NormalizeName(createEvent.FirearmName);
                     if (firearmsStarted.Add(firearmNameKey))
                     {
-                        Result<Guid> firearmResult = await _session.FetchOrStartFirearmAsync(
+                        Result<Guid> firearmResult = await _session.FindFirearmAsync(
                             createEvent.FirearmName,
-                            createEvent.Id,
                             cancellationToken).ConfigureAwait(false);
                         if (firearmResult.IsFailed)
                         {
@@ -300,7 +298,6 @@ namespace MyLittleRangeBook.RangeSessions
                 Guid[] requestedEventIdArray = requestedEventIds.ToArray();
                 HashSet<Guid> existingSessionEventIds = [];
                 HashSet<Guid> existingAdjustmentEventIds = [];
-                bool eventStoreIsEmpty = false;
                 if (requestedEventIdArray.Length > 0)
                 {
                     IReadOnlyList<SimpleRangeSession> existingSessions = await _session
@@ -317,10 +314,17 @@ namespace MyLittleRangeBook.RangeSessions
                         .ConfigureAwait(false);
                     existingAdjustmentEventIds = existingAdjustments.Select(adjustment => adjustment.Id).ToHashSet();
 
-                    var eventQuery = await _session.Events.QueryEventsAsync(
-                        new EventQuery { PageSize = 1 }, cancellationToken).ConfigureAwait(false);
-                    eventStoreIsEmpty = eventQuery.TotalCount == 0;
-                    if (!eventStoreIsEmpty)
+                    IReadOnlyList<SimpleRangeSession> anyExistingSessions = await _session.Query<SimpleRangeSession>()
+                        .Take(1)
+                        .ToListAsync(cancellationToken)
+                        .ConfigureAwait(false);
+                    IReadOnlyList<RoundCountAdjustmentImportIdentity> anyExistingAdjustments =
+                        await _session.Query<RoundCountAdjustmentImportIdentity>()
+                            .Take(1)
+                            .ToListAsync(cancellationToken)
+                            .ConfigureAwait(false);
+                    bool hasImportHistory = anyExistingSessions.Count > 0 || anyExistingAdjustments.Count > 0;
+                    if (hasImportHistory)
                     {
                         Guid[] unknownEventIds = requestedEventIdArray
                             .Where(eventId => !existingSessionEventIds.Contains(eventId) &&
@@ -379,9 +383,8 @@ namespace MyLittleRangeBook.RangeSessions
                         string adjustmentFirearmNameKey = Firearm.NormalizeName(adjustedData.FirearmName);
                         if (!firearmIdsByName.TryGetValue(adjustmentFirearmNameKey, out Guid firearmId))
                         {
-                            Result<Guid> firearmResult = await _session.FetchOrStartFirearmAsync(
+                            Result<Guid> firearmResult = await _session.FindFirearmAsync(
                                 adjustedData.FirearmName,
-                                stagedAdjustment.Id,
                                 cancellationToken).ConfigureAwait(false);
                             if (firearmResult.IsFailed)
                             {
@@ -420,9 +423,8 @@ namespace MyLittleRangeBook.RangeSessions
                     string firearmNameKey = Firearm.NormalizeName(createEvent.FirearmName);
                     if (!firearmIdsByName.ContainsKey(firearmNameKey))
                     {
-                        Result<Guid> firearmResult = await _session.FetchOrStartFirearmAsync(
+                        Result<Guid> firearmResult = await _session.FindFirearmAsync(
                             createEvent.FirearmName,
-                            stream.Id,
                             cancellationToken).ConfigureAwait(false);
                         if (firearmResult.IsFailed)
                         {

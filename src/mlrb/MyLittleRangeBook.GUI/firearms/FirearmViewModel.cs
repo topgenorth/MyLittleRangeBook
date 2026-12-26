@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.Diagnostics.CodeAnalysis;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MyLittleRangeBook.Models;
 using MyLittleRangeBook.Firearms;
 
 namespace MyLittleRangeBook.GUI
@@ -22,13 +23,25 @@ namespace MyLittleRangeBook.GUI
             Created = firearmTableRow.Created;
         }
 
-        public FirearmViewModel(Firearm firearm, int roundsFired)
+        public FirearmViewModel()
+        {
+            Id = Guid.Empty;
+            Name = string.Empty;
+            RoundsFired = 0;
+            Modified = DateTimeOffset.UtcNow;
+            Created = Modified;
+        }
+
+        public FirearmViewModel(Firearm firearm, int roundsFired, string cartridgeName = "Not assigned")
         {
             Id = firearm.Id;
             Name = firearm.Name;
             RoundsFired = roundsFired;
             Modified = firearm.Modified;
             Created = firearm.Created;
+            CartridgeId = firearm.CartridgeId;
+            CartridgeName = cartridgeName;
+            Type = firearm.Type;
         }
 
         [ObservableProperty] [Required] public partial Guid Id { get; private set; }
@@ -39,6 +52,17 @@ namespace MyLittleRangeBook.GUI
         [ObservableProperty] public partial string? Notes { get; set; }
         [ObservableProperty] [Required] [NotifyDataErrorInfo] public partial DateTimeOffset Modified { get; set; }
         [ObservableProperty] [Required] [NotifyDataErrorInfo] public partial DateTimeOffset Created { get; set; }
+        [ObservableProperty] public partial MlrbId CartridgeId { get; set; } = MlrbId.Empty;
+        [ObservableProperty] public partial string CartridgeName { get; set; } = "Not assigned";
+        [ObservableProperty] public partial FirearmType Type { get; set; } = FirearmType.Unknown;
+
+        public string DetailsText => $"{(Type == FirearmType.Unknown ? "Type not assigned" : Type)} · {CartridgeName}";
+
+        internal void SetId(Guid id) => Id = id;
+
+        partial void OnCartridgeNameChanged(string value) => OnPropertyChanged(nameof(DetailsText));
+
+        partial void OnTypeChanged(FirearmType value) => OnPropertyChanged(nameof(DetailsText));
 
         public object Clone()
         {

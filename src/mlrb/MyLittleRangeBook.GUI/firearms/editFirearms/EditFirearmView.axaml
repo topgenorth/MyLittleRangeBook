@@ -5,29 +5,55 @@
              xmlns:controls="clr-namespace:SharedControls.Controls;assembly=SharedControls"
              xmlns:services="clr-namespace:SharedControls.Services;assembly=SharedControls"
              xmlns:gui="clr-namespace:MyLittleRangeBook.GUI"
+             xmlns:cartridges="clr-namespace:MyLittleRangeBook.Cartridges;assembly=MyLittleRangeBook"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              services:DialogManager.Register="{Binding}"
              x:DataType="gui:EditFirearmViewModel"
              x:Class="MyLittleRangeBook.GUI.EditFirearmView">
     <Grid Margin="10" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="10">
-        <TextBlock Text="{Binding Item.Name}"
-                   FontSize="20"
-                   FontWeight="SemiBold" />
+        <StackPanel Spacing="5">
+            <TextBlock Text="{Binding Item.Name}"
+                       FontSize="20"
+                       FontWeight="SemiBold"
+                       IsVisible="{Binding IsExistingFirearm}" />
+            <TextBox Text="{Binding Item.Name}"
+                     PlaceholderText="Firearm name"
+                     IsVisible="{Binding IsNewFirearm}" />
+        </StackPanel>
 
         <ScrollViewer Grid.Row="1">
             <StackPanel Spacing="8">
-                <controls:LabeledControl Header="Describe your changes">
-                    <TextBox Text="{Binding ModificationDescription}"
-                             AcceptsReturn="True"
-                             MinHeight="120"
-                             MaxHeight="300"
-                             VerticalContentAlignment="Top"
-                             PlaceholderText="Describe what changed about this firearm." />
+                <controls:LabeledControl Header="Type">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <RadioButton Content="Rifle"
+                                     GroupName="FirearmType"
+                                     IsChecked="{Binding IsRifleSelected, Mode=TwoWay}" />
+                        <RadioButton Content="Pistol"
+                                     GroupName="FirearmType"
+                                     IsChecked="{Binding IsPistolSelected, Mode=TwoWay}" />
+                        <RadioButton Content="Shotgun"
+                                     GroupName="FirearmType"
+                                     IsChecked="{Binding IsShotgunSelected, Mode=TwoWay}" />
+                    </StackPanel>
+                </controls:LabeledControl>
+                <controls:LabeledControl Header="Cartridge">
+                    <ComboBox ItemsSource="{Binding Cartridges}"
+                              SelectedItem="{Binding SelectedCartridge}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="cartridges:CartridgeCatalogItem">
+                                <TextBlock Text="{Binding Name}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </controls:LabeledControl>
+                <controls:LabeledControl Header="Round count">
+                    <TextBox Text="{Binding Item.RoundsFired}"
+                             IsReadOnly="True" />
                 </controls:LabeledControl>
             </StackPanel>
         </ScrollViewer>
 
-        <StackPanel Grid.Row="2" Spacing="5">
+        <StackPanel Grid.Row="2" Spacing="5" IsVisible="{Binding IsExistingFirearm}">
             <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBlock Text="Associated images"
                            FontWeight="SemiBold"

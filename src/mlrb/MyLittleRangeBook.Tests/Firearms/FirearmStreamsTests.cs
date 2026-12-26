@@ -5,6 +5,7 @@ using JasperFx.Events;
 using JasperFx.Events.Projections;
 using Microsoft.Data.Sqlite;
 using MyLittleRangeBook.Firearms;
+using MyLittleRangeBook.Models;
 
 namespace MyLittleRangeBook.Tests.Firearms
 {
@@ -49,9 +50,10 @@ namespace MyLittleRangeBook.Tests.Firearms
         [InlineData("  Glock 19  ")]
         public async Task FetchOrStartFirearmAsync_IgnoresCaseAndSurroundingWhitespace(string otherSpelling)
         {
-            Guid original = await CreateFirearmAsync("Glock 19");
+            MlrbId cartridgeId = new(Guid.CreateVersion7());
+            Guid original = await CreateFirearmAsync("Glock 19", cartridgeId, FirearmType.Pistol);
 
-            Guid matched = await CreateFirearmAsync(otherSpelling);
+            Guid matched = await CreateFirearmAsync(otherSpelling, cartridgeId, FirearmType.Pistol);
 
             matched.ShouldBe(original);
             await using IQuerySession query = _store.QuerySession();
@@ -62,19 +64,22 @@ namespace MyLittleRangeBook.Tests.Firearms
         [Fact]
         public async Task FetchOrStartFirearmAsync_StoresTheTrimmedNameWithItsOriginalCasing()
         {
-            Guid id = await CreateFirearmAsync("  Glock 19  ");
+            MlrbId cartridgeId = new(Guid.CreateVersion7());
+            Guid id = await CreateFirearmAsync("  Glock 19  ", cartridgeId, FirearmType.Pistol);
 
             await using IQuerySession query   = _store.QuerySession();
             Firearm?                  firearm = await query.LoadAsync<Firearm>(id);
             firearm.ShouldNotBeNull();
             firearm.Name.ShouldBe("Glock 19");
             firearm.NameKey.ShouldBe("glock 19");
+            firearm.CartridgeId.ShouldBe(cartridgeId);
+            firearm.Type.ShouldBe(FirearmType.Pistol);
         }
 
         [Fact]
         public async Task StartingASecondStreamForTheSameNormalizedName_IsRefused()
         {
-            await CreateFirearmAsync("Glock 19");
+            await CreateFirearmAsync("Glock 19", new MlrbId(Guid.CreateVersion7()), FirearmType.Pistol);
 
             await using IDocumentSession session = _store.LightweightSession();
             session.Events.StartStream<Firearm>(Guid.CreateVersion7(),
@@ -94,16 +99,32 @@ namespace MyLittleRangeBook.Tests.Firearms
         {
             await using IDocumentSession session = _store.LightweightSession();
 
-            Result<Guid> result = await session.FetchOrStartFirearmAsync(firearmName);
+            Result<Guid> result = await session.FetchOrStartFirearmAsync(
+                firearmName,
+                new MlrbId(Guid.CreateVersion7()),
+                FirearmType.Rifle);
 
             result.IsFailed.ShouldBeTrue();
         }
 
-        async Task<Guid> CreateFirearmAsync(string firearmName)
+        [Fact]
+        public async Task FetchOrStartFirearmAsync_RejectsUnspecifiedType()
         {
             await using IDocumentSession session = _store.LightweightSession();
 
-            Result<Guid> result = await session.FetchOrStartFirearmAsync(firearmName);
+            Result<Guid> result = await session.FetchOrStartFirearmAsync(
+                "Rifle",
+                new MlrbId(Guid.CreateVersion7()),
+                FirearmType.Unknown);
+
+            result.IsFailed.ShouldBeTrue();
+        }
+
+        async Task<Guid> CreateFirearmAsync(string firearmName, MlrbId cartridgeId, FirearmType type)
+        {
+            await using IDocumentSession session = _store.LightweightSession();
+
+            Result<Guid> result = await session.FetchOrStartFirearmAsync(firearmName, cartridgeId, type);
             result.IsSuccess.ShouldBeTrue();
             await session.SaveChangesAsync();
             return result.Value;

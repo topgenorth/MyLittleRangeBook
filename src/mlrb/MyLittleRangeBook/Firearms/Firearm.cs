@@ -22,6 +22,10 @@ namespace MyLittleRangeBook.Firearms
         /// </summary>
         public string Name { get; set; } = string.Empty;
 
+        public MlrbId CartridgeId { get; set; } = MlrbId.Empty;
+
+        public FirearmType Type { get; set; } = FirearmType.Unknown;
+
         /// <summary>
         ///     The natural key of the firearm: <see cref="Name" /> normalized by <see cref="NormalizeName" />.  This is
         ///     what makes "Glock 19", "glock 19" and " GLOCK 19 " the same firearm.
@@ -73,7 +77,21 @@ namespace MyLittleRangeBook.Firearms
         {
             Name        = e.FirearmName.Trim();
             NameKey     = NormalizeName(e.FirearmName);
+            CartridgeId = e.CartridgeId;
+            Type        = e.Type;
+            Created     = e.OccurredUtc;
+            Modified    = e.OccurredUtc;
+            CorrelationId = e.CausationId;
             CausationId = e.CausationId;
+        }
+
+        public void Apply(FirearmDetailsChanged e)
+        {
+            CartridgeId = e.CartridgeId;
+            Type        = e.Type;
+            Modified      = e.OccurredUtc;
+            CorrelationId = e.CorrelationId;
+            CausationId   = e.CausationId;
         }
 
         /// <summary>

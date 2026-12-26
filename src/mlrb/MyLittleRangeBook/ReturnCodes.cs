@@ -20,6 +20,8 @@
         /// </summary>
         public const int COMMAND_CANCELLED = 2;
 
+        public const int FIREARM_ADD_FAILURE = 701;
+
         #region SQLite specific return codes
         /// <summary>
         ///     Could not find the SQLITE database file.

@@ -13,7 +13,9 @@ using Fisher;
 using Fisher.Linq;
 using FluentResults;
 using JasperFx.Events;
+using MyLittleRangeBook.Cartridges;
 using MyLittleRangeBook.Firearms;
+using MyLittleRangeBook.Models;
 using MyLittleRangeBook.RangeSessions;
 using SharedControls.Controls;
 using SharedControls.Services;
@@ -27,12 +29,15 @@ namespace MyLittleRangeBook.GUI
         private readonly IDocumentSession _session;
         private readonly IImageAssetStore _imageAssetStore;
         private readonly IFirearmEventWriter _firearmEventWriter;
+        private readonly ICartridgeCatalogService _cartridgeCatalogService;
+        private IReadOnlyList<CartridgeCatalogItem> _allCartridges = [];
 
         public EditFirearmViewModel(FirearmViewModel firearm,
                                     Func<IDialogParticipant, IDialogService> dialogServiceFactory,
                                     IDocumentSession session,
                                     IImageAssetStore imageAssetStore,
                                     IFirearmEventWriter firearmEventWriter,
+                                    ICartridgeCatalogService cartridgeCatalogService,
                                     ILogger logger)
         {
             Item = firearm;
@@ -40,16 +45,72 @@ namespace MyLittleRangeBook.GUI
             _session = session;
             _imageAssetStore = imageAssetStore;
             _firearmEventWriter = firearmEventWriter;
+            _cartridgeCatalogService = cartridgeCatalogService;
             _logger = logger;
-            InitialLoadTask = LoadImagesAsync();
+            InitialLoadTask = LoadInitialDataAsync();
         }
 
         public FirearmViewModel Item { get; }
         public ObservableCollection<FirearmImageViewModel> Images { get; } = [];
+        public ObservableCollection<CartridgeCatalogItem> Cartridges { get; } = [];
+        public IReadOnlyList<FirearmType> AvailableFirearmTypes { get; } =
+            [FirearmType.Rifle, FirearmType.Pistol, FirearmType.Shotgun];
         public Task InitialLoadTask { get; }
+        public bool IsNewFirearm => Item.Id == Guid.Empty;
+        public bool IsExistingFirearm => !IsNewFirearm;
+
+        [ObservableProperty]
+        public partial CartridgeCatalogItem? SelectedCartridge { get; set; }
+
+        [ObservableProperty]
+        public partial FirearmType? SelectedType { get; set; }
+
+        public bool IsRifleSelected
+        {
+            get => SelectedType == FirearmType.Rifle;
+            set
+            {
+                if (value)
+                {
+                    SelectedType = FirearmType.Rifle;
+                }
+            }
+        }
+
+        public bool IsPistolSelected
+        {
+            get => SelectedType == FirearmType.Pistol;
+            set
+            {
+                if (value)
+                {
+                    SelectedType = FirearmType.Pistol;
+                }
+            }
+        }
+
+        public bool IsShotgunSelected
+        {
+            get => SelectedType == FirearmType.Shotgun;
+            set
+            {
+                if (value)
+                {
+                    SelectedType = FirearmType.Shotgun;
+                }
+            }
+        }
 
         [ObservableProperty]
         public partial string ModificationDescription { get; set; } = string.Empty;
+
+        partial void OnSelectedTypeChanged(FirearmType? value)
+        {
+            OnPropertyChanged(nameof(IsRifleSelected));
+            OnPropertyChanged(nameof(IsPistolSelected));
+            OnPropertyChanged(nameof(IsShotgunSelected));
+            UpdateAvailableCartridges();
+        }
 
         [RelayCommand]
         void Cancel() => _dialogService.ReturnResultFromOverlayDialog(null);
@@ -120,37 +181,72 @@ namespace MyLittleRangeBook.GUI
         async Task SaveAsync(CancellationToken cancellationToken = default)
         {
             string description = ModificationDescription.Trim();
-            if (string.IsNullOrWhiteSpace(description))
+            string firearmName = Item.Name.Trim();
+            if (string.IsNullOrWhiteSpace(firearmName))
             {
                 await _dialogService.ShowOverlayDialogAsync<DialogResult>(
                     "Validation Error",
-                    "Describe the changes before saving.",
+                    "A firearm name is required.",
                     DialogCommands.Ok);
                 return;
             }
 
-            if (Item.Id == Guid.Empty)
+            if (SelectedCartridge is null)
             {
-                await _dialogService.ShowOverlayDialogAsync<DialogResult>(
-                    "Error",
-                    "The firearm could not be saved because its event stream was not found.",
-                    DialogCommands.Ok);
+                await ShowValidationErrorAsync("Select a cartridge before saving.");
+                return;
+            }
+
+            if (SelectedType is not FirearmType type || type == FirearmType.Unknown)
+            {
+                await ShowValidationErrorAsync("Select a firearm type before saving.");
                 return;
             }
 
             try
             {
-                Guid commandId = Guid.CreateVersion7();
                 DateTimeOffset occurredUtc = DateTimeOffset.UtcNow;
-                FirearmModified firearmModified = new(Item.Name,
-                                                       description,
-                                                       occurredUtc,
-                                                       commandId,
-                                                       commandId);
-                _session.Events.Append(Item.Id, firearmModified);
-                await _session.SaveChangesAsync(cancellationToken);
+                DateTimeOffset modifiedUtc = occurredUtc;
+                if (IsNewFirearm)
+                {
+                    Result<Guid> createResult = await _firearmEventWriter.CreateAsync(
+                        firearmName,
+                        SelectedCartridge.Id,
+                        type,
+                        cancellationToken);
+                    if (createResult.IsFailed)
+                    {
+                        await ShowValidationErrorAsync(string.Join(Environment.NewLine,
+                            createResult.Errors.Select(error => error.Message)));
+                        return;
+                    }
 
-                Item.Modified = occurredUtc;
+                    Item.SetId(createResult.Value);
+                    Item.Name = firearmName;
+                    Item.Created = occurredUtc;
+                }
+                else
+                {
+                    Result<DateTimeOffset> updateResult = await _firearmEventWriter.UpdateDetailsAsync(
+                        Item.Id,
+                        SelectedCartridge.Id,
+                        type,
+                        description,
+                        cancellationToken);
+                    if (updateResult.IsFailed)
+                    {
+                        await ShowValidationErrorAsync(string.Join(Environment.NewLine,
+                            updateResult.Errors.Select(error => error.Message)));
+                        return;
+                    }
+
+                    modifiedUtc = updateResult.Value;
+                }
+
+                Item.CartridgeId = SelectedCartridge.Id;
+                Item.CartridgeName = SelectedCartridge.Name;
+                Item.Type = type;
+                Item.Modified = modifiedUtc;
                 _dialogService.ReturnResultFromOverlayDialog(Item);
             }
             catch (OperationCanceledException)
@@ -176,6 +272,69 @@ namespace MyLittleRangeBook.GUI
             ".gif"  => "image/gif",
             _       => "application/octet-stream"
         };
+
+        async Task LoadInitialDataAsync()
+        {
+            try
+            {
+                Result<IReadOnlyList<CartridgeCatalogItem>> result = await _cartridgeCatalogService.GetAllAsync(
+                    includeRetired: true,
+                    cancellationToken: CancellationToken.None);
+                if (result.IsFailed)
+                {
+                    _logger.Error("Could not load cartridges for firearm editor: {Errors}",
+                        string.Join("; ", result.Errors.Select(error => error.Message)));
+                    return;
+                }
+
+                _allCartridges = result.Value.Where(cartridge =>
+                    cartridge.IsActive || cartridge.Id == Item.CartridgeId).ToArray();
+                SelectedType = Item.Type == FirearmType.Unknown ? null : Item.Type;
+                UpdateAvailableCartridges();
+                SelectedCartridge = Cartridges.SingleOrDefault(cartridge => cartridge.Id == Item.CartridgeId);
+                if (IsExistingFirearm)
+                {
+                    await LoadImagesAsync();
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                _logger.Error(exception, "Could not load data for firearm editor.");
+            }
+        }
+
+        void UpdateAvailableCartridges()
+        {
+            CartridgeUseType? useType = SelectedType switch
+            {
+                FirearmType.Rifle => CartridgeUseType.Rifle,
+                FirearmType.Pistol => CartridgeUseType.Handgun,
+                FirearmType.Shotgun => CartridgeUseType.Shotgun,
+                _ => null
+            };
+            IEnumerable<CartridgeCatalogItem> availableCartridges = useType is { } selectedUseType
+                ? _allCartridges.Where(cartridge => cartridge.UseTags.Contains(selectedUseType))
+                : _allCartridges;
+
+            Cartridges.Clear();
+            foreach (CartridgeCatalogItem cartridge in availableCartridges)
+            {
+                Cartridges.Add(cartridge);
+            }
+
+            if (SelectedCartridge is not null &&
+                !Cartridges.Any(cartridge => cartridge.Id == SelectedCartridge.Id))
+            {
+                SelectedCartridge = null;
+            }
+        }
+
+        Task ShowValidationErrorAsync(string message) =>
+            _dialogService.ShowOverlayDialogAsync<DialogResult>("Validation Error", message, DialogCommands.Ok);
 
         async Task LoadImagesAsync(CancellationToken cancellationToken = default)
         {

@@ -113,10 +113,11 @@ namespace MyLittleRangeBook
                 goto Exit;
             }
 
-            Result<Guid> rFirearmId = await _session.FetchOrStartFirearmAsync(firearm, cancellationToken);
+            Result<Guid> rFirearmId = await _session.FindFirearmAsync(firearm, cancellationToken);
             if (rFirearmId.IsFailed)
             {
-                _cliDisplay.PrintFailure("A firearm name is required.");
+                _cliDisplay.PrintFailure(string.Join(Environment.NewLine,
+                    rFirearmId.Errors.Select(error => error.Message)));
                 returnCode = ReturnCodes.SHOTVIEW_FILE_READ_FAILURE;
                 goto Exit;
             }

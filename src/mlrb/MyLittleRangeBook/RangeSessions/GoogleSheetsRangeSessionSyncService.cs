@@ -536,7 +536,7 @@ namespace MyLittleRangeBook.RangeSessions
 
         static string[] Serialize(GoogleSheetsSyncEventRow row) =>
         [
-            ((MlrbId)row.EventId).ToUlidString(),
+            row.EventId.FormatEventId(),
             row.RowId.ToString(CultureInfo.InvariantCulture),
             row.EventDate.ToString(EventDateFormat, CultureInfo.InvariantCulture),
             row.FirearmName,
