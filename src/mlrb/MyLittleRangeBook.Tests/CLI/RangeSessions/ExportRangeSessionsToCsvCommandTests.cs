@@ -91,11 +91,7 @@ namespace MyLittleRangeBook.Tests.CLI.RangeSessions
             finally
             {
                 await store.DisposeAsync();
-                SqliteConnection.ClearAllPools();
-                if (File.Exists(databasePath))
-                {
-                    File.Delete(databasePath);
-                }
+                await SqliteTestDatabase.DeleteAsync(databasePath);
 
                 if (File.Exists(csvPath))
                 {
