@@ -1,27 +1,25 @@
 using System.IO;
 using System.Linq;
-using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
+using MyLittleRangeBook.Config;
 
 namespace MyLittleRangeBook.GUI
 {
     public sealed class AppSettingsConfigurationWriter : IAppSettingsConfigurationWriter
     {
         readonly IConfiguration _configuration;
-        readonly SemaphoreSlim _writeLock = new(1, 1);
-        readonly string _settingsFilePath;
+        readonly AppSettingsFileEditor _editor;
 
         public AppSettingsConfigurationWriter(IConfiguration configuration) :
             this(configuration, MyLittleRangeBook.Config.ConfigurationExtensions.DefaultAppSettingsFile.FullName) { }
 
         public AppSettingsConfigurationWriter(IConfiguration configuration, string settingsFilePath)
         {
-            _configuration    = configuration;
-            _settingsFilePath = Path.GetFullPath(settingsFilePath);
+            _configuration = configuration;
+            _editor        = new AppSettingsFileEditor(settingsFilePath);
         }
 
         public async Task SaveDatabasePathAsync(string databasePath)
@@ -36,7 +34,7 @@ namespace MyLittleRangeBook.GUI
 
             await UpdateSettingsAsync(root =>
             {
-                JsonObject connectionStrings = GetOrCreateObject(root, "ConnectionStrings");
+                JsonObject connectionStrings = AppSettingsFileEditor.GetOrCreateObject(root, "ConnectionStrings");
                 string? currentConnectionString = connectionStrings["SqliteConnection"]?.GetValue<string>()
                                                    ?? _configuration.GetConnectionString("SqliteConnection");
                 if (string.IsNullOrWhiteSpace(currentConnectionString))
@@ -67,7 +65,7 @@ namespace MyLittleRangeBook.GUI
                     throw new InvalidOperationException("The Serilog file sink is not configured.");
                 }
 
-                JsonObject args = GetOrCreateObject(fileSink, "Args");
+                JsonObject args = AppSettingsFileEditor.GetOrCreateObject(fileSink, "Args");
                 string? configuredLogPath = args["path"]?.GetValue<string>()
                                             ?? _configuration["Serilog:WriteTo:2:Args:path"];
                 string logFileName = Path.GetFileName(configuredLogPath ?? string.Empty);
@@ -83,57 +81,11 @@ namespace MyLittleRangeBook.GUI
 
         async Task UpdateSettingsAsync(Action<JsonObject> update)
         {
-            await _writeLock.WaitAsync();
-            string? temporaryFilePath = null;
-            try
+            await _editor.UpdateAsync(update);
+            if (_configuration is IConfigurationRoot configurationRoot)
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(_settingsFilePath)!);
-                JsonObject root = await ReadSettingsAsync();
-                update(root);
-
-                temporaryFilePath = $"{_settingsFilePath}.{Guid.NewGuid():N}.tmp";
-                string json = root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
-                await File.WriteAllTextAsync(temporaryFilePath, json);
-                File.Move(temporaryFilePath, _settingsFilePath, overwrite: true);
-                temporaryFilePath = null;
-
-                if (_configuration is IConfigurationRoot configurationRoot)
-                {
-                    configurationRoot.Reload();
-                }
+                configurationRoot.Reload();
             }
-            finally
-            {
-                if (temporaryFilePath is not null && File.Exists(temporaryFilePath))
-                {
-                    File.Delete(temporaryFilePath);
-                }
-
-                _writeLock.Release();
-            }
-        }
-
-        async Task<JsonObject> ReadSettingsAsync()
-        {
-            if (!File.Exists(_settingsFilePath))
-            {
-                return new JsonObject();
-            }
-
-            JsonNode? root = JsonNode.Parse(await File.ReadAllTextAsync(_settingsFilePath));
-            return root as JsonObject
-                   ?? throw new InvalidOperationException("The appsettings.json root must be a JSON object.");
-        }
-
-        static JsonObject GetOrCreateObject(JsonObject parent, string propertyName)
-        {
-            if (parent[propertyName] is null)
-            {
-                parent[propertyName] = new JsonObject();
-            }
-
-            return parent[propertyName] as JsonObject
-                   ?? throw new InvalidOperationException($"The '{propertyName}' appsettings section must be an object.");
         }
     }
 }

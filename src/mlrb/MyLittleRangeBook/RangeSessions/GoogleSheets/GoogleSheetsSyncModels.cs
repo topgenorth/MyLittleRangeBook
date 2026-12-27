@@ -24,9 +24,8 @@ namespace MyLittleRangeBook.RangeSessions.GoogleSheets
 
     public static class GoogleSheetsSyncConfiguration
     {
-        public const string SectionName               = "GoogleSheets";
-        public const string SpreadsheetIdKey          = "SpreadsheetId";
-        public const string OAuthClientSecretsFileKey = "OAuthClientSecretsFile";
+        public const string SectionName      = "GoogleSheets";
+        public const string SpreadsheetIdKey = "SpreadsheetId";
 
         public static bool TryNormalizeSpreadsheetId(string value, out string spreadsheetId)
         {

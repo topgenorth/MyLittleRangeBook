@@ -1,34 +1,32 @@
+using System.Diagnostics;
 using System.Globalization;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using Google.Apis.Auth.OAuth2;
-using Google.Apis.Auth.OAuth2.Responses;
+using System.Net;
+using Google;
+using Google.Apis.Http;
 using Google.Apis.Services;
 using Google.Apis.Sheets.v4;
 using Google.Apis.Sheets.v4.Data;
-using Google.Apis.Util.Store;
-using FluentResults;
-using Microsoft.Extensions.Configuration;
-using NativeSecrets.Core;
 
 namespace MyLittleRangeBook.RangeSessions.GoogleSheets
 {
     public class GoogleSheetsSyncClient : IGoogleSheetsSyncClient, IDisposable
     {
-        const           string         ApplicationName       = "MyLittleRangeBook";
-        const           string         NativeSecretsPackage  = "com.mylittlerangebook.app";
-        const           string         NativeSecretsService  = "GoogleSheetsOAuth";
-        const           string         NativeSecretsManifest = "__google-sheets-token-keys";
-        static readonly string[]       Scopes                = [SheetsService.Scope.Spreadsheets];
-        readonly        IConfiguration _configuration;
-        readonly        ILogger        _logger;
-        readonly        SemaphoreSlim  _serviceLock = new(1, 1);
-        SheetsService?                 _sheetsService;
+        const    string                     ApplicationName = "MyLittleRangeBook";
+        readonly IGoogleSheetsAuthorization _authorization;
+        readonly IHttpClientFactory?        _httpClientFactory;
+        readonly ILogger                    _logger;
+        SheetsService?                      _sheetsService;
 
-        public GoogleSheetsSyncClient(IConfiguration configuration, ILogger logger)
+        public GoogleSheetsSyncClient(IGoogleSheetsAuthorization authorization, ILogger logger)
+            : this(authorization, logger, null) { }
+
+        internal GoogleSheetsSyncClient(IGoogleSheetsAuthorization authorization,
+                                        ILogger                    logger,
+                                        IHttpClientFactory?        httpClientFactory)
         {
-            _configuration = configuration;
-            _logger        = logger;
+            _authorization     = authorization;
+            _logger            = logger;
+            _httpClientFactory = httpClientFactory;
         }
 
         public async Task<Result<GoogleSheetsWorkbook>> ReadWorkbookAsync(string            spreadsheetId,
@@ -36,10 +34,18 @@ namespace MyLittleRangeBook.RangeSessions.GoogleSheets
         {
             try
             {
-                SheetsService service = await GetSheetsServiceAsync(cancellationToken).ConfigureAwait(false);
-                Spreadsheet spreadsheet = await service.Spreadsheets.Get(spreadsheetId)
-                                                       .ExecuteAsync(cancellationToken)
-                                                       .ConfigureAwait(false);
+                Result<SheetsService> connection = await ConnectAsync(cancellationToken).ConfigureAwait(false);
+                if (connection.IsFailed)
+                {
+                    return Result.Fail<GoogleSheetsWorkbook>(connection.Errors);
+                }
+
+                SheetsService service = connection.Value;
+                Spreadsheet spreadsheet = await LogOperationAsync("workbook read", spreadsheetId, "all",
+                                                                  () => service.Spreadsheets.Get(spreadsheetId)
+                                                                               .ExecuteAsync(cancellationToken),
+                                                                  _ => 0)
+                                             .ConfigureAwait(false);
                 List<GoogleSheetsWorksheet> worksheets = [];
                 foreach (Sheet sheet in spreadsheet.Sheets ?? [])
                 {
@@ -53,8 +59,12 @@ namespace MyLittleRangeBook.RangeSessions.GoogleSheets
                         request.ValueRenderOption =
                             SpreadsheetsResource.ValuesResource.GetRequest.ValueRenderOptionEnum.UNFORMATTEDVALUE;
                         request.MajorDimension = SpreadsheetsResource.ValuesResource.GetRequest.MajorDimensionEnum.ROWS;
-                        ValueRange valueRange = await request.ExecuteAsync(cancellationToken).ConfigureAwait(false);
-                        rows = valueRange.Values
+                        ValueRange valueRange = await LogOperationAsync("tab read", spreadsheetId, title,
+                                                                        () => request.ExecuteAsync(cancellationToken),
+                                                                        range => range.Values?.Count ?? 0)
+                                                   .ConfigureAwait(false);
+                        // Google omits the values of an empty tab.
+                        rows = (valueRange.Values ?? [])
                                          .Select(row => (IReadOnlyList<string>)row.Select(ToCellText).ToArray())
                                          .ToArray();
                     }
@@ -70,8 +80,7 @@ namespace MyLittleRangeBook.RangeSessions.GoogleSheets
             }
             catch (Exception ex)
             {
-                _logger.Error(ex, "Could not read the Google Sheets workbook");
-                return Result.Fail<GoogleSheetsWorkbook>(ex.ToError());
+                return Result.Fail<GoogleSheetsWorkbook>(ToUserMessage("read the Google Sheets workbook", ex));
             }
         }
 
@@ -86,7 +95,18 @@ namespace MyLittleRangeBook.RangeSessions.GoogleSheets
 
             try
             {
-                SheetsService service  = await GetSheetsServiceAsync(cancellationToken).ConfigureAwait(false);
+                SheetsService? service = _sheetsService;
+                if (service is null)
+                {
+                    Result<SheetsService> connection = await ConnectAsync(cancellationToken).ConfigureAwait(false);
+                    if (connection.IsFailed)
+                    {
+                        return Result.Fail(connection.Errors);
+                    }
+
+                    service = connection.Value;
+                }
+
                 List<Request> requests = [];
                 foreach (GoogleSheetsWorksheetUpdate update in updates)
                 {
@@ -133,11 +153,13 @@ namespace MyLittleRangeBook.RangeSessions.GoogleSheets
                                  });
                 }
 
-                await service.Spreadsheets.BatchUpdate(
-                                                       new BatchUpdateSpreadsheetRequest { Requests = requests },
-                                                       spreadsheetId)
-                             .ExecuteAsync(cancellationToken)
-                             .ConfigureAwait(false);
+                BatchUpdateSpreadsheetRequest batch = new() { Requests = requests };
+                await LogOperationAsync("batch write", spreadsheetId,
+                                        string.Join(", ", updates.Select(update => update.Title)),
+                                        () => service.Spreadsheets.BatchUpdate(batch, spreadsheetId)
+                                                     .ExecuteAsync(cancellationToken),
+                                        _ => updates.Sum(update => update.Rows.Count))
+                   .ConfigureAwait(false);
                 return Result.Ok();
             }
             catch (OperationCanceledException)
@@ -146,68 +168,81 @@ namespace MyLittleRangeBook.RangeSessions.GoogleSheets
             }
             catch (Exception ex)
             {
-                _logger.Error(ex, "Could not update the Google Sheets workbook");
-                return Result.Fail(ex.ToError());
+                return Result.Fail(ToUserMessage("update the Google Sheets workbook", ex));
             }
         }
 
         public void Dispose()
         {
             _sheetsService?.Dispose();
-            _serviceLock.Dispose();
         }
 
-        async Task<SheetsService> GetSheetsServiceAsync(CancellationToken cancellationToken)
+        /// <summary>Verifies the sign-in and starts a new session, so a sign-out never leaves a usable one behind.</summary>
+        async Task<Result<SheetsService>> ConnectAsync(CancellationToken cancellationToken)
         {
-            if (_sheetsService is not null)
+            _sheetsService?.Dispose();
+            _sheetsService = null;
+            Result<IConfigurableHttpClientInitializer> authorization =
+                await _authorization.AuthorizeAsync(cancellationToken).ConfigureAwait(false);
+            if (authorization.IsFailed)
             {
-                return _sheetsService;
+                return Result.Fail<SheetsService>(authorization.Errors);
             }
 
-            await _serviceLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+            _sheetsService = new SheetsService(new BaseClientService.Initializer
+                                               {
+                                                   HttpClientInitializer = authorization.Value,
+                                                   HttpClientFactory     = _httpClientFactory,
+                                                   ApplicationName       = ApplicationName
+                                               });
+            return Result.Ok(_sheetsService);
+        }
+
+        async Task<T> LogOperationAsync<T>(string        operation,
+                                           string        spreadsheetId,
+                                           string        tabs,
+                                           Func<Task<T>> execute,
+                                           Func<T, int>  countRows)
+        {
+            long started = Stopwatch.GetTimestamp();
             try
             {
-                if (_sheetsService is not null)
-                {
-                    return _sheetsService;
-                }
-
-                string? clientSecretsFile = _configuration[
-                                                           $"{GoogleSheetsSyncConfiguration.SectionName}:{GoogleSheetsSyncConfiguration.OAuthClientSecretsFileKey}"];
-                if (string.IsNullOrWhiteSpace(clientSecretsFile) || !File.Exists(clientSecretsFile))
-                {
-                    throw new InvalidOperationException(
-                                                        "Google OAuth client secrets are not configured. Run 'mlrb config set google-sheets' first.");
-                }
-
-                ClientSecrets clientSecrets =
-                    (await GoogleClientSecrets.FromFileAsync(clientSecretsFile, cancellationToken).ConfigureAwait(false))
-                   .Secrets;
-                GoogleSheetsOAuthDataStore dataStore = new();
-                UserCredential credential = await GoogleWebAuthorizationBroker.AuthorizeAsync(clientSecrets,
-                                                                                        Scopes,
-                                                                                        "mlrb-user",
-                                                                                        cancellationToken,
-                                                                                        dataStore)
-                                                                              .ConfigureAwait(false);
-                if (KeychainFactory.IsUsingFallback)
-                {
-                    _logger.Warning("The OS credential store is unavailable; Google OAuth tokens use the " +
-                                    "NativeSecrets encrypted-file fallback");
-                }
-
-                _sheetsService = new SheetsService(new BaseClientService.Initializer
-                                                   {
-                                                       HttpClientInitializer = credential,
-                                                       ApplicationName       = ApplicationName
-                                                   });
-                return _sheetsService;
+                T result = await execute().ConfigureAwait(false);
+                _logger.Information("Google Sheets {Operation} succeeded: workbook {SpreadsheetId}, tabs {Tabs}, " +
+                                    "{RowCount} rows, {ElapsedMs} ms (sync {GoogleSyncId})",
+                                    operation, spreadsheetId, tabs, countRows(result), ElapsedMs(started),
+                                    GoogleSheetsAccessLog.SyncId);
+                return result;
             }
-            finally
+            catch (OperationCanceledException)
             {
-                _serviceLock.Release();
+                _logger.Information("Google Sheets {Operation} cancelled: workbook {SpreadsheetId}, tabs {Tabs}, " +
+                                    "{ElapsedMs} ms (sync {GoogleSyncId})",
+                                    operation, spreadsheetId, tabs, ElapsedMs(started), GoogleSheetsAccessLog.SyncId);
+                throw;
+            }
+            catch (Exception ex)
+            {
+                // The exception can quote Google's response, so only its description is logged.
+                _logger.Error("Google Sheets {Operation} failed: {Failure}, workbook {SpreadsheetId}, tabs {Tabs}, " +
+                              "{ElapsedMs} ms (sync {GoogleSyncId})",
+                              operation, GoogleSheetsAccessLog.Describe(ex), spreadsheetId, tabs, ElapsedMs(started),
+                              GoogleSheetsAccessLog.SyncId);
+                throw;
             }
         }
+
+        static long ElapsedMs(long started) => (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+
+        static string ToUserMessage(string action, Exception exception) => exception switch
+        {
+            GoogleApiException { HttpStatusCode: HttpStatusCode.NotFound } =>
+                $"Could not {action}: the workbook was not found. Check the workbook ID.",
+            GoogleApiException { HttpStatusCode: HttpStatusCode.Forbidden } =>
+                $"Could not {action}: Google denied access. Check that the signed-in account can edit the workbook, " +
+                "and that the Google Sheets API is enabled for the OAuth client's project.",
+            _ => $"Could not {action} ({GoogleSheetsAccessLog.Describe(exception)})."
+        };
 
         static bool IsYearTab(string title) => title.Length == 4 &&
                                                int.TryParse(title, NumberStyles.None, CultureInfo.InvariantCulture,
@@ -228,147 +263,5 @@ namespace MyLittleRangeBook.RangeSessions.GoogleSheets
                                                                                            UserEnteredValue = new ExtendedValue { StringValue = value }
                                                                                        }).ToList()
                                                                   };
-
-        sealed class GoogleSheetsOAuthDataStore : IDataStore
-        {
-            static readonly SemaphoreSlim ManifestLock = new(1, 1);
-
-            public async Task StoreAsync<T>(string key, T value)
-            {
-                if (value is not TokenResponse tokenResponse)
-                {
-                    throw new NotSupportedException($"OAuth credential type {typeof(T).Name} is not supported.");
-                }
-
-                string serialized = JsonSerializer.Serialize(tokenResponse,
-                                                             GoogleSheetsJsonSerializerContext.Default.TokenResponse);
-                await KeychainFactory.Instance.SetPasswordAsync(NativeSecretsPackage,
-                                                                NativeSecretsService,
-                                                                key,
-                                                                serialized)
-                                     .ConfigureAwait(false);
-                await UpdateManifestAsync(key, add: true).ConfigureAwait(false);
-            }
-
-            public async Task<T> GetAsync<T>(string key)
-            {
-                string? serialized = await KeychainFactory.Instance.GetPasswordAsync(NativeSecretsPackage,
-                                                                    NativeSecretsService,
-                                                                    key)
-                                                          .ConfigureAwait(false);
-                if (serialized is null)
-                {
-                    return default!;
-                }
-
-                if (typeof(T) != typeof(TokenResponse))
-                {
-                    throw new NotSupportedException($"OAuth credential type {typeof(T).Name} is not supported.");
-                }
-
-                TokenResponse tokenResponse = JsonSerializer.Deserialize(
-                                                                         serialized,
-                                                                         GoogleSheetsJsonSerializerContext.Default.TokenResponse) ??
-                                              throw new InvalidDataException("The stored Google OAuth token is invalid.");
-                return (T)(object)tokenResponse;
-            }
-
-            public async Task DeleteAsync<T>(string key)
-            {
-                await KeychainFactory.Instance.DeletePasswordAsync(NativeSecretsPackage,
-                                                                   NativeSecretsService,
-                                                                   key)
-                                     .ConfigureAwait(false);
-                await UpdateManifestAsync(key, add: false).ConfigureAwait(false);
-            }
-
-            public async Task ClearAsync()
-            {
-                await ManifestLock.WaitAsync().ConfigureAwait(false);
-                try
-                {
-                    string? manifest = await KeychainFactory.Instance.GetPasswordAsync(NativeSecretsPackage,
-                                                                      NativeSecretsService,
-                                                                      NativeSecretsManifest)
-                                                            .ConfigureAwait(false);
-                    string[] keys = manifest is null
-                                        ? []
-                                        : JsonSerializer.Deserialize(manifest, GoogleSheetsJsonSerializerContext.Default.StringArray) ?? [];
-                    foreach (string key in keys)
-                    {
-                        await KeychainFactory.Instance.DeletePasswordAsync(NativeSecretsPackage,
-                                                                           NativeSecretsService,
-                                                                           key)
-                                             .ConfigureAwait(false);
-                    }
-
-                    await KeychainFactory.Instance.DeletePasswordAsync(NativeSecretsPackage,
-                                                                       NativeSecretsService,
-                                                                       NativeSecretsManifest)
-                                         .ConfigureAwait(false);
-                }
-                finally
-                {
-                    ManifestLock.Release();
-                }
-            }
-
-            static async Task UpdateManifestAsync(string key, bool add)
-            {
-                await ManifestLock.WaitAsync().ConfigureAwait(false);
-                try
-                {
-                    string? manifest = await KeychainFactory.Instance.GetPasswordAsync(NativeSecretsPackage,
-                                                                      NativeSecretsService,
-                                                                      NativeSecretsManifest)
-                                                            .ConfigureAwait(false);
-                    HashSet<string> keys = manifest is null
-                                               ? new HashSet<string>(StringComparer.Ordinal)
-                                               : (JsonSerializer.Deserialize(manifest,
-                                                                             GoogleSheetsJsonSerializerContext.Default.StringArray) ?? [])
-                                              .ToHashSet(StringComparer.Ordinal);
-                    if (add)
-                    {
-                        keys.Add(key);
-                    }
-                    else
-                    {
-                        keys.Remove(key);
-                    }
-
-                    if (keys.Count == 0)
-                    {
-                        await KeychainFactory.Instance.DeletePasswordAsync(NativeSecretsPackage,
-                                                                           NativeSecretsService,
-                                                                           NativeSecretsManifest)
-                                             .ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        await KeychainFactory.Instance.SetPasswordAsync(NativeSecretsPackage,
-                                                                        NativeSecretsService,
-                                                                        NativeSecretsManifest,
-                                                                        JsonSerializer.Serialize(
-                                                                             keys.Order(StringComparer.Ordinal).ToArray(),
-                                                                             GoogleSheetsJsonSerializerContext.Default.StringArray))
-                                             .ConfigureAwait(false);
-                    }
-                }
-                finally
-                {
-                    ManifestLock.Release();
-                }
-            }
-        }
-    }
-}
-
-namespace MyLittleRangeBook.RangeSessions
-{
-    [JsonSourceGenerationOptions(GenerationMode = JsonSourceGenerationMode.Metadata)]
-    [JsonSerializable(typeof(TokenResponse))]
-    [JsonSerializable(typeof(string[]))]
-    internal partial class GoogleSheetsJsonSerializerContext : JsonSerializerContext
-    {
     }
 }

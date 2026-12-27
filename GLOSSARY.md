@@ -18,3 +18,17 @@ The interface through which a range session was recorded, such as the graphical 
 
 **MLRB ID**:
 A single identity for an MLRB record across the application and connected systems, with human-readable and integration-compatible representations.
+
+## Google Sheets Sync
+
+**Workbook**:
+The Google Sheets document that range sessions are synchronized with.
+_Avoid_: Spreadsheet, sheet
+
+**OAuth client**:
+The identity MyLittleRangeBook presents to Google, issued by a Google Cloud project.
+_Avoid_: Credentials, client secrets file
+
+**Google sign-in**:
+A person's revocable permission for MyLittleRangeBook to access their Google Sheets.
+_Avoid_: Credentials, token, connection

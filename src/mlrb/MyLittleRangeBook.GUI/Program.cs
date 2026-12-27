@@ -94,9 +94,7 @@ namespace MyLittleRangeBook.GUI
             services.AddTransient<ListSimpleRangeSessionsViewModel>();
             services.AddTransient<ManageFirearmsViewModel>();
             services.AddTransient<SettingsViewModel>();
-            services.AddTransient<IGoogleSheetsSyncClient, GoogleSheetsSyncClient>();
-            services.AddTransient<IGoogleSheetsRangeSessionExporter, GoogleSheetsRangeSessionExporter>();
-            services.AddTransient<IGoogleSheetsRangeSessionSyncService, GoogleSheetsRangeSessionSyncService>();
+            services.AddGoogleSheetsSync();
             services.RegisterMyLittleRangeBookSqlite(configuration);
             services.RegisterFisherForMyLittleRangeBook(configuration);
             App.RegisterAppServices(services);

@@ -85,25 +85,92 @@ The legacy `simple_range_sessions` table is intentionally retained. The applicat
 
 ### Sync range sessions with Google Sheets
 
-The CLI can sync range sessions with an existing Google Sheets workbook. Each event year uses a four-digit worksheet tab (for example, `2026`), with the same columns as the CSV export. Missing year tabs are created automatically; non-empty tabs with a different header are left untouched and cause sync to stop.
+The GUI and CLI can sync range sessions with an existing Google Sheets workbook. Each event year uses a four-digit worksheet tab (for example, `2026`), with the same columns as the CSV export. Missing year tabs are created automatically; non-empty tabs with a different header are left untouched and cause sync to stop.
 
-Before using the command:
+#### Production and Development settings
 
-1. In the [Google Cloud Console](https://console.cloud.google.com/), select or create a project.
-2. Enable the Google Sheets API for that project. Open **APIs & Services > Library**, search for **Google Sheets API**, and select **Enable**.
+`DOTNET_ENVIRONMENT` selects the configuration for both the GUI and the CLI. If it isn't set, they use Production. Configure each environment separately; within one environment, the GUI and CLI share the same settings.
+
+| | Production | Development |
+|---|---|---|
+| `DOTNET_ENVIRONMENT` | Not set, or `Production` | `Development` |
+| Workbook ID (in `%LOCALAPPDATA%\MyLittleRangeBook`) | `appsettings.json` | `appsettings.Development.json` |
+| Default database (same folder) | `mlrb.db` | `mlrb.Development.db` |
+| OAuth client and Google sign-in (Windows Credential Manager) | Entries under `GoogleSheets.production` | Entries under `GoogleSheets.development` |
+| Recommended workbook | Your real workbook | A copy of it |
+| Recommended Google Cloud project | Its own project | A separate project |
+
+Use a separate Google Cloud project for Development. **Sign out** and **Remove OAuth client** revoke access at Google, and [Google applies that to every client in the project](https://developers.google.com/identity/protocols/oauth2/native-app#tokenrevoke). With a shared project and Google account, signing out of Development also ends the Production sign-in.
+
+#### 1. Create an OAuth client
+
+Do this once for each environment:
+
+1. In the [Google Cloud Console](https://console.cloud.google.com/), select or create the environment's project.
+2. Open **APIs & Services > Library**, search for **Google Sheets API**, and select **Enable**.
 3. Configure the OAuth consent screen in **Google Auth Platform**. Set up the app details under **Branding**. Under **Audience**, choose **External** for a personal Google account (or **Internal** if access is limited to your Google Workspace organization). If the app is in testing, add the Google account you will use to sync under **Test users**.
-4. In **Google Auth Platform > Clients**, select **Create Client**, choose **Desktop app** as the application type, and create the client. Download the JSON file for that client; this is the OAuth client secrets file. See Google's [credential creation guide](https://developers.google.com/workspace/guides/create-credentials) for details.
-5. Keep the downloaded JSON file outside the repository, then configure the workbook URL (or spreadsheet ID) and the file's path:
+4. In **Google Auth Platform > Clients**, select **Create Client**, choose **Desktop app** as the application type, and create the client. Download its JSON file, and keep it outside the repository. See Google's [credential creation guide](https://developers.google.com/workspace/guides/create-credentials) for details.
 
-   ```text
-   mlrb config set google-sheets <workbook-url-or-id> <oauth-client-secrets-file>
+#### 2. Configure Production
+
+Use the installed GUI or CLI, with `DOTNET_ENVIRONMENT` not set.
+
+- **GUI:** open **Settings > Google Sheets**, enter the workbook URL or ID, and select **Save**. Then select **Import OAuth client…** and choose the Production JSON file.
+- **CLI:**
+
+  ```text
+  mlrb config set google-sheets <workbook-url-or-id> <oauth-client-file>
+  ```
+
+You can delete the JSON file after importing it.
+
+#### 3. Configure Development
+
+1. In Google Sheets, open the real workbook and select **File > Make a copy**. Syncing writes to the workbook and permanently imports its new rows into the app's database, so don't use the real one.
+2. From `src/mlrb`, set the environment in PowerShell. It applies only to that terminal window:
+
+   ```powershell
+   $env:DOTNET_ENVIRONMENT = "Development"
    ```
 
-6. Run the sync command. The first run opens Google sign-in; the refresh token is stored in the operating system's credential store when available. If your OAuth app remains in testing, Google expires test-user authorizations after seven days, so you may need to sign in again; see [Manage app audience](https://support.google.com/cloud/answer/15549945).
+   In Rider, add `DOTNET_ENVIRONMENT=Development` to the run configuration's environment variables instead.
+3. Configure the copy with the Development JSON file, using either app:
 
-   ```text
-   mlrb rangesessions sync-google-sheets
+   ```powershell
+   # GUI: then use Settings > Google Sheets, as for Production
+   dotnet run --project MyLittleRangeBook.GUI
+
+   # CLI
+   dotnet run --project MyLittleRangeBook.CLI -- config set google-sheets <copy-url-or-id> <oauth-client-file>
    ```
+
+4. To return to Production in the same terminal, run `Remove-Item Env:DOTNET_ENVIRONMENT`.
+
+#### 4. Sync
+
+Check that `DOTNET_ENVIRONMENT` is what you expect. Then select **Sync range sessions with Google Sheets** in the GUI, or use the CLI:
+
+```powershell
+# Production
+mlrb rangesessions sync-google-sheets
+
+# Development, in the terminal where DOTNET_ENVIRONMENT is set
+dotnet run --project MyLittleRangeBook.CLI -- rangesessions sync-google-sheets
+```
+
+The first sync in each environment opens Google sign-in, which must be completed within two minutes. If your OAuth app remains in testing, Google expires test-user authorizations after seven days, so the next sync opens the sign-in page again; see [Manage app audience](https://support.google.com/cloud/answer/15549945).
+
+#### Change or remove the configuration
+
+- **Workbook:** save a different workbook in the GUI and confirm, or add `--force` to the CLI command. The next sync writes the full history to the new workbook and permanently imports any new rows already in it.
+- **Google account:** select **Sign out** in the GUI, then sync and sign in with the other account.
+- **OAuth client:** import another JSON file to replace it, or select **Remove OAuth client** in the GUI.
+
+If the operating system's credential store is unavailable, the OAuth client and sign-in are kept in an encrypted file instead, and the apps show a warning.
+
+#### How sync works
+
+Google Sheets operations, sign-ins, and configuration changes are written to the application log. Secrets and cell contents are never logged.
 
 The sync checks existing IDs before writing. A matched row whose session data differs from the app stops the whole sync; correct the sheet row to match the app and retry. New sheet rows are imported using the CSV import rules and receive `Id` and `mlrb_event_id` values from the app. Invalid, duplicate-ID, or ambiguous rows are skipped and reported as an incomplete sync. Rows deleted in Sheets do not delete app events and are restored on a later sync; sessions deleted in the app are removed from Sheets. If an event import succeeds but Google cannot save its ID back, retrying may create a duplicate, so review the error before rerunning.
 

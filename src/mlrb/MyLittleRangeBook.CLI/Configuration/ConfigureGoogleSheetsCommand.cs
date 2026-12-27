@@ -1,11 +1,8 @@
-using System.Text.Json.Nodes;
 using ConsoleAppFramework;
-using Google.Apis.Auth.OAuth2;
+using FluentResults;
 using JetBrains.Annotations;
 using MyLittleRangeBook.Console;
-using MyLittleRangeBook.RangeSessions;
 using MyLittleRangeBook.RangeSessions.GoogleSheets;
-using ConfigurationExtensions = MyLittleRangeBook.Config.ConfigurationExtensions;
 
 namespace MyLittleRangeBook.Configuration
 {
@@ -13,81 +10,75 @@ namespace MyLittleRangeBook.Configuration
     [UsedImplicitly]
     public sealed class ConfigureGoogleSheetsCommand : MlrbCommandBase
     {
-        public ConfigureGoogleSheetsCommand(ILogger logger, ICliDisplay cliDisplay) : base(logger, cliDisplay) { }
+        readonly IGoogleSheetsAuthorization    _authorization;
+        readonly IGoogleSheetsWorkbookSettings _workbookSettings;
+
+        public ConfigureGoogleSheetsCommand(ILogger                       logger,
+                                            ICliDisplay                   cliDisplay,
+                                            IGoogleSheetsAuthorization    authorization,
+                                            IGoogleSheetsWorkbookSettings workbookSettings) : base(logger, cliDisplay)
+        {
+            _authorization    = authorization;
+            _workbookSettings = workbookSettings;
+        }
 
         /// <summary>
-        ///     Saves the Google Sheets workbook and OAuth desktop-client settings.
+        ///     Saves the Google Sheets workbook and imports the OAuth client into the OS credential store.
         /// </summary>
+        /// <param name="spreadsheetUrlOrId">The workbook's URL or spreadsheet ID.</param>
+        /// <param name="oauthClientSecretsFile">The OAuth client JSON file. It isn't needed after the import.</param>
+        /// <param name="force">Replace a different workbook that is already configured.</param>
         [Command("set google-sheets")]
         [UsedImplicitly]
-        public async Task<int> SetGoogleSheetsAsync(string            spreadsheetUrlOrId,
-                                                    string            oauthClientSecretsFile,
+        public async Task<int> SetGoogleSheetsAsync([Argument] string spreadsheetUrlOrId,
+                                                    [Argument] string oauthClientSecretsFile,
+                                                    bool              force             = false,
                                                     CancellationToken cancellationToken = default)
         {
             CliDisplay.PrintCommandHeader("Configure Google Sheets sync");
-            if (!GoogleSheetsSyncConfiguration.TryNormalizeSpreadsheetId(spreadsheetUrlOrId,
-                                                                         out string spreadsheetId))
+            FileStream json;
+            try
             {
-                CliDisplay.PrintFailure("Provide a Google Sheets workbook URL or spreadsheet ID.");
+                json = File.OpenRead(oauthClientSecretsFile);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                Logger.Error(ex, "Could not open the OAuth client file");
+                CliDisplay.PrintFailure("The OAuth client file was not found or could not be read.");
                 return ReturnCodes.FAILURE;
             }
 
-            string clientSecretsPath;
-            try
+            await using (json)
             {
-                clientSecretsPath = Path.GetFullPath(oauthClientSecretsFile);
-                if (!File.Exists(clientSecretsPath))
+                Result<string> workbook = await _workbookSettings
+                                               .SaveAsync(spreadsheetUrlOrId, force, cancellationToken)
+                                               .ConfigureAwait(false);
+                if (workbook.IsFailed)
                 {
-                    CliDisplay.PrintFailure("The Google OAuth client secrets file was not found.");
+                    CliDisplay.PrintFailure(Describe(workbook));
+                    if (workbook.HasError<WorkbookReplacementError>())
+                    {
+                        CliDisplay.PrintInfo("Nothing was changed. Use --force to replace the workbook.");
+                    }
+
                     return ReturnCodes.FAILURE;
                 }
 
-                GoogleClientSecrets clientSecrets = await GoogleClientSecrets
-                    .FromFileAsync(clientSecretsPath, cancellationToken)
-                    .ConfigureAwait(false);
-                if (string.IsNullOrWhiteSpace(clientSecrets.Secrets.ClientId) ||
-                    string.IsNullOrWhiteSpace(clientSecrets.Secrets.ClientSecret))
+                Result import = await _authorization.ImportOAuthClientAsync(json, cancellationToken)
+                                                    .ConfigureAwait(false);
+                if (import.IsFailed)
                 {
-                    CliDisplay.PrintFailure("The OAuth client secrets file does not contain a client ID and secret.");
+                    CliDisplay.PrintFailure($"The workbook was saved, but the OAuth client was not imported. {Describe(import)}");
                     return ReturnCodes.FAILURE;
                 }
             }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                Logger.Error(ex, "Could not read the Google OAuth client secrets file");
-                CliDisplay.PrintFailure("The Google OAuth client secrets file is invalid or unreadable.");
-                return ReturnCodes.FAILURE;
-            }
 
-            string settingsPath = ConfigurationExtensions.DefaultAppSettingsFile.FullName;
-            try
-            {
-                string contents = await File.ReadAllTextAsync(settingsPath, cancellationToken).ConfigureAwait(false);
-                JsonObject root = JsonNode.Parse(contents) as JsonObject ?? new JsonObject();
-                JsonObject googleSheets =
-                    root[GoogleSheetsSyncConfiguration.SectionName] as JsonObject ?? new JsonObject();
-                googleSheets[GoogleSheetsSyncConfiguration.SpreadsheetIdKey]          = spreadsheetId;
-                googleSheets[GoogleSheetsSyncConfiguration.OAuthClientSecretsFileKey] = clientSecretsPath;
-                root[GoogleSheetsSyncConfiguration.SectionName]                       = googleSheets;
-                await File.WriteAllTextAsync(settingsPath, root.ToString(), cancellationToken).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                Logger.Error(ex, "Failed to update Google Sheets configuration in appsettings.json");
-                CliDisplay.PrintFailure("Could not save Google Sheets settings.");
-                return ReturnCodes.FAILURE;
-            }
-
-            CliDisplay.PrintSuccess("Google Sheets workbook and OAuth settings saved to appsettings.json.");
+            CliDisplay.PrintSuccess("Google Sheets workbook saved and OAuth client imported. " +
+                                    "You can now delete the OAuth client JSON file.");
             return ReturnCodes.SUCCESS;
         }
+
+        static string Describe(IResultBase result) =>
+            string.Join(Environment.NewLine, result.Errors.Select(error => error.Message));
     }
 }

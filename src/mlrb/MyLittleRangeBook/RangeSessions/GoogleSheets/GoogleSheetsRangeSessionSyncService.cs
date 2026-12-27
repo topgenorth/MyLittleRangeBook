@@ -32,7 +32,9 @@ namespace MyLittleRangeBook.RangeSessions.GoogleSheets
         public async Task<Result<GoogleSheetsSyncSummary>> SyncAsync(string spreadsheetId,
                                                                       CancellationToken cancellationToken = default)
         {
-            _logger.Information("Starting Google Sheets range-session sync.");
+            GoogleSheetsAccessLog.BeginSync();
+            _logger.Information("Starting Google Sheets range-session sync {GoogleSyncId} with workbook {SpreadsheetId}.",
+                                GoogleSheetsAccessLog.SyncId, spreadsheetId);
 
             try
             {
@@ -43,17 +45,18 @@ namespace MyLittleRangeBook.RangeSessions.GoogleSheets
             }
             catch (OperationCanceledException)
             {
-                _logger.Information("Google Sheets range-session sync was canceled.");
+                _logger.Information("Google Sheets range-session sync {GoogleSyncId} was canceled.",
+                                    GoogleSheetsAccessLog.SyncId);
                 throw;
             }
             catch (Exception ex)
             {
-                _logger.Error(ex, "Unexpected exception when syncing with Google Shets.");
+                LogException(ex);
                 throw;
             }
             finally
             {
-                _logger.Debug("Finished Google Sheets range-session sync.");
+                _logger.Debug("Finished Google Sheets range-session sync {GoogleSyncId}.", GoogleSheetsAccessLog.SyncId);
             }
         }
 
@@ -66,21 +69,37 @@ namespace MyLittleRangeBook.RangeSessions.GoogleSheets
                     "Google Sheets range-session sync results: exported {ExportedRangeSessions} range sessions " +
                     "and {ExportedRoundCountAdjustments} round-count adjustments; imported {ImportedRangeSessions} " +
                     "range sessions and {ImportedRoundCountAdjustments} round-count adjustments; reconciled " +
-                    "{ReconciledRows} rows; {WarningCount} warnings: {Warnings}",
+                    "{ReconciledRows} rows; {WarningCount} warnings: {Warnings} (sync {GoogleSyncId})",
                     summary.ExportedRangeSessions,
                     summary.ExportedRoundCountAdjustments,
                     summary.ImportedRangeSessions,
                     summary.ImportedRoundCountAdjustments,
                     summary.ReconciledRows,
                     summary.Warnings.Count,
-                    string.Join(Environment.NewLine, summary.Warnings));
+                    string.Join(Environment.NewLine, summary.Warnings),
+                    GoogleSheetsAccessLog.SyncId);
                 return;
             }
 
-            _logger.Information("Google Sheets range-session sync results: failed with {ErrorCount} errors: {Errors}",
-                                result.Errors.Count,
-                                string.Join(Environment.NewLine, result.Errors.Select(error => error.Message)));
+            _logger.Error("Google Sheets range-session sync results: failed with {ErrorCount} errors: {Errors} " +
+                          "(sync {GoogleSyncId})",
+                          result.Errors.Count,
+                          string.Join(Environment.NewLine, result.Errors.Select(ToLogText)),
+                          GoogleSheetsAccessLog.SyncId);
         }
+
+        static string ToLogText(IError error) => error is SheetContentError
+            ? "Details are not logged because they may contain sheet contents."
+            : error.Message;
+
+        // Exception messages can quote sheet contents, so only the type and location are logged.
+        void LogException(Exception exception) =>
+            _logger.Error("Google Sheets range-session sync {GoogleSyncId} failed with {ExceptionType}{NewLine}{StackTrace}",
+                          GoogleSheetsAccessLog.SyncId, exception.GetType().Name, Environment.NewLine,
+                          exception.StackTrace);
+
+        static IEnumerable<IError> AsSheetContentErrors(IEnumerable<IError> errors) =>
+            errors.Select(error => new SheetContentError(error.Message));
 
         async Task<Result<GoogleSheetsSyncSummary>> SyncCoreAsync(string spreadsheetId,
                                                                     CancellationToken cancellationToken)
@@ -96,7 +115,7 @@ namespace MyLittleRangeBook.RangeSessions.GoogleSheets
                     await _exporter.ExportAsync(_session, cancellationToken).ConfigureAwait(false);
                 if (exportResult.IsFailed)
                 {
-                    return Result.Fail<GoogleSheetsSyncSummary>(exportResult.Errors);
+                    return Result.Fail<GoogleSheetsSyncSummary>(AsSheetContentErrors(exportResult.Errors));
                 }
 
                 Result<GoogleSheetsWorkbook> workbookResult = await _googleSheetsClient
@@ -141,17 +160,21 @@ namespace MyLittleRangeBook.RangeSessions.GoogleSheets
                         .ConfigureAwait(false);
                     if (importResult.IsFailed)
                     {
-                        return Result.Fail<GoogleSheetsSyncSummary>(importResult.Errors);
+                        return Result.Fail<GoogleSheetsSyncSummary>(AsSheetContentErrors(importResult.Errors));
                     }
 
+                    // The rows are now permanent events. Cancelling before their IDs reach the workbook would make the
+                    // next sync import them again, so the write-back always runs.
                     Result<IReadOnlyList<GoogleSheetsSyncEventRow>> updatedExportResult =
-                        await _exporter.ExportAsync(_session, cancellationToken).ConfigureAwait(false);
+                        await _exporter.ExportAsync(_session, CancellationToken.None).ConfigureAwait(false);
                     if (updatedExportResult.IsFailed)
                     {
-                        return Result.Fail<GoogleSheetsSyncSummary>(
+                        _logger.Error("Imported Google Sheets rows were committed to the event store, but their event " +
+                                      "IDs could not be read back (sync {GoogleSyncId}).", GoogleSheetsAccessLog.SyncId);
+                        return Result.Fail<GoogleSheetsSyncSummary>(new SheetContentError(
                             "Imported events were saved, but their IDs could not be read back for Sheets write-back. " +
                             "A retry may import the rows again. " +
-                            string.Join(Environment.NewLine, updatedExportResult.Errors.Select(error => error.Message)));
+                            string.Join(Environment.NewLine, updatedExportResult.Errors.Select(error => error.Message))));
                     }
 
                     Dictionary<Guid, GoogleSheetsSyncEventRow> updatedRows = updatedExportResult.Value
@@ -217,7 +240,7 @@ namespace MyLittleRangeBook.RangeSessions.GoogleSheets
                         Result finalApplyResult = await _googleSheetsClient.ApplyUpdatesAsync(
                                 spreadsheetId,
                                 finalUpdates,
-                                cancellationToken)
+                                CancellationToken.None)
                             .ConfigureAwait(false);
                         if (finalApplyResult.IsFailed)
                         {
@@ -250,8 +273,8 @@ namespace MyLittleRangeBook.RangeSessions.GoogleSheets
             }
             catch (Exception ex)
             {
-                _logger.Error(ex, "Google Sheets range-session sync failed.");
-                return Result.Fail<GoogleSheetsSyncSummary>(ex.ToError());
+                LogException(ex);
+                return Result.Fail<GoogleSheetsSyncSummary>(new SheetContentError(ex.ToError().Message));
             }
         }
 

@@ -1,7 +1,6 @@
 using ConsoleAppFramework;
 using FluentResults;
 using JetBrains.Annotations;
-using Microsoft.Extensions.Configuration;
 using MyLittleRangeBook.Console;
 using MyLittleRangeBook.RangeSessions.GoogleSheets;
 
@@ -11,20 +10,20 @@ namespace MyLittleRangeBook.RangeSessions
     [UsedImplicitly]
     public sealed class SyncRangeSessionsWithGoogleSheetsCommand
     {
-        readonly IConfiguration                      _configuration;
-        readonly ICliDisplay                         _cliDisplay;
-        readonly ILogger                             _logger;
-        readonly GoogleSheetsRangeSessionSyncService _syncService;
+        readonly IGoogleSheetsAuthorization           _authorization;
+        readonly ICliDisplay                          _cliDisplay;
+        readonly IGoogleSheetsRangeSessionSyncService _syncService;
+        readonly IGoogleSheetsWorkbookSettings        _workbookSettings;
 
-        public SyncRangeSessionsWithGoogleSheetsCommand(IConfiguration                      configuration,
-                                                        ICliDisplay                         cliDisplay,
-                                                        ILogger                             logger,
-                                                        GoogleSheetsRangeSessionSyncService syncService)
+        public SyncRangeSessionsWithGoogleSheetsCommand(ICliDisplay                          cliDisplay,
+                                                        IGoogleSheetsRangeSessionSyncService syncService,
+                                                        IGoogleSheetsAuthorization           authorization,
+                                                        IGoogleSheetsWorkbookSettings        workbookSettings)
         {
-            _configuration = configuration;
-            _cliDisplay    = cliDisplay;
-            _logger        = logger;
-            _syncService   = syncService;
+            _cliDisplay       = cliDisplay;
+            _syncService      = syncService;
+            _authorization    = authorization;
+            _workbookSettings = workbookSettings;
         }
 
         /// <summary>
@@ -35,11 +34,21 @@ namespace MyLittleRangeBook.RangeSessions
         public async Task<int> SyncAsync(CancellationToken cancellationToken = default)
         {
             _cliDisplay.PrintCommandHeader("Sync range sessions with Google Sheets");
-            string? spreadsheetId = _configuration[
-                                                   $"{GoogleSheetsSyncConfiguration.SectionName}:{GoogleSheetsSyncConfiguration.SpreadsheetIdKey}"];
-            string? oauthClientSecretsFile = _configuration[
-                                                            $"{GoogleSheetsSyncConfiguration.SectionName}:{GoogleSheetsSyncConfiguration.OAuthClientSecretsFileKey}"];
-            if (string.IsNullOrWhiteSpace(spreadsheetId) || string.IsNullOrWhiteSpace(oauthClientSecretsFile))
+            string spreadsheetId = _workbookSettings.SpreadsheetId;
+            Result<GoogleSheetsAuthorizationStatus> status =
+                await _authorization.GetStatusAsync(cancellationToken).ConfigureAwait(false);
+            if (status.IsFailed)
+            {
+                _cliDisplay.PrintFailure(string.Join(Environment.NewLine, status.Errors.Select(error => error.Message)));
+                return ReturnCodes.RANGE_SESSION_GOOGLE_SHEETS_SYNC_FAILURE;
+            }
+
+            if (status.Value.UsesFallbackStore)
+            {
+                _cliDisplay.PrintWarning("The OS credential store is unavailable; Google secrets use an encrypted file.");
+            }
+
+            if (spreadsheetId.Length == 0 || !status.Value.HasOAuthClient)
             {
                 _cliDisplay.PrintFailure(
                                          "Google Sheets is not configured. Run 'mlrb config set google-sheets <workbook-url-or-id> <oauth-client-secrets-file>'.");
@@ -51,7 +60,6 @@ namespace MyLittleRangeBook.RangeSessions
             if (result.IsFailed)
             {
                 string message = string.Join(Environment.NewLine, result.Errors.Select(error => error.Message));
-                _logger.Error("Google Sheets sync failed: {Message}", message);
                 _cliDisplay.PrintFailure(message);
                 return ReturnCodes.RANGE_SESSION_GOOGLE_SHEETS_SYNC_FAILURE;
             }

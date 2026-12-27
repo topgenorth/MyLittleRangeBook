@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -15,10 +16,12 @@ using JetBrains.Annotations;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using MyLittleRangeBook;
+using MyLittleRangeBook.GUI.Helper;
 using MyLittleRangeBook.GUI.Properties;
 using MyLittleRangeBook.RangeSessions;
 using MyLittleRangeBook.RangeSessions.GoogleSheets;
 using MyLittleRangeBook.Sqlite;
+using SharedControls.Controls;
 using SharedControls.Services;
 
 namespace MyLittleRangeBook.GUI
@@ -34,19 +37,29 @@ namespace MyLittleRangeBook.GUI
         readonly IGitHubGuiReleaseUpdater _releaseUpdater;
         readonly IAppSettingsConfigurationWriter _settingsWriter;
         readonly IGoogleSheetsRangeSessionSyncService _googleSheetsSyncService;
+        readonly IGoogleSheetsAuthorization _googleAuthorization;
+        readonly IGoogleSheetsWorkbookSettings _workbookSettings;
+        readonly IDialogService _dialogService;
         string _pathToDatabase;
         string? _logsDirectory;
 
         public SettingsViewModel(IConfiguration config, ISqliteHelper sqliteHelper,
                                  IGitHubGuiReleaseUpdater releaseUpdater,
                                  IAppSettingsConfigurationWriter settingsWriter,
-                                 IGoogleSheetsRangeSessionSyncService googleSheetsSyncService)
+                                 IGoogleSheetsRangeSessionSyncService googleSheetsSyncService,
+                                 IGoogleSheetsAuthorization googleAuthorization,
+                                 IGoogleSheetsWorkbookSettings workbookSettings,
+                                 Func<IDialogParticipant, IDialogService> dialogServiceFactory)
         {
             _config         = config;
             _sqliteHelper   = sqliteHelper;
             _releaseUpdater = releaseUpdater;
             _settingsWriter = settingsWriter;
             _googleSheetsSyncService = googleSheetsSyncService;
+            _googleAuthorization = googleAuthorization;
+            _workbookSettings = workbookSettings;
+            _dialogService = dialogServiceFactory(this);
+            WorkbookUrlOrId = workbookSettings.SpreadsheetId;
 
             string connectionString = _config.GetConnectionString("SqliteConnection") ?? string.Empty;
             _pathToDatabase = new SqliteConnectionStringBuilder(connectionString).DataSource;
@@ -132,17 +145,193 @@ namespace MyLittleRangeBook.GUI
         [ObservableProperty]
         public partial string? GoogleSheetsSyncStatus { get; set; }
 
+        [ObservableProperty]
+        public partial string WorkbookUrlOrId { get; set; }
+
+        /// <summary>Whether an OAuth client is imported and the user is signed in.</summary>
+        [ObservableProperty]
+        public partial string? GoogleSheetsAccountStatus { get; set; }
+
+        [ObservableProperty]
+        public partial string? GoogleSheetsStorageWarning { get; set; }
+
+        [ObservableProperty]
+        [NotifyCanExecuteChangedFor(nameof(SyncRangeSessionsWithGoogleSheetsCommand))]
+        [NotifyCanExecuteChangedFor(nameof(RemoveOAuthClientCommand))]
+        public partial bool HasOAuthClient { get; set; }
+
+        [ObservableProperty]
+        [NotifyCanExecuteChangedFor(nameof(SignOutOfGoogleCommand))]
+        public partial bool IsSignedInToGoogle { get; set; }
+
+        [ObservableProperty]
+        [NotifyCanExecuteChangedFor(nameof(SyncRangeSessionsWithGoogleSheetsCommand))]
+        [NotifyCanExecuteChangedFor(nameof(SaveWorkbookCommand))]
+        [NotifyCanExecuteChangedFor(nameof(ImportOAuthClientCommand))]
+        [NotifyCanExecuteChangedFor(nameof(SignOutOfGoogleCommand))]
+        [NotifyCanExecuteChangedFor(nameof(RemoveOAuthClientCommand))]
+        public partial bool IsGoogleSheetsBusy { get; set; }
+
+        bool CanChangeGoogleSheets => !IsGoogleSheetsBusy;
+        bool CanSignOut            => !IsGoogleSheetsBusy && IsSignedInToGoogle;
+        bool CanRemoveOAuthClient  => !IsGoogleSheetsBusy && HasOAuthClient;
+        bool CanSync => !IsGoogleSheetsBusy && HasOAuthClient && _workbookSettings.SpreadsheetId.Length > 0;
+
         [RelayCommand]
+        async Task RefreshGoogleSheetsStatusAsync(CancellationToken cancellationToken)
+        {
+            Result<GoogleSheetsAuthorizationStatus> result =
+                await _googleAuthorization.GetStatusAsync(cancellationToken);
+            if (result.IsFailed)
+            {
+                HasOAuthClient             = false;
+                IsSignedInToGoogle         = false;
+                GoogleSheetsStorageWarning = null;
+                GoogleSheetsAccountStatus  = JoinErrors(result);
+                return;
+            }
+
+            GoogleSheetsAuthorizationStatus status = result.Value;
+            HasOAuthClient     = status.HasOAuthClient;
+            IsSignedInToGoogle = status.IsSignedIn;
+            GoogleSheetsAccountStatus = status switch
+            {
+                { HasOAuthClient: false } => "No OAuth client imported.",
+                { IsSignedIn: false } =>
+                    "OAuth client imported, not signed in. The next sync opens Google sign-in in your browser.",
+                _ => "OAuth client imported, signed in to Google."
+            };
+            GoogleSheetsStorageWarning = status.UsesFallbackStore
+                ? "Warning: the operating system's credential store is unavailable. Google secrets are kept in an " +
+                  "encrypted file instead, which is less secure."
+                : null;
+        }
+
+        [RelayCommand(CanExecute = nameof(CanChangeGoogleSheets))]
+        async Task SaveWorkbookAsync(CancellationToken cancellationToken)
+        {
+            Result<string> result = await _workbookSettings.SaveAsync(WorkbookUrlOrId, false, cancellationToken);
+            if (result.HasError<WorkbookReplacementError>())
+            {
+                DialogResult answer = await _dialogService.ShowOverlayDialogAsync<DialogResult>(
+                    "Replace workbook?", JoinErrors(result) + " Replace it?", DialogCommands.YesNo);
+                if (answer != DialogResult.Yes)
+                {
+                    WorkbookUrlOrId        = _workbookSettings.SpreadsheetId;
+                    GoogleSheetsSyncStatus = "The workbook was not changed.";
+                    return;
+                }
+
+                result = await _workbookSettings.SaveAsync(WorkbookUrlOrId, true, cancellationToken);
+            }
+
+            if (result.IsFailed)
+            {
+                GoogleSheetsSyncStatus = JoinErrors(result);
+                return;
+            }
+
+            WorkbookUrlOrId        = result.Value;
+            GoogleSheetsSyncStatus = "Workbook saved.";
+            SyncRangeSessionsWithGoogleSheetsCommand.NotifyCanExecuteChanged();
+        }
+
+        [RelayCommand(CanExecute = nameof(CanChangeGoogleSheets))]
+        async Task ImportOAuthClientAsync(CancellationToken cancellationToken)
+        {
+            try
+            {
+                IStorageFile? file = (await this.OpenFileDialogAsync("Select the OAuth client JSON file",
+                                                                     [FileHelper.JsonFileType]))?.FirstOrDefault();
+                if (file is null)
+                {
+                    return;
+                }
+
+                await using Stream json = await file.OpenReadAsync();
+                await ImportOAuthClientFromAsync(json, cancellationToken);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                GoogleSheetsSyncStatus = "The OAuth client file could not be read.";
+            }
+        }
+
+        public async Task ImportOAuthClientFromAsync(Stream json, CancellationToken cancellationToken = default)
+        {
+            await ChangeGoogleAccountAsync(async () =>
+            {
+                Result result = await _googleAuthorization.ImportOAuthClientAsync(json, cancellationToken);
+                return result.IsSuccess
+                    ? "OAuth client imported and stored securely. You can now delete the downloaded JSON file."
+                    : JoinErrors(result);
+            });
+        }
+
+        [RelayCommand(CanExecute = nameof(CanSignOut))]
+        Task SignOutOfGoogleAsync(CancellationToken cancellationToken) =>
+            ChangeGoogleAccountAsync(async () =>
+                                         DescribeSignOut(await _googleAuthorization.SignOutAsync(cancellationToken),
+                                                         "Signed out of Google."));
+
+        [RelayCommand(CanExecute = nameof(CanRemoveOAuthClient))]
+        async Task RemoveOAuthClientAsync(CancellationToken cancellationToken)
+        {
+            DialogResult answer = await _dialogService.ShowOverlayDialogAsync<DialogResult>(
+                "Remove OAuth client?",
+                "This signs you out of Google and deletes the stored OAuth client. " +
+                "You will need its JSON file to sync again. Remove it?",
+                DialogCommands.YesNo);
+            if (answer != DialogResult.Yes)
+            {
+                return;
+            }
+
+            await ChangeGoogleAccountAsync(async () =>
+                                               DescribeSignOut(
+                                                   await _googleAuthorization.RemoveOAuthClientAsync(cancellationToken),
+                                                   "OAuth client removed."));
+        }
+
+        async Task ChangeGoogleAccountAsync(Func<Task<string>> change)
+        {
+            IsGoogleSheetsBusy = true;
+            try
+            {
+                GoogleSheetsSyncStatus = await change();
+            }
+            finally
+            {
+                IsGoogleSheetsBusy = false;
+                await RefreshGoogleSheetsStatusAsync(CancellationToken.None);
+            }
+        }
+
+        static string DescribeSignOut(Result<GoogleSignOutOutcome> result, string success)
+        {
+            if (result.IsFailed)
+            {
+                return JoinErrors(result);
+            }
+
+            return result.Value == GoogleSignOutOutcome.RemovedLocallyOnly
+                ? success + " Google could not be reached to revoke access; " +
+                  "you can remove it at https://myaccount.google.com/permissions."
+                : success;
+        }
+
+        static string JoinErrors(IResultBase result) =>
+            string.Join(Environment.NewLine, result.Errors.Select(error => error.Message));
+
+        [RelayCommand(CanExecute = nameof(CanSync), IncludeCancelCommand = true)]
         async Task SyncRangeSessionsWithGoogleSheetsAsync(CancellationToken cancellationToken)
         {
             GoogleSheetsSyncStatus = "Syncing range sessions with Google Sheets...";
-            string spreadsheetId = _config[
-                $"{GoogleSheetsSyncConfiguration.SectionName}:{GoogleSheetsSyncConfiguration.SpreadsheetIdKey}"] ??
-                                   string.Empty;
+            IsGoogleSheetsBusy     = true;
             try
             {
                 Result<GoogleSheetsSyncSummary> result = await _googleSheetsSyncService
-                    .SyncAsync(spreadsheetId, cancellationToken);
+                    .SyncAsync(_workbookSettings.SpreadsheetId, cancellationToken);
                 if (result.IsFailed)
                 {
                     GoogleSheetsSyncStatus =
@@ -169,6 +358,11 @@ namespace MyLittleRangeBook.GUI
             catch (Exception ex)
             {
                 GoogleSheetsSyncStatus = $"Google Sheets sync failed: {ex.Message}";
+            }
+            finally
+            {
+                IsGoogleSheetsBusy = false;
+                await RefreshGoogleSheetsStatusAsync(CancellationToken.None);
             }
         }
 

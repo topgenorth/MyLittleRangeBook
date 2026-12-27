@@ -45,10 +45,9 @@ builder.Services.AddTransient<SimpleAppHeader>();
 builder.Services.AddTransient<ICommandHeaderPrinter, SimpleAppHeaderWithLogging>();
 builder.Services.AddTransient<ISimpleRangeSessionPrinter, SimpleRangeSessionPrinter>();
 builder.Services.AddTransient<ISimpleRangeSessionListPrinter, SimpleRangeSessionListPrinter>();
-builder.Services.AddTransient<IGoogleSheetsSyncClient, GoogleSheetsSyncClient>();
-builder.Services.AddTransient<IGoogleSheetsRangeSessionExporter, GoogleSheetsRangeSessionExporter>();
-builder.Services.AddTransient<GoogleSheetsRangeSessionSyncService>();
 #endregion
+
+builder.Services.AddGoogleSheetsSync();
 
 builder.Services.AddTransient<IXeroShotSessionParser, XeroShotSessionParser>();
 builder.Services.AddTransient<IXeroCsvShotSessionParser, XeroCsvShotSessionParser>();

@@ -75,15 +75,21 @@ namespace MyLittleRangeBook.Tests.RangeSessions
 
             result.IsSuccess.ShouldBeTrue();
             Assert.Contains(sink.Events, logEvent => logEvent.Level == LogEventLevel.Information &&
-                                                      logEvent.RenderMessage() ==
-                                                      "Starting Google Sheets range-session sync.");
+                                                      logEvent.RenderMessage().StartsWith(
+                                                          "Starting Google Sheets range-session sync",
+                                                          StringComparison.Ordinal) &&
+                                                      logEvent.RenderMessage().Contains(
+                                                          "spreadsheet-id", StringComparison.Ordinal));
+            sink.Events.Select(logEvent => logEvent.Properties["GoogleSyncId"].ToString()).Distinct().Count()
+                .ShouldBe(1);
             Assert.Contains(sink.Events, logEvent => logEvent.Level == LogEventLevel.Information &&
                                                       logEvent.RenderMessage().Contains(
                                                           "exported 1 range sessions",
                                                           StringComparison.Ordinal));
             Assert.Contains(sink.Events, logEvent => logEvent.Level == LogEventLevel.Debug &&
-                                                      logEvent.RenderMessage() ==
-                                                      "Finished Google Sheets range-session sync.");
+                                                      logEvent.RenderMessage().StartsWith(
+                                                          "Finished Google Sheets range-session sync",
+                                                          StringComparison.Ordinal));
         }
 
         [Fact]
@@ -103,13 +109,14 @@ namespace MyLittleRangeBook.Tests.RangeSessions
             Result<GoogleSheetsSyncSummary> result = await service.SyncAsync("spreadsheet-id");
 
             result.IsFailed.ShouldBeTrue();
-            Assert.Contains(sink.Events, logEvent => logEvent.Level == LogEventLevel.Information &&
+            Assert.Contains(sink.Events, logEvent => logEvent.Level == LogEventLevel.Error &&
                                                       logEvent.RenderMessage().Contains(
                                                           "sync results: failed with 1 errors",
                                                           StringComparison.Ordinal));
             Assert.Contains(sink.Events, logEvent => logEvent.Level == LogEventLevel.Debug &&
-                                                      logEvent.RenderMessage() ==
-                                                      "Finished Google Sheets range-session sync.");
+                                                      logEvent.RenderMessage().StartsWith(
+                                                          "Finished Google Sheets range-session sync",
+                                                          StringComparison.Ordinal));
         }
 
         [Fact]
@@ -399,6 +406,81 @@ namespace MyLittleRangeBook.Tests.RangeSessions
             await writer.DidNotReceive().ImportFromCsvAsync(
                 Arg.Any<IEnumerable<RangeSessionImportRequest>>(),
                 Arg.Any<CancellationToken>());
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task SyncAsync_WhenImportFails_ShowsButDoesNotLogSheetContents(bool throws)
+        {
+            const string content = "PRIVATE-FIREARM";
+            CapturedLog log = new();
+            string[] row = Row(EventRow(Guid.CreateVersion7(), new DateOnly(2025, 6, 12)));
+            row[0] = row[10] = string.Empty;
+            (GoogleSheetsRangeSessionSyncService service, _, IRangeSessionEventWriter writer) =
+                CreateService([], Workbook(Sheet(1, "2025", Header(), row)), log.Logger);
+            writer.ImportFromCsvAsync(Arg.Any<IEnumerable<RangeSessionImportRequest>>(), Arg.Any<CancellationToken>())
+                  .Returns(_ => throws
+                                    ? throw new InvalidOperationException(content)
+                                    : Task.FromResult(Result.Fail<IReadOnlyList<RangeSessionImportOutcome>>(content)));
+
+            Result<GoogleSheetsSyncSummary> result =
+                await service.SyncAsync("spreadsheet-id", TestContext.Current.CancellationToken);
+
+            result.Errors.Single().Message.ShouldContain(content);
+            log.Events.ShouldContain(logEvent => logEvent.Level == LogEventLevel.Error);
+            log.Text.ShouldNotContain(content);
+        }
+
+        [Fact]
+        public async Task SyncAsync_WhenCancelledAfterImport_StillWritesTheIdsBack()
+        {
+            Guid importedId = Guid.CreateVersion7();
+            GoogleSheetsSyncEventRow imported = EventRow(importedId, new DateOnly(2025, 6, 12));
+            string[] row = Row(imported);
+            row[0] = row[10] = string.Empty;
+            CancellationTokenCheckingClient client = new(Workbook(Sheet(1, "2025", Header(), row)));
+            using CancellationTokenSource cancellation = new();
+            IGoogleSheetsRangeSessionExporter exporter = Substitute.For<IGoogleSheetsRangeSessionExporter>();
+            exporter.ExportAsync(Arg.Any<IDocumentSession>(), Arg.Any<CancellationToken>())
+                    .Returns(call =>
+                    {
+                        call.Arg<CancellationToken>().ThrowIfCancellationRequested();
+                        IReadOnlyList<GoogleSheetsSyncEventRow> rows = cancellation.IsCancellationRequested ? [imported] : [];
+                        return Task.FromResult(Result.Ok(rows));
+                    });
+            IRangeSessionEventWriter writer = Substitute.For<IRangeSessionEventWriter>();
+            writer.ImportFromCsvAsync(Arg.Any<IEnumerable<RangeSessionImportRequest>>(), Arg.Any<CancellationToken>())
+                  .Returns(_ =>
+                  {
+                      cancellation.Cancel();
+                      return Task.FromResult(Result.Ok<IReadOnlyList<RangeSessionImportOutcome>>(
+                          [new RangeSessionImportOutcome(importedId, true)]));
+                  });
+            GoogleSheetsRangeSessionSyncService service = new(Substitute.For<IDocumentSession>(), writer, exporter,
+                                                              client, Substitute.For<ILogger>());
+
+            (await service.SyncAsync("spreadsheet-id", cancellation.Token)).IsSuccess.ShouldBeTrue();
+
+            client.LastUpdate!.Single().Rows[1][10].ShouldBe(importedId.ToString("D"));
+        }
+
+        sealed class CancellationTokenCheckingClient(GoogleSheetsWorkbook workbook) : IGoogleSheetsSyncClient
+        {
+            public IReadOnlyList<GoogleSheetsWorksheetUpdate>? LastUpdate { get; private set; }
+
+            public Task<Result<GoogleSheetsWorkbook>> ReadWorkbookAsync(string spreadsheetId,
+                                                                        CancellationToken cancellationToken = default) =>
+                Task.FromResult(Result.Ok(workbook));
+
+            public Task<Result> ApplyUpdatesAsync(string spreadsheetId,
+                                                  IReadOnlyList<GoogleSheetsWorksheetUpdate> updates,
+                                                  CancellationToken cancellationToken = default)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                LastUpdate = updates;
+                return Task.FromResult(Result.Ok());
+            }
         }
 
         static (GoogleSheetsRangeSessionSyncService Service,

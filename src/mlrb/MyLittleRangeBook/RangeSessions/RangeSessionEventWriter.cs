@@ -1,3 +1,4 @@
+using MyLittleRangeBook.RangeSessions.GoogleSheets;
 using System.Security.Cryptography;
 using Fisher;
 using Fisher.Linq;
@@ -454,7 +455,17 @@ namespace MyLittleRangeBook.RangeSessions
             }
             catch (Exception ex)
             {
-                _logger.Error(ex, "Failed to import range sessions from CSV.");
+                if (GoogleSheetsAccessLog.IsSyncing)
+                {
+                    // The exception message could quote sheet contents, which are never logged.
+                    _logger.Error("Failed to import range sessions from Google Sheets: {ExceptionType}{NewLine}{StackTrace}",
+                                  ex.GetType().Name, Environment.NewLine, ex.StackTrace);
+                }
+                else
+                {
+                    _logger.Error(ex, "Failed to import range sessions from CSV.");
+                }
+
                 return Result.Fail<IReadOnlyList<RangeSessionImportOutcome>>(ex.ToError());
             }
         }

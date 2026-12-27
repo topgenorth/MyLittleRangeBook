@@ -8,6 +8,8 @@ using MyLittleRangeBook.RangeSessions;
 using MyLittleRangeBook.RangeSessions.GoogleSheets;
 using MyLittleRangeBook.Sqlite;
 using NSubstitute;
+using SharedControls.Controls;
+using SharedControls.Services;
 using Shouldly;
 
 namespace MyLittleRangeBook.GUI.Tests
@@ -260,16 +262,145 @@ namespace MyLittleRangeBook.GUI.Tests
             }
         }
 
+        [Theory]
+        [InlineData("book-1", true, true)]
+        [InlineData("", true, false)]
+        [InlineData("book-1", false, false)]
+        public async Task SyncCommand_IsEnabledOnlyWhenWorkbookAndOAuthClientAreSet(string workbook, bool hasClient,
+                                                                                   bool enabled)
+        {
+            SettingsViewModel viewModel = CreateViewModel(new ConfigurationBuilder().Build(),
+                                                          authorization: Authorization(hasClient),
+                                                          workbookSettings: WorkbookSettings(workbook));
+
+            await viewModel.RefreshGoogleSheetsStatusCommand.ExecuteAsync(null);
+
+            viewModel.SyncRangeSessionsWithGoogleSheetsCommand.CanExecute(null).ShouldBe(enabled);
+            viewModel.RemoveOAuthClientCommand.CanExecute(null).ShouldBe(hasClient);
+            viewModel.SignOutOfGoogleCommand.CanExecute(null).ShouldBeFalse();
+        }
+
+        [Fact]
+        public async Task WhileSyncing_OnlyCancelIsAvailable()
+        {
+            IGoogleSheetsRangeSessionSyncService syncService = Substitute.For<IGoogleSheetsRangeSessionSyncService>();
+            syncService.SyncAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(async call =>
+            {
+                await Task.Delay(Timeout.Infinite, call.Arg<CancellationToken>());
+                return Result.Ok(new GoogleSheetsSyncSummary(0, 0, 0, 0, 0, []));
+            });
+            SettingsViewModel viewModel = CreateViewModel(new ConfigurationBuilder().Build(),
+                                                          googleSheetsSyncService: syncService,
+                                                          authorization: Authorization(true, true),
+                                                          workbookSettings: WorkbookSettings("book-1"));
+            await viewModel.RefreshGoogleSheetsStatusCommand.ExecuteAsync(null);
+
+            Task sync = viewModel.SyncRangeSessionsWithGoogleSheetsCommand.ExecuteAsync(null);
+
+            viewModel.SaveWorkbookCommand.CanExecute(null).ShouldBeFalse();
+            viewModel.ImportOAuthClientCommand.CanExecute(null).ShouldBeFalse();
+            viewModel.SignOutOfGoogleCommand.CanExecute(null).ShouldBeFalse();
+            viewModel.RemoveOAuthClientCommand.CanExecute(null).ShouldBeFalse();
+            viewModel.SyncRangeSessionsWithGoogleSheetsCancelCommand.CanExecute(null).ShouldBeTrue();
+            viewModel.SyncRangeSessionsWithGoogleSheetsCancelCommand.Execute(null);
+            await sync;
+
+            viewModel.GoogleSheetsSyncStatus.ShouldBe("Google Sheets sync cancelled.");
+            viewModel.SignOutOfGoogleCommand.CanExecute(null).ShouldBeTrue();
+        }
+
+        [Theory]
+        [InlineData(DialogResult.Yes, "book-2")]
+        [InlineData(DialogResult.No, "book-1")]
+        public async Task SaveWorkbook_WhenReplacing_AsksFirst(DialogResult answer, string expected)
+        {
+            IGoogleSheetsWorkbookSettings settings = WorkbookSettings("book-1");
+            settings.SaveAsync("book-2", false, Arg.Any<CancellationToken>())
+                    .Returns(Result.Fail<string>(new WorkbookReplacementError("book-1", "book-2")));
+            settings.SaveAsync("book-2", true, Arg.Any<CancellationToken>()).Returns(Result.Ok("book-2"));
+            SettingsViewModel viewModel = CreateViewModel(new ConfigurationBuilder().Build(),
+                                                          workbookSettings: settings, dialogAnswer: answer);
+            viewModel.WorkbookUrlOrId.ShouldBe("book-1");
+            viewModel.WorkbookUrlOrId = "book-2";
+
+            await viewModel.SaveWorkbookCommand.ExecuteAsync(null);
+
+            viewModel.WorkbookUrlOrId.ShouldBe(expected);
+            await settings.Received(answer == DialogResult.Yes ? 1 : 0)
+                          .SaveAsync("book-2", true, Arg.Any<CancellationToken>());
+        }
+
+        [Theory]
+        [InlineData(DialogResult.Yes, 1)]
+        [InlineData(DialogResult.No, 0)]
+        public async Task RemoveOAuthClient_AsksFirst(DialogResult answer, int calls)
+        {
+            IGoogleSheetsAuthorization authorization = Authorization(true, true);
+            authorization.RemoveOAuthClientAsync(Arg.Any<CancellationToken>())
+                         .Returns(Result.Ok(GoogleSignOutOutcome.RemovedLocallyOnly));
+            SettingsViewModel viewModel = CreateViewModel(new ConfigurationBuilder().Build(),
+                                                          authorization: authorization, dialogAnswer: answer);
+
+            await viewModel.RemoveOAuthClientCommand.ExecuteAsync(null);
+
+            await authorization.Received(calls).RemoveOAuthClientAsync(Arg.Any<CancellationToken>());
+            if (calls == 1)
+            {
+                viewModel.GoogleSheetsSyncStatus!.ShouldContain("could not be reached");
+            }
+        }
+
+        [Fact]
+        public async Task ImportOAuthClient_ReportsSuccessAndRefreshesStatus()
+        {
+            IGoogleSheetsAuthorization authorization = Authorization(true, usesFallback: true);
+            authorization.ImportOAuthClientAsync(Arg.Any<Stream>(), Arg.Any<CancellationToken>()).Returns(Result.Ok());
+            SettingsViewModel viewModel = CreateViewModel(new ConfigurationBuilder().Build(),
+                                                          authorization: authorization);
+
+            await viewModel.ImportOAuthClientFromAsync(new MemoryStream(), TestContext.Current.CancellationToken);
+
+            viewModel.GoogleSheetsSyncStatus!.ShouldContain("You can now delete");
+            viewModel.HasOAuthClient.ShouldBeTrue();
+            viewModel.GoogleSheetsStorageWarning.ShouldNotBeNull();
+        }
+
+        static IGoogleSheetsAuthorization Authorization(bool hasClient, bool signedIn = false, bool usesFallback = false)
+        {
+            IGoogleSheetsAuthorization authorization = Substitute.For<IGoogleSheetsAuthorization>();
+            authorization.GetStatusAsync(Arg.Any<CancellationToken>())
+                         .Returns(Result.Ok(new GoogleSheetsAuthorizationStatus(hasClient, signedIn, usesFallback)));
+            return authorization;
+        }
+
+        static IGoogleSheetsWorkbookSettings WorkbookSettings(string spreadsheetId)
+        {
+            IGoogleSheetsWorkbookSettings settings = Substitute.For<IGoogleSheetsWorkbookSettings>();
+            settings.SpreadsheetId.Returns(spreadsheetId);
+            return settings;
+        }
+
         static SettingsViewModel CreateViewModel(IConfiguration configuration, ISqliteHelper? sqliteHelper = null,
                                                  IGitHubGuiReleaseUpdater? releaseUpdater = null,
                                                  IAppSettingsConfigurationWriter? settingsWriter = null,
-                                                 IGoogleSheetsRangeSessionSyncService? googleSheetsSyncService = null)
+                                                 IGoogleSheetsRangeSessionSyncService? googleSheetsSyncService = null,
+                                                 IGoogleSheetsAuthorization? authorization = null,
+                                                 IGoogleSheetsWorkbookSettings? workbookSettings = null,
+                                                 DialogResult dialogAnswer = DialogResult.None)
         {
+            IDialogService dialogService = Substitute.For<IDialogService>();
+            dialogService.ShowOverlayDialogAsync<DialogResult>(Arg.Any<string>(), Arg.Any<object?>(),
+                                                               Arg.Any<DialogCommand[]>())
+                         .Returns(dialogAnswer);
             return new SettingsViewModel(configuration, sqliteHelper ?? Substitute.For<ISqliteHelper>(),
                                          releaseUpdater ?? Substitute.For<IGitHubGuiReleaseUpdater>(),
                                          settingsWriter ?? Substitute.For<IAppSettingsConfigurationWriter>(),
                                          googleSheetsSyncService ??
-                                         Substitute.For<IGoogleSheetsRangeSessionSyncService>());
+                                         Substitute.For<IGoogleSheetsRangeSessionSyncService>(),
+                                         authorization ?? Authorization(false),
+                                         workbookSettings ?? WorkbookSettings(configuration[
+                                             $"{GoogleSheetsSyncConfiguration.SectionName}:{GoogleSheetsSyncConfiguration.SpreadsheetIdKey}"] ?? string.Empty),
+                                         _ => dialogService);
         }
     }
 }
