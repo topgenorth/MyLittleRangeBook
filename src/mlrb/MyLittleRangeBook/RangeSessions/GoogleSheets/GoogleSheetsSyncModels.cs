@@ -73,7 +73,12 @@ namespace MyLittleRangeBook.RangeSessions.GoogleSheets
         RoundCountAdjustment
     }
 
-    public sealed record GoogleSheetsSyncEventRow(Guid                      EventId,
+    /// <param name="Id">
+    ///     The range session's ID, or the event's ID for a round-count adjustment, which has no session.
+    /// </param>
+    /// <param name="EventId">The ID of the event that created the row.</param>
+    public sealed record GoogleSheetsSyncEventRow(Guid                      Id,
+                                                  Guid                      EventId,
                                                   int                       RowId,
                                                   DateOnly                  EventDate,
                                                   string                    FirearmName,

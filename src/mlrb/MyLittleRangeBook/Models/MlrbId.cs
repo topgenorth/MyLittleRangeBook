@@ -85,6 +85,11 @@ namespace MyLittleRangeBook.Models
             return DeterministicUlid.MlrbIdFromString(stringValue, null, dateTimeOffset);
         }
 
+        /// <summary>
+        ///     Wraps the GUID of an existing entity, which may predate the UUID version 7 requirement.
+        /// </summary>
+        internal static MlrbId FromExistingGuid(Guid guid) => new(guid, allowLegacyUlid: true);
+
         public Guid ToGuid() => _id;
 
         public static MlrbId Parse(string s, IFormatProvider? provider) => FromString(s);

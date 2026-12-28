@@ -1,8 +1,13 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
+using Fisher;
 using FluentResults;
+using JasperFx.Events.Projections;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using MyLittleRangeBook;
 using MyLittleRangeBook.RangeSessions;
@@ -302,6 +307,7 @@ namespace MyLittleRangeBook.GUI.Tests
             viewModel.ImportOAuthClientCommand.CanExecute(null).ShouldBeFalse();
             viewModel.SignOutOfGoogleCommand.CanExecute(null).ShouldBeFalse();
             viewModel.RemoveOAuthClientCommand.CanExecute(null).ShouldBeFalse();
+            viewModel.ExportRangeSessionsToCsvCommand.CanExecute(null).ShouldBeFalse();
             viewModel.SyncRangeSessionsWithGoogleSheetsCancelCommand.CanExecute(null).ShouldBeTrue();
             viewModel.SyncRangeSessionsWithGoogleSheetsCancelCommand.Execute(null);
             await sync;
@@ -414,6 +420,95 @@ namespace MyLittleRangeBook.GUI.Tests
             }
         }
 
+        [Fact]
+        public async Task ExportRangeSessions_WritesTheSelectedFileAndReportsTheCount()
+        {
+            string databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-{Guid.NewGuid():N}.db");
+            string connectionString = new SqliteConnectionStringBuilder
+            {
+                DataSource = databasePath,
+                Pooling = false
+            }.ToString();
+            try
+            {
+                await using DocumentStore store = DocumentStore.For(options =>
+                {
+                    options.Connection(connectionString);
+                    options.Schema.For<SimpleRangeSession>().UseNumericRevisions();
+                    options.Projections.Snapshot<SimpleRangeSession>(SnapshotLifecycle.Inline);
+                });
+                await store.ApplyAllConfiguredChangesToDatabaseAsync(TestContext.Current.CancellationToken);
+                await using IDocumentSession session = store.IdentitySession();
+                Guid id = Guid.CreateVersion7();
+                session.Events.StartStream<SimpleRangeSession>(id, new SimpleRangeSessionCreatedFromCli(
+                    id, id, id, new DateOnly(2025, 6, 12), "Rifle", "North Range", 20, null, null,
+                    DateTimeOffset.UtcNow));
+                await session.SaveChangesAsync(TestContext.Current.CancellationToken);
+                using MemoryStream output = new();
+                IStorageFile file = Substitute.For<IStorageFile>();
+                file.Name.Returns("chosen.csv");
+                file.OpenWriteAsync().Returns(output);
+                SettingsViewModel viewModel = CreateViewModel(new ConfigurationBuilder().Build(), session: session);
+
+                await viewModel.ExportRangeSessionsToAsync(file, TestContext.Current.CancellationToken);
+
+                viewModel.CsvExportStatus.ShouldBe("Exported 1 range sessions to 'chosen.csv'.");
+                string[] lines = System.Text.Encoding.UTF8.GetString(output.ToArray())
+                    .Split('\n', StringSplitOptions.RemoveEmptyEntries);
+                lines.Length.ShouldBe(2);
+                lines[1].ShouldContain("2025-06-12,Rifle,North Range,20");
+            }
+            finally
+            {
+                File.Delete(databasePath);
+            }
+        }
+
+        [Fact]
+        public async Task ExportRangeSessions_WhenReadingFails_LeavesTheSelectedFileAlone()
+        {
+            IDocumentSession session = Substitute.For<IDocumentSession>();
+            session.Events.Returns(_ => throw new InvalidOperationException("Database is locked."));
+            IStorageFile file = Substitute.For<IStorageFile>();
+            SettingsViewModel viewModel = CreateViewModel(new ConfigurationBuilder().Build(), session: session);
+
+            await viewModel.ExportRangeSessionsToAsync(file, TestContext.Current.CancellationToken);
+
+            viewModel.CsvExportStatus.ShouldBe("Export failed: Database is locked.");
+            await file.DidNotReceive().OpenWriteAsync();
+        }
+
+        [AvaloniaFact]
+        public async Task SettingsView_ExportButton_DoesNothingWhenNoFileIsSelected()
+        {
+            // The headless storage provider behaves as if the user cancelled the save dialog.
+            IDocumentSession session = Substitute.For<IDocumentSession>();
+            SettingsViewModel viewModel = CreateViewModel(new ConfigurationBuilder().Build(), session: session);
+            Window window = new() { Content = new SettingsView { DataContext = viewModel } };
+            // The test application doesn't load the app's icons, so stand in for the one the button uses.
+            StreamGeometry icon = new();
+            window.Resources["PhosphorIcons.FileCsvLight"] = icon;
+            window.Show();
+
+            try
+            {
+                Button exportButton = window.GetVisualDescendants().OfType<Button>()
+                    .Single(button => AutomationProperties.GetName(button) == "Export range sessions to CSV…");
+                exportButton.GetVisualDescendants().OfType<PathIcon>().Single().Data
+                    .ShouldBeSameAs(icon);
+
+                exportButton.Command!.Execute(null);
+                await viewModel.ExportRangeSessionsToCsvCommand.ExecutionTask!;
+
+                viewModel.CsvExportStatus.ShouldBeNull();
+                session.ReceivedCalls().ShouldBeEmpty();
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+
         static IGoogleSheetsAuthorization Authorization(bool hasClient, bool signedIn = false, bool usesFallback = false)
         {
             IGoogleSheetsAuthorization authorization = Substitute.For<IGoogleSheetsAuthorization>();
@@ -436,7 +531,8 @@ namespace MyLittleRangeBook.GUI.Tests
                                                  IGoogleSheetsAuthorization? authorization = null,
                                                  IGoogleSheetsWorkbookSettings? workbookSettings = null,
                                                  DialogResult dialogAnswer = DialogResult.None,
-                                                 IDialogService? dialogService = null)
+                                                 IDialogService? dialogService = null,
+                                                 IDocumentSession? session = null)
         {
             dialogService ??= Substitute.For<IDialogService>();
             dialogService.ShowOverlayDialogAsync<DialogResult>(Arg.Any<string>(), Arg.Any<object?>(),
@@ -450,7 +546,9 @@ namespace MyLittleRangeBook.GUI.Tests
                                          authorization ?? Authorization(false),
                                          workbookSettings ?? WorkbookSettings(configuration[
                                              $"{GoogleSheetsSyncConfiguration.SectionName}:{GoogleSheetsSyncConfiguration.SpreadsheetIdKey}"] ?? string.Empty),
-                                         _ => dialogService);
+                                         _ => dialogService,
+                                         session ?? Substitute.For<IDocumentSession>(),
+                                         Substitute.For<Serilog.ILogger>());
         }
     }
 }

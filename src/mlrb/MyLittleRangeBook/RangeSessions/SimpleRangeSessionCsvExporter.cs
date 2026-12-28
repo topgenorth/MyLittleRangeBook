@@ -74,7 +74,7 @@ namespace MyLittleRangeBook.RangeSessions
                 SimpleRangeSession? rangeSession = RebuildRangeSession(events);
                 if (rangeSession is { IsActive: true })
                 {
-                    rows.Add(new ExportRow(i + 1, creation.EventId, rangeSession));
+                    rows.Add(new ExportRow(i + 1, creation.StreamId, creation.EventId, rangeSession));
                 }
             }
 
@@ -130,7 +130,7 @@ namespace MyLittleRangeBook.RangeSessions
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 SimpleRangeSession rangeSession = row.RangeSession;
-                csv.WriteField(row.EventId.FormatEventId());
+                csv.WriteField(MlrbId.FromExistingGuid(row.RangeSessionId).ToUlidString());
                 csv.WriteField(row.RowId.ToString(CultureInfo.InvariantCulture));
                 csv.WriteField(DateOnly.FromDateTime(rangeSession.EventDate)
                     .ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
@@ -151,6 +151,6 @@ namespace MyLittleRangeBook.RangeSessions
 
         sealed record RangeSessionCreation(Guid StreamId, Guid EventId, long Sequence);
 
-        sealed record ExportRow(int RowId, Guid EventId, SimpleRangeSession RangeSession);
+        sealed record ExportRow(int RowId, Guid RangeSessionId, Guid EventId, SimpleRangeSession RangeSession);
     }
 }

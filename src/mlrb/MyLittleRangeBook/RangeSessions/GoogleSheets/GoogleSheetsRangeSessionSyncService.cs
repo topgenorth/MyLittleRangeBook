@@ -285,6 +285,9 @@ namespace MyLittleRangeBook.RangeSessions.GoogleSheets
             Dictionary<Guid, GoogleSheetsSyncEventRow> recordsByEventId = eventRows
                 .GroupBy(row => row.EventId)
                 .ToDictionary(group => group.Key, group => group.OrderByDescending(row => row.IsActive).First());
+            Dictionary<Guid, GoogleSheetsSyncEventRow> recordsById = recordsByEventId.Values
+                .GroupBy(row => row.Id)
+                .ToDictionary(group => group.Key, group => group.OrderByDescending(row => row.IsActive).First());
             SyncWorkspace workspace = new(workbook.Worksheets.Select(worksheet => worksheet.SheetId));
 
             foreach (GoogleSheetsWorksheet worksheet in workbook.Worksheets.Where(sheet => IsYearTab(sheet.Title)))
@@ -365,8 +368,10 @@ namespace MyLittleRangeBook.RangeSessions.GoogleSheets
                 }
 
                 string exportedId = row[0].Trim();
-                if (TryParseExportedId(exportedId, out Guid exportedEventId) &&
-                    recordsByEventId.TryGetValue(exportedEventId, out GoogleSheetsSyncEventRow? idRecord))
+                // Workbooks synced by earlier versions hold the event ID in the Id column.
+                if (TryParseExportedId(exportedId, out Guid parsedId) &&
+                    (recordsById.TryGetValue(parsedId, out GoogleSheetsSyncEventRow? idRecord) ||
+                     recordsByEventId.TryGetValue(parsedId, out idRecord)))
                 {
                     Result reconcileResult = ReconcileKnownRow(workspace, row, idRecord, representedEventIds);
                     if (reconcileResult.IsFailed)
@@ -612,7 +617,7 @@ namespace MyLittleRangeBook.RangeSessions.GoogleSheets
 
         static string[] Serialize(GoogleSheetsSyncEventRow row) =>
         [
-            row.EventId.FormatEventId(),
+            MlrbId.FromExistingGuid(row.Id).ToUlidString(),
             row.RowId.ToString(CultureInfo.InvariantCulture),
             row.EventDate.ToString(EventDateFormat, CultureInfo.InvariantCulture),
             row.FirearmName,
@@ -645,9 +650,9 @@ namespace MyLittleRangeBook.RangeSessions.GoogleSheets
         static bool TryParseGuid(string value, out Guid eventId) =>
             Guid.TryParse(value.Trim(), out eventId) && eventId != Guid.Empty;
 
-        static bool TryParseExportedId(string value, out Guid eventId)
+        static bool TryParseExportedId(string value, out Guid id)
         {
-            if (Guid.TryParse(value, out eventId) && eventId != Guid.Empty)
+            if (Guid.TryParse(value, out id) && id != Guid.Empty)
             {
                 return true;
             }
@@ -657,8 +662,8 @@ namespace MyLittleRangeBook.RangeSessions.GoogleSheets
                 MlrbId parsed = MlrbId.FromString(value);
                 if (string.Equals(parsed.ToUlidString(), value.Trim(), StringComparison.OrdinalIgnoreCase))
                 {
-                    eventId = parsed.ToGuid();
-                    return eventId != Guid.Empty;
+                    id = parsed.ToGuid();
+                    return id != Guid.Empty;
                 }
             }
             catch (ArgumentException)
@@ -666,7 +671,7 @@ namespace MyLittleRangeBook.RangeSessions.GoogleSheets
                 // A non-ULID Id value is treated as an external source ID.
             }
 
-            eventId = Guid.Empty;
+            id = Guid.Empty;
             return false;
         }
 
