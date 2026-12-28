@@ -334,11 +334,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
 
             finally
             {
-                SqliteConnection.ClearAllPools();
-                if (File.Exists(databasePath))
-                {
-                    File.Delete(databasePath);
-                }
+                await SqliteTestDatabase.DeleteAsync(databasePath);
             }
         }
 
@@ -412,11 +408,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
             }
             finally
             {
-                SqliteConnection.ClearAllPools();
-                if (File.Exists(databasePath))
-                {
-                    File.Delete(databasePath);
-                }
+                await SqliteTestDatabase.DeleteAsync(databasePath);
             }
         }
 
@@ -529,11 +521,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
             }
             finally
             {
-                SqliteConnection.ClearAllPools();
-                if (File.Exists(databasePath))
-                {
-                    File.Delete(databasePath);
-                }
+                await SqliteTestDatabase.DeleteAsync(databasePath);
             }
 
             static SimpleRangeSessionCreatedFromCli CreateRangeSessionEvent(Guid id,
@@ -682,11 +670,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
             }
             finally
             {
-                SqliteConnection.ClearAllPools();
-                if (File.Exists(databasePath))
-                {
-                    File.Delete(databasePath);
-                }
+                await SqliteTestDatabase.DeleteAsync(databasePath);
             }
 
             static SimpleRangeSessionCreatedFromCli CreateRangeSessionEvent(Guid id, string firearmName) =>
@@ -778,7 +762,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
             }
             finally
             {
-                await DeleteSqliteDatabaseWithRetryAsync(databasePath);
+                await SqliteTestDatabase.DeleteAsync(databasePath);
             }
 
             static SimpleRangeSessionCreatedFromCli CreateRangeSessionEvent(Guid id,
@@ -794,64 +778,6 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                     null,
                     null,
                     DateTimeOffset.UtcNow);
-        }
-
-        [Fact]
-        public async Task DeleteSqliteDatabaseWithRetryAsync_WhenFileRemainsLocked_RethrowsOnWindows()
-        {
-            if (!OperatingSystem.IsWindows())
-            {
-                return;
-            }
-
-            string databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-{Guid.NewGuid():N}.db");
-            await File.WriteAllTextAsync(databasePath, string.Empty);
-            try
-            {
-                await using (FileStream databaseLock = new(databasePath, FileMode.Open, FileAccess.ReadWrite,
-                                 FileShare.None))
-                {
-                    await Should.ThrowAsync<IOException>(() => DeleteSqliteDatabaseWithRetryAsync(databasePath));
-                }
-            }
-            finally
-            {
-                if (File.Exists(databasePath))
-                {
-                    File.Delete(databasePath);
-                }
-            }
-        }
-
-        private static async Task DeleteSqliteDatabaseWithRetryAsync(string databasePath)
-        {
-            SqliteConnection.ClearAllPools();
-
-            const int maxAttempts = 5;
-            TimeSpan retryDelay = TimeSpan.FromMilliseconds(100);
-            for (int attempt = 0; attempt < maxAttempts; attempt++)
-            {
-                try
-                {
-                    File.Delete(databasePath);
-                    return;
-                }
-                catch (IOException exception) when (IsSqliteFileLock(exception) && attempt < maxAttempts - 1)
-                {
-                    await Task.Delay(retryDelay);
-                }
-            }
-        }
-
-        private static bool IsSqliteFileLock(IOException exception)
-        {
-            if (!OperatingSystem.IsWindows())
-            {
-                return false;
-            }
-
-            int errorCode = exception.HResult & 0xFFFF;
-            return errorCode is 32 or 33;
         }
 
         [Fact]
@@ -975,11 +901,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
             }
             finally
             {
-                SqliteConnection.ClearAllPools();
-                if (File.Exists(databasePath))
-                {
-                    File.Delete(databasePath);
-                }
+                await SqliteTestDatabase.DeleteAsync(databasePath);
             }
         }
 

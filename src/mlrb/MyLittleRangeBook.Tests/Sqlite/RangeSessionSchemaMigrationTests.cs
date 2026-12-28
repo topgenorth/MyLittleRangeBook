@@ -71,11 +71,7 @@ namespace MyLittleRangeBook.Sqlite
             }
             finally
             {
-                SqliteConnection.ClearAllPools();
-                if (File.Exists(databasePath))
-                {
-                    File.Delete(databasePath);
-                }
+                await SqliteTestDatabase.DeleteAsync(databasePath);
             }
         }
 
@@ -173,10 +169,7 @@ namespace MyLittleRangeBook.Sqlite
             }
             finally
             {
-                if (File.Exists(databasePath))
-                {
-                    File.Delete(databasePath);
-                }
+                await SqliteTestDatabase.DeleteAsync(databasePath);
             }
         }
     }

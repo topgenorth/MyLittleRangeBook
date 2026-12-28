@@ -32,14 +32,7 @@ namespace MyLittleRangeBook.Tests.Cartridges
         public async ValueTask DisposeAsync()
         {
             await _store.DisposeAsync();
-            SqliteConnection.ClearAllPools();
-            try
-            {
-                File.Delete(_databasePath);
-            }
-            catch (IOException)
-            {
-            }
+            await SqliteTestDatabase.DeleteAsync(_databasePath);
         }
 
         [Fact]

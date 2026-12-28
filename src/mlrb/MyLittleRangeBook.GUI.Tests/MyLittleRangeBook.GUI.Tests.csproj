@@ -26,6 +26,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Compile Include="..\MyLittleRangeBook.Tests\Sqlite\SqliteTestDatabase.cs" Link="Sqlite\SqliteTestDatabase.cs" />
+    </ItemGroup>
+
+    <ItemGroup>
         <Using Include="Xunit"/>
     </ItemGroup>
 

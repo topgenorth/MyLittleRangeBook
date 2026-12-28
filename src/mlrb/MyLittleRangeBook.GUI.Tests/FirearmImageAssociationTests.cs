@@ -56,11 +56,7 @@ namespace MyLittleRangeBook.GUI.Tests
             finally
             {
                 await store.DisposeAsync();
-                SqliteConnection.ClearAllPools();
-                if (File.Exists(databasePath))
-                {
-                    File.Delete(databasePath);
-                }
+                await SqliteTestDatabase.DeleteAsync(databasePath);
             }
         }
 
@@ -124,11 +120,7 @@ namespace MyLittleRangeBook.GUI.Tests
             finally
             {
                 await store.DisposeAsync();
-                SqliteConnection.ClearAllPools();
-                if (File.Exists(databasePath))
-                {
-                    File.Delete(databasePath);
-                }
+                await SqliteTestDatabase.DeleteAsync(databasePath);
             }
         }
 
@@ -186,11 +178,7 @@ namespace MyLittleRangeBook.GUI.Tests
             finally
             {
                 await store.DisposeAsync();
-                SqliteConnection.ClearAllPools();
-                if (File.Exists(databasePath))
-                {
-                    File.Delete(databasePath);
-                }
+                await SqliteTestDatabase.DeleteAsync(databasePath);
             }
         }
 
@@ -261,11 +249,7 @@ namespace MyLittleRangeBook.GUI.Tests
             finally
             {
                 await store.DisposeAsync();
-                SqliteConnection.ClearAllPools();
-                if (File.Exists(databasePath))
-                {
-                    File.Delete(databasePath);
-                }
+                await SqliteTestDatabase.DeleteAsync(databasePath);
             }
         }
 
@@ -310,11 +294,7 @@ namespace MyLittleRangeBook.GUI.Tests
             finally
             {
                 await store.DisposeAsync();
-                SqliteConnection.ClearAllPools();
-                if (File.Exists(databasePath))
-                {
-                    File.Delete(databasePath);
-                }
+                await SqliteTestDatabase.DeleteAsync(databasePath);
             }
         }
 
@@ -390,11 +370,7 @@ namespace MyLittleRangeBook.GUI.Tests
             finally
             {
                 await store.DisposeAsync();
-                SqliteConnection.ClearAllPools();
-                if (File.Exists(databasePath))
-                {
-                    File.Delete(databasePath);
-                }
+                await SqliteTestDatabase.DeleteAsync(databasePath);
             }
         }
 

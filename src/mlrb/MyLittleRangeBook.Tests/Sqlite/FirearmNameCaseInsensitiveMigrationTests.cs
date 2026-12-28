@@ -102,15 +102,7 @@ namespace MyLittleRangeBook.Sqlite
             }
             finally
             {
-                SqliteConnection.ClearAllPools();
-                try
-                {
-                    File.Delete(databasePath);
-                }
-                catch (IOException)
-                {
-                    // Windows can briefly hold the file; it's a temp file, so leave it.
-                }
+                await SqliteTestDatabase.DeleteAsync(databasePath);
             }
         }
     }

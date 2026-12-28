@@ -19,10 +19,7 @@ namespace MyLittleRangeBook.Sqlite
             {
                 await Store.DisposeAsync(); // releases this store's pooled connections
             }
-            if (File.Exists(_path))
-            {
-                File.Delete(_path);
-            }
+            await SqliteTestDatabase.DeleteAsync(_path);
         }
 
         public async Task InitializeAsync()

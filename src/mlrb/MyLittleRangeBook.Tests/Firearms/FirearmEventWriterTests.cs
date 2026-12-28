@@ -34,11 +34,7 @@ namespace MyLittleRangeBook.Tests.Firearms
         public async ValueTask DisposeAsync()
         {
             await _store.DisposeAsync();
-            SqliteConnection.ClearAllPools();
-            if (File.Exists(_databasePath))
-            {
-                File.Delete(_databasePath);
-            }
+            await SqliteTestDatabase.DeleteAsync(_databasePath);
         }
 
         [Fact]

@@ -69,15 +69,7 @@ namespace MyLittleRangeBook.Tests.Firearms
         public async ValueTask DisposeAsync()
         {
             await _store.DisposeAsync();
-            SqliteConnection.ClearAllPools();
-            try
-            {
-                File.Delete(_databasePath);
-            }
-            catch (IOException)
-            {
-                // Windows can briefly hold the file after the store is disposed; it's a temp file, so leave it.
-            }
+            await SqliteTestDatabase.DeleteAsync(_databasePath);
         }
 
         [Fact]

@@ -84,10 +84,7 @@ namespace MyLittleRangeBook.GUI.Tests
             }
             finally
             {
-                if (File.Exists(databasePath))
-                {
-                    File.Delete(databasePath);
-                }
+                await SqliteTestDatabase.DeleteAsync(databasePath);
             }
         }
 
@@ -133,10 +130,7 @@ namespace MyLittleRangeBook.GUI.Tests
             }
             finally
             {
-                if (File.Exists(databasePath))
-                {
-                    File.Delete(databasePath);
-                }
+                await SqliteTestDatabase.DeleteAsync(databasePath);
             }
         }
 

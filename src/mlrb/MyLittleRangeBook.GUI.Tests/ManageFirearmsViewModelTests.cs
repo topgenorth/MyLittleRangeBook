@@ -86,11 +86,7 @@ namespace MyLittleRangeBook.GUI.Tests
             {
                 SynchronizationContext.SetSynchronizationContext(previousContext);
                 await store.DisposeAsync();
-                SqliteConnection.ClearAllPools();
-                if (File.Exists(databasePath))
-                {
-                    File.Delete(databasePath);
-                }
+                await SqliteTestDatabase.DeleteAsync(databasePath);
             }
         }
 
@@ -153,11 +149,7 @@ namespace MyLittleRangeBook.GUI.Tests
             {
                 SynchronizationContext.SetSynchronizationContext(previousContext);
                 await store.DisposeAsync();
-                SqliteConnection.ClearAllPools();
-                if (File.Exists(databasePath))
-                {
-                    File.Delete(databasePath);
-                }
+                await SqliteTestDatabase.DeleteAsync(databasePath);
             }
         }
 
