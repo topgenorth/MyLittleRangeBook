@@ -207,6 +207,13 @@ namespace MyLittleRangeBook.GUI
                 : null;
         }
 
+        [RelayCommand]
+        Task ShowGoogleSheetsHelpAsync() =>
+            _dialogService.ShowOverlayDialogAsync<DialogResult>(
+                "Set up Google Sheets sync", new GoogleSheetsHelpViewModel(),
+                // Not a default button: Enter on a link in the help would also close the dialog.
+                new DialogCommand { Caption = "Close", IsCancel = true, DialogResult = DialogResult.Cancel });
+
         [RelayCommand(CanExecute = nameof(CanChangeGoogleSheets))]
         async Task SaveWorkbookAsync(CancellationToken cancellationToken)
         {

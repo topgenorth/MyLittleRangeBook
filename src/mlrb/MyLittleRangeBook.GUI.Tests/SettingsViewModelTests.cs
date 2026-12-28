@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
@@ -365,6 +366,54 @@ namespace MyLittleRangeBook.GUI.Tests
             viewModel.GoogleSheetsStorageWarning.ShouldNotBeNull();
         }
 
+        [AvaloniaFact]
+        public async Task SettingsView_HelpButton_ShowsTheGoogleSheetsInstructions()
+        {
+            IDialogService dialogService = Substitute.For<IDialogService>();
+            SettingsViewModel viewModel = CreateViewModel(new ConfigurationBuilder().Build(),
+                                                          dialogService: dialogService);
+            Window window = new() { Content = new SettingsView { DataContext = viewModel } };
+            window.Show();
+
+            try
+            {
+                Button helpButton = window.GetVisualDescendants().OfType<Button>()
+                    .Single(button => AutomationProperties.GetName(button) == "Google Sheets setup help");
+
+                helpButton.Command!.Execute(null);
+                await viewModel.ShowGoogleSheetsHelpCommand.ExecutionTask!;
+
+                await dialogService.Received(1).ShowOverlayDialogAsync<DialogResult>(
+                    "Set up Google Sheets sync", Arg.Any<GoogleSheetsHelpViewModel>(), Arg.Any<DialogCommand[]>());
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+
+        [AvaloniaFact]
+        public void GoogleSheetsHelpView_LinksToGoogle()
+        {
+            Window window = new() { Content = new GoogleSheetsHelpView() };
+            window.Show();
+
+            try
+            {
+                window.GetVisualDescendants().OfType<HyperlinkButton>()
+                      .Select(link => link.NavigateUri?.AbsoluteUri)
+                      .ShouldBe([
+                          "https://docs.google.com/spreadsheets/",
+                          "https://console.cloud.google.com/",
+                          "https://developers.google.com/workspace/guides/create-credentials"
+                      ]);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+
         static IGoogleSheetsAuthorization Authorization(bool hasClient, bool signedIn = false, bool usesFallback = false)
         {
             IGoogleSheetsAuthorization authorization = Substitute.For<IGoogleSheetsAuthorization>();
@@ -386,9 +435,10 @@ namespace MyLittleRangeBook.GUI.Tests
                                                  IGoogleSheetsRangeSessionSyncService? googleSheetsSyncService = null,
                                                  IGoogleSheetsAuthorization? authorization = null,
                                                  IGoogleSheetsWorkbookSettings? workbookSettings = null,
-                                                 DialogResult dialogAnswer = DialogResult.None)
+                                                 DialogResult dialogAnswer = DialogResult.None,
+                                                 IDialogService? dialogService = null)
         {
-            IDialogService dialogService = Substitute.For<IDialogService>();
+            dialogService ??= Substitute.For<IDialogService>();
             dialogService.ShowOverlayDialogAsync<DialogResult>(Arg.Any<string>(), Arg.Any<object?>(),
                                                                Arg.Any<DialogCommand[]>())
                          .Returns(dialogAnswer);

@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:gui="clr-namespace:MyLittleRangeBook.GUI"
+             mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="600"
+             MaxWidth="600"
+             x:DataType="gui:GoogleSheetsHelpViewModel"
+             x:Class="MyLittleRangeBook.GUI.GoogleSheetsHelpView">
+    <UserControl.Styles>
+        <Style Selector="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="HyperlinkButton">
+            <Setter Property="Padding" Value="0" />
+        </Style>
+    </UserControl.Styles>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <!-- The right margin keeps the text clear of the scroll bar. -->
+        <StackPanel Spacing="8" Margin="0,0,16,0">
+            <TextBlock Classes="h2" Text="1. Choose the workbook" />
+            <TextBlock>Open or create the workbook in Google Sheets, then copy its address from the browser. Paste the whole address into <Bold>Workbook</Bold> and select <Bold>Save</Bold>.</TextBlock>
+            <TextBlock>You can also paste only the ID, which is the part between /d/ and the next slash:</TextBlock>
+            <SelectableTextBlock TextWrapping="Wrap">https://docs.google.com/spreadsheets/d/<Bold>WORKBOOK_ID</Bold>/edit</SelectableTextBlock>
+            <TextBlock>Syncing writes to this workbook and permanently imports its new rows into the app.</TextBlock>
+            <HyperlinkButton Content="Open Google Sheets"
+                             NavigateUri="https://docs.google.com/spreadsheets/" />
+
+            <TextBlock Classes="h2" Text="2. Create an OAuth client" />
+            <TextBlock>The OAuth client identifies the app to Google. You create it once, in the Google Cloud Console:</TextBlock>
+            <TextBlock>1. Select a project, or create one.</TextBlock>
+            <TextBlock>2. Open <Bold>APIs &amp; Services &gt; Library</Bold>, search for <Bold>Google Sheets API</Bold>, and select <Bold>Enable</Bold>.</TextBlock>
+            <TextBlock>3. Open <Bold>Google Auth Platform</Bold> and fill in the app details under <Bold>Branding</Bold>.</TextBlock>
+            <TextBlock>4. Under <Bold>Audience</Bold>, choose <Bold>External</Bold> for a personal Google account, or <Bold>Internal</Bold> to limit access to your Google Workspace organization. If the app is in testing, add the Google account you will sync with under <Bold>Test users</Bold>.</TextBlock>
+            <TextBlock>5. Under <Bold>Clients</Bold>, select <Bold>Create Client</Bold> and choose <Bold>Desktop app</Bold> as the application type. Other types cannot be imported.</TextBlock>
+            <TextBlock>6. Download the client's JSON file. Keep it private.</TextBlock>
+            <HyperlinkButton Content="Open the Google Cloud Console"
+                             NavigateUri="https://console.cloud.google.com/" />
+            <HyperlinkButton Content="Read Google's guide to creating credentials"
+                             NavigateUri="https://developers.google.com/workspace/guides/create-credentials" />
+
+            <TextBlock Classes="h2" Text="3. Import the client and sync" />
+            <TextBlock>1. Select <Bold>Import OAuth client…</Bold> and choose the JSON file. You can delete the file after the import.</TextBlock>
+            <TextBlock>2. Select <Bold>Sync range sessions with Google Sheets</Bold>. The first sync opens Google sign-in in your browser. Finish signing in within two minutes.</TextBlock>
+            <TextBlock>While your OAuth app is in testing, Google asks you to sign in again every seven days.</TextBlock>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
