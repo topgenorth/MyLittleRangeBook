@@ -115,7 +115,7 @@ Do this once for each environment:
 
 Use the installed GUI or CLI, with `DOTNET_ENVIRONMENT` not set.
 
-- **GUI:** open **Settings > Google Sheets**, enter the workbook URL or ID, and select **Save**. Then select **Import OAuth client…** and choose the Production JSON file.
+- **GUI:** open **Settings > Google Sheets**, enter the workbook URL or ID, and select **Save**. Then select **Import OAuth client…** and choose the Production JSON file. The help button next to the **Google Sheets** heading shows these setup steps in the app.
 - **CLI:**
 
   ```text

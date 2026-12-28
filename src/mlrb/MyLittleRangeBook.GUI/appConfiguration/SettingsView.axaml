@@ -43,7 +43,15 @@
             <TextBlock Text="{Binding LogsFolderStatus}" TextWrapping="Wrap" />
             <TextBlock Text="{Binding SettingsStatus}" TextWrapping="Wrap" />
 
-            <TextBlock Classes="h1" Text="Google Sheets" />
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Classes="h1" Text="Google Sheets" />
+                <Button Classes="toolBar"
+                        Content="{DynamicResource PhosphorIcons.QuestionLight}"
+                        Command="{Binding ShowGoogleSheetsHelpCommand}"
+                        VerticalAlignment="Bottom"
+                        AutomationProperties.Name="Google Sheets setup help"
+                        ToolTip.Tip="How to set up Google Sheets sync" />
+            </StackPanel>
             <controls:LabeledControl Header="Workbook:" Width="600">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                     <TextBox Grid.Column="0"
