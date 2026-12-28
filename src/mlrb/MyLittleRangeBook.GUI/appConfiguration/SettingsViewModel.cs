@@ -11,6 +11,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Fisher;
 using FluentResults;
 using JetBrains.Annotations;
 using Microsoft.Data.Sqlite;
@@ -40,6 +41,8 @@ namespace MyLittleRangeBook.GUI
         readonly IGoogleSheetsAuthorization _googleAuthorization;
         readonly IGoogleSheetsWorkbookSettings _workbookSettings;
         readonly IDialogService _dialogService;
+        readonly IDocumentSession _session;
+        readonly ILogger _logger;
         string _pathToDatabase;
         string? _logsDirectory;
 
@@ -49,7 +52,9 @@ namespace MyLittleRangeBook.GUI
                                  IGoogleSheetsRangeSessionSyncService googleSheetsSyncService,
                                  IGoogleSheetsAuthorization googleAuthorization,
                                  IGoogleSheetsWorkbookSettings workbookSettings,
-                                 Func<IDialogParticipant, IDialogService> dialogServiceFactory)
+                                 Func<IDialogParticipant, IDialogService> dialogServiceFactory,
+                                 IDocumentSession session,
+                                 ILogger logger)
         {
             _config         = config;
             _sqliteHelper   = sqliteHelper;
@@ -59,6 +64,8 @@ namespace MyLittleRangeBook.GUI
             _googleAuthorization = googleAuthorization;
             _workbookSettings = workbookSettings;
             _dialogService = dialogServiceFactory(this);
+            _session = session;
+            _logger = logger;
             WorkbookUrlOrId = workbookSettings.SpreadsheetId;
 
             string connectionString = _config.GetConnectionString("SqliteConnection") ?? string.Empty;
@@ -170,6 +177,7 @@ namespace MyLittleRangeBook.GUI
         [NotifyCanExecuteChangedFor(nameof(ImportOAuthClientCommand))]
         [NotifyCanExecuteChangedFor(nameof(SignOutOfGoogleCommand))]
         [NotifyCanExecuteChangedFor(nameof(RemoveOAuthClientCommand))]
+        [NotifyCanExecuteChangedFor(nameof(ExportRangeSessionsToCsvCommand))]
         public partial bool IsGoogleSheetsBusy { get; set; }
 
         bool CanChangeGoogleSheets => !IsGoogleSheetsBusy;
@@ -370,6 +378,59 @@ namespace MyLittleRangeBook.GUI
             {
                 IsGoogleSheetsBusy = false;
                 await RefreshGoogleSheetsStatusAsync(CancellationToken.None);
+            }
+        }
+
+        [ObservableProperty]
+        public partial string? CsvExportStatus { get; set; }
+
+        // A sync changes the range sessions, so an export has to wait for it.
+        [RelayCommand(CanExecute = nameof(CanChangeGoogleSheets))]
+        async Task ExportRangeSessionsToCsvAsync(CancellationToken cancellationToken)
+        {
+            CsvExportStatus = null;
+            try
+            {
+                IStorageFile? file = (await this.SafeFileDialogAsync("Export range sessions to CSV",
+                                                                     [FileHelper.CsvFileType],
+                                                                     "csv",
+                                                                     "range-sessions.csv"))?.File;
+                if (file is not null)
+                {
+                    await ExportRangeSessionsToAsync(file, cancellationToken);
+                }
+            }
+            catch (InvalidOperationException ex)
+            {
+                _logger.Error(ex, "Could not open the save dialog for the range session CSV export.");
+                CsvExportStatus = $"Export failed: {ex.Message}";
+            }
+        }
+
+        public async Task ExportRangeSessionsToAsync(IStorageFile file, CancellationToken cancellationToken = default)
+        {
+            CsvExportStatus = "Exporting range sessions...";
+            try
+            {
+                // Opening the file truncates it, so wait until there is something to write.
+                using MemoryStream csv = new();
+                int exportedCount = await SimpleRangeSessionCsvExporter.ExportAsync(_session, csv, cancellationToken);
+                csv.Position = 0;
+                await using (Stream output = await file.OpenWriteAsync())
+                {
+                    await csv.CopyToAsync(output, cancellationToken);
+                }
+
+                CsvExportStatus = $"Exported {exportedCount} range sessions to '{file.Name}'.";
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                CsvExportStatus = "Export cancelled.";
+            }
+            catch (Exception ex)
+            {
+                _logger.Error(ex, "An error occurred while exporting range sessions to CSV.");
+                CsvExportStatus = $"Export failed: {ex.Message}";
             }
         }
 

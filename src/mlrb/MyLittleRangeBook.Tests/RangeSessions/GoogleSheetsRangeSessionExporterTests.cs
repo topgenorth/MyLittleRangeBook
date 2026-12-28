@@ -112,12 +112,14 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                 result.IsSuccess.ShouldBeTrue();
                 result.Value.Count.ShouldBe(3);
                 GoogleSheetsSyncEventRow active = result.Value.Single(row => row.EventId == creationEventId);
+                active.Id.ShouldBe(sessionId);
                 active.IsActive.ShouldBeTrue();
                 active.Modified.ShouldBe(createdUtc);
                 GoogleSheetsSyncEventRow deleted = result.Value.Single(row => row.EventId == deletedCreationEventId);
                 deleted.IsActive.ShouldBeFalse();
                 GoogleSheetsSyncEventRow roundAdjustment = result.Value.Single(row => row.EventId == adjustmentId);
                 roundAdjustment.Kind.ShouldBe(GoogleSheetsSyncEventKind.RoundCountAdjustment);
+                roundAdjustment.Id.ShouldBe(adjustmentId);
                 roundAdjustment.RoundsFired.ShouldBe(-5);
                 roundAdjustment.RangeName.ShouldBeEmpty();
                 result.Value.Select(row => row.EventDate).ShouldBeInOrder(SortDirection.Ascending);

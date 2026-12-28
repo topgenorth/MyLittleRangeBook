@@ -59,7 +59,8 @@ namespace MyLittleRangeBook.RangeSessions.GoogleSheets
                         continue;
                     }
 
-                    rows.Add(new GoogleSheetsSyncEventRow(creation.EventId,
+                    rows.Add(new GoogleSheetsSyncEventRow(creation.StreamId,
+                                                          creation.EventId,
                                                           i + 1,
                                                           DateOnly.FromDateTime(rangeSession.EventDate),
                                                           rangeSession.FirearmName,
@@ -77,6 +78,7 @@ namespace MyLittleRangeBook.RangeSessions.GoogleSheets
                 {
                     RoundCountAdjustment adjustment = adjustments[i];
                     rows.Add(new GoogleSheetsSyncEventRow(adjustment.EventId,
+                                                          adjustment.EventId,
                                                           creations.Count + i + 1,
                                                           adjustment.Data.EventDate,
                                                           adjustment.Data.FirearmName,
