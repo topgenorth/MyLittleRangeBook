@@ -1,4 +1,5 @@
 using Dapper;
+using Fisher;
 using FluentResults;
 using MyLittleRangeBook.Firearms;
 using Xunit;
@@ -17,7 +18,7 @@ namespace MyLittleRangeBook.Sqlite
                 VALUES ('Zulu', 30), ('Alpha', 12);
                 """);
 
-            SqliteFirearmRoundCountService service = new(SqliteHelper);
+            SqliteFirearmRoundCountService service = new(SqliteHelper, Substitute.For<IDocumentStore>(), Logger);
             Result<IReadOnlyList<FirearmRoundCount>> result = await service.GetRoundCountsAsync();
 
             result.IsSuccess.ShouldBeTrue();

@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Notifications;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
+using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using SharedControls.Controls;
@@ -213,6 +214,77 @@ public static class DialogHelper
         overlayLayer.Children.Remove(overlayDialog);
         
         return result is T ? (T)result : default;
+    }
+
+    /// <summary>
+    /// How long a busy dialog stays open at least, so that it doesn't flicker when the work is quick.
+    /// </summary>
+    private static readonly TimeSpan MinimumBusyDialogDuration = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>
+    /// Runs some work on a background thread while an overlay dialog shows that the application is busy.
+    /// The dialog has no buttons; it closes when the work completes or throws.
+    /// </summary>
+    /// <param name="context">the context to resolve the TopLevel</param>
+    /// <param name="title">The title of the dialog</param>
+    /// <param name="message">What the application is doing</param>
+    /// <param name="work">The work to run</param>
+    /// <typeparam name="T">The type of result the work produces</typeparam>
+    /// <returns>The result of the work</returns>
+    /// <exception cref="InvalidOperationException">If either the Toplevel or the Overlayer wasn't found</exception>
+    public static async Task<T> RunWithBusyDialogAsync<T>(
+        this IDialogParticipant? context,
+        string title,
+        string message,
+        Func<Task<T>> work)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(work);
+
+        var topLevel = DialogManager.GetTopLevelForContext(context)
+                       ?? throw new InvalidOperationException("Unable to find TopLevel for context");
+
+        var overlayLayer = OverlayLayer.GetOverlayLayer(topLevel) ??
+                           throw new InvalidOperationException("Unable to find OverlayLayer");
+
+        var overlayDialog = new OverlayDialog
+        {
+            Header = title,
+            DialogCommands = [],
+            Focusable = true,
+            Content = new StackPanel
+            {
+                Spacing = 10,
+                MinWidth = 300,
+                Children =
+                {
+                    new TextBlock { Text = message },
+                    new ProgressBar { IsIndeterminate = true }
+                }
+            }
+        };
+
+        // Keep the keyboard away from the controls underneath.
+        KeyboardNavigation.SetTabNavigation(overlayDialog, KeyboardNavigationMode.Contained);
+        overlayLayer.Children.Add(overlayDialog);
+        overlayDialog.Focus();
+
+        try
+        {
+            var minimumDuration = Task.Delay(MinimumBusyDialogDuration);
+            try
+            {
+                return await Task.Run(work);
+            }
+            finally
+            {
+                await minimumDuration;
+            }
+        }
+        finally
+        {
+            overlayLayer.Children.Remove(overlayDialog);
+        }
     }
     
     /// <summary>

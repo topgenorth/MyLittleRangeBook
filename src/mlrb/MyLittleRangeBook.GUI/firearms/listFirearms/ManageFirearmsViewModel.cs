@@ -240,6 +240,60 @@ namespace MyLittleRangeBook.GUI
         }
 
         [RelayCommand]
+        async Task RecalculateRoundCountsAsync()
+        {
+            const string dialogTitle = "Recalculate All Round Counts";
+            string message;
+            try
+            {
+                Result<IReadOnlyList<FirearmRoundCountCorrection>> result =
+                    await _dialogService.RunWithBusyDialogAsync(
+                        dialogTitle,
+                        "Recalculating the round counts of all firearms…",
+                        () => _firearmRoundCountService.RecalculateRoundCountsAsync());
+                if (result.IsSuccess)
+                {
+                    await RefreshAsync();
+                    message = DescribeCorrections(result.Value);
+                }
+                else
+                {
+                    message = FailureMessage(string.Join("; ", result.Errors.Select(error => error.Message)));
+                }
+            }
+            catch (Exception exception)
+            {
+                _logger.Error(exception, "Failed to recalculate the round counts.");
+                message = FailureMessage(exception.Message);
+            }
+
+            await _dialogService.ShowOverlayDialogAsync<DialogResult>(dialogTitle, message, DialogCommands.Ok);
+
+            static string FailureMessage(string reason) =>
+                $"The round counts could not be recalculated, and were not changed. {reason}";
+        }
+
+        static string DescribeCorrections(IReadOnlyList<FirearmRoundCountCorrection> corrections)
+        {
+            // Keeps the dialog's OK button on the screen.
+            const int maximumListed = 10;
+            if (corrections.Count == 0)
+            {
+                return "All round counts are already correct.";
+            }
+
+            List<string> lines = ["Corrected round counts:"];
+            lines.AddRange(corrections.Take(maximumListed)
+                                      .Select(c => $"{c.FirearmName}: {c.PreviousRoundCount} → {c.RoundCount}"));
+            if (corrections.Count > maximumListed)
+            {
+                lines.Add($"…and {corrections.Count - maximumListed} more.");
+            }
+
+            return string.Join('\n', lines);
+        }
+
+        [RelayCommand]
         async Task RefreshAsync()
         {
             string? prevName = SelectedFirearm?.Name;
