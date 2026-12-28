@@ -164,11 +164,43 @@ namespace MyLittleRangeBook.Tests.RangeSessions
         }
 
         [Fact]
-        public async Task SyncAsync_RepairsMarkerFromTheExportedUlid()
+        public async Task SyncAsync_ReplacesEventIdInIdColumnWithSessionId()
+        {
+            // Not a version 7 GUID; it must still be written as an MLRB ID string.
+            Guid sessionId = Guid.Parse("4d710441-6c24-4e8d-bcae-1cf658f3eed4");
+            GoogleSheetsSyncEventRow record = EventRow(Guid.CreateVersion7(), new DateOnly(2025, 6, 12));
+            string[] row = Row(record with { Id = record.EventId });
+            record = record with { Id = sessionId };
+            InMemoryGoogleSheetsSyncClient client = new(Workbook(Sheet(1, "2025", Header(), row)));
+            (GoogleSheetsRangeSessionSyncService service, _, IRangeSessionEventWriter writer) =
+                CreateService([record], client);
+
+            Result<GoogleSheetsSyncSummary> result = await service.SyncAsync("spreadsheet-id");
+
+            result.IsSuccess.ShouldBeTrue();
+            IReadOnlyList<IReadOnlyList<string>> rows = client.AppliedUpdates.Single().Single().Rows;
+            rows.Count.ShouldBe(2);
+            rows[1][0].Length.ShouldBe(26);
+            MlrbId.FromString(rows[1][0]).ToGuid().ShouldBe(sessionId);
+            rows[1][10].ShouldBe(record.EventId.ToString("D"));
+            await writer.DidNotReceive().ImportFromCsvAsync(
+                Arg.Any<IEnumerable<RangeSessionImportRequest>>(),
+                Arg.Any<CancellationToken>());
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task SyncAsync_RepairsMarkerFromTheExportedUlid(bool idColumnHoldsEventId)
         {
             Guid eventId = Guid.CreateVersion7();
             GoogleSheetsSyncEventRow record = EventRow(eventId, new DateOnly(2025, 6, 12));
             string[] row = Row(record);
+            if (idColumnHoldsEventId)
+            {
+                row[0] = ((MlrbId)eventId).ToUlidString();
+            }
+
             row[10] = string.Empty;
             InMemoryGoogleSheetsSyncClient client = new(Workbook(Sheet(1, "2025", Header(), row)));
             (GoogleSheetsRangeSessionSyncService service, _, IRangeSessionEventWriter writer) =
@@ -256,7 +288,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
             result.Value.ImportedRangeSessions.ShouldBe(1);
             client.AppliedUpdates.Count.ShouldBe(1);
             IReadOnlyList<string> writtenRow = client.AppliedUpdates[0].Single().Rows[1];
-            writtenRow[0].ShouldBe(((MlrbId)importedEventId).ToUlidString());
+            writtenRow[0].ShouldBe(((MlrbId)importedRow.Id).ToUlidString());
             writtenRow[9].ShouldBe(importedRow.Modified.ToString("O"));
             writtenRow[10].ShouldBe(importedEventId.ToString("D"));
             await writer.Received(1).ImportFromCsvAsync(Arg.Any<IEnumerable<RangeSessionImportRequest>>(),
@@ -525,7 +557,8 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                                                  int roundsFired = 20,
                                                  bool isActive = true,
                                                  GoogleSheetsSyncEventKind kind = GoogleSheetsSyncEventKind.RangeSession) =>
-            new(eventId,
+            new(kind == GoogleSheetsSyncEventKind.RangeSession ? Guid.CreateVersion7() : eventId,
+                eventId,
                 1,
                 eventDate,
                 "Rifle",
@@ -542,7 +575,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
 
         static string[] Row(GoogleSheetsSyncEventRow record) =>
         [
-            ((MlrbId)record.EventId).ToUlidString(),
+            ((MlrbId)record.Id).ToUlidString(),
             record.RowId.ToString(CultureInfo.InvariantCulture),
             record.EventDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             record.FirearmName,

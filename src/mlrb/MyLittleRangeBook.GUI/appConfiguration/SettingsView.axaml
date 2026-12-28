@@ -43,6 +43,17 @@
             <TextBlock Text="{Binding LogsFolderStatus}" TextWrapping="Wrap" />
             <TextBlock Text="{Binding SettingsStatus}" TextWrapping="Wrap" />
 
+            <TextBlock Classes="h1" Text="Range Sessions" />
+            <Button Command="{Binding ExportRangeSessionsToCsvCommand}"
+                    HorizontalAlignment="Left"
+                    AutomationProperties.Name="Export range sessions to CSV…">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <PathIcon Data="{DynamicResource PhosphorIcons.FileCsvLight}" />
+                    <TextBlock Text="Export range sessions to CSV…" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+            <TextBlock Text="{Binding CsvExportStatus}" TextWrapping="Wrap" />
+
             <StackPanel Orientation="Horizontal" Spacing="4">
                 <TextBlock Classes="h1" Text="Google Sheets" />
                 <Button Classes="toolBar"

@@ -85,7 +85,7 @@ The legacy `simple_range_sessions` table is intentionally retained. The applicat
 
 ### Sync range sessions with Google Sheets
 
-The GUI and CLI can sync range sessions with an existing Google Sheets workbook. Each event year uses a four-digit worksheet tab (for example, `2026`), with the same columns as the CSV export. Missing year tabs are created automatically; non-empty tabs with a different header are left untouched and cause sync to stop.
+The GUI and CLI can sync range sessions with an existing Google Sheets workbook. Each event year uses a four-digit worksheet tab (for example, `2026`), with the same columns as the CSV export. In both, `Id` is the range session's MLRB ID, and `mlrb_event_id` is the event ID that a later import uses to recognize the row. Round-count adjustments, which only Google Sheets includes, have no session, so their `Id` is the event's MLRB ID. The next sync replaces the event IDs that earlier versions wrote to `Id`. Missing year tabs are created automatically; non-empty tabs with a different header are left untouched and cause sync to stop.
 
 #### Production and Development settings
 

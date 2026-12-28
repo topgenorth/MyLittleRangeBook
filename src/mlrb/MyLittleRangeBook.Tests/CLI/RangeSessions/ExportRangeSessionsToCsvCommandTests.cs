@@ -38,7 +38,9 @@ namespace MyLittleRangeBook.Tests.CLI.RangeSessions
                 Guid firstCreationEventId = await AddSessionAsync(store, firstSessionId, new DateOnly(2025, 3, 2),
                                                                   "First", "North", 10);
                 await ModifySessionAsync(store, firstSessionId, new DateOnly(2025, 1, 3), "Updated", "South", 20);
-                Guid secondCreationEventId = await AddSessionAsync(store, Guid.CreateVersion7(),
+                // Not a version 7 GUID; the export must still write it as an MLRB ID string.
+                Guid secondSessionId = Guid.Parse("4d710441-6c24-4e8d-bcae-1cf658f3eed4");
+                Guid secondCreationEventId = await AddSessionAsync(store, secondSessionId,
                                                                    new DateOnly(2025, 1, 2), "Second", "East", 5);
                 await AddDeletedSessionAsync(store, Guid.CreateVersion7(), new DateOnly(2025, 1, 1));
 
@@ -75,12 +77,12 @@ namespace MyLittleRangeBook.Tests.CLI.RangeSessions
                 }
 
                 rows.Count.ShouldBe(2);
-                AssertExportedEventId(rows[0][0], secondCreationEventId);
+                AssertExportedSessionId(rows[0][0], secondSessionId);
                 rows[0][1].ShouldBe("2");
                 rows[0][2].ShouldBe("2025-01-02");
                 rows[0][3].ShouldBe("Second");
                 rows[0][10].ShouldBe(secondCreationEventId.ToString("D"));
-                AssertExportedEventId(rows[1][0], firstCreationEventId);
+                AssertExportedSessionId(rows[1][0], firstSessionId);
                 rows[1][1].ShouldBe("1");
                 rows[1][2].ShouldBe("2025-01-03");
                 rows[1][3].ShouldBe("Updated");
@@ -100,12 +102,10 @@ namespace MyLittleRangeBook.Tests.CLI.RangeSessions
             }
         }
 
-        static void AssertExportedEventId(string value, Guid expectedEventId)
+        static void AssertExportedSessionId(string value, Guid expectedSessionId)
         {
-            Guid actualEventId = Guid.TryParse(value, out Guid guid)
-                ? guid
-                : MlrbId.FromString(value).ToGuid();
-            actualEventId.ShouldBe(expectedEventId);
+            value.Length.ShouldBe(26);
+            MlrbId.FromString(value).ToGuid().ShouldBe(expectedSessionId);
         }
 
         static async Task<Guid> AddSessionAsync(DocumentStore store,
