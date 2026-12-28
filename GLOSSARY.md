@@ -14,6 +14,14 @@ An occurrence that records the creation of a range session and the channel throu
 **Creation source**:
 The interface through which a range session was recorded, such as the graphical application or command line.
 
+## Firearms
+
+**Round count**:
+The total rounds recorded for a firearm, from its range sessions and round-count adjustments.
+
+**Round-count adjustment**:
+A signed correction to a firearm's round count that is not a range session.
+
 ## Identity
 
 **MLRB ID**:

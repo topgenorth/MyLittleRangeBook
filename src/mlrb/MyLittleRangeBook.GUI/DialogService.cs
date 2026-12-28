@@ -39,5 +39,9 @@ namespace MyLittleRangeBook.GUI
         {
             participant.ReturnResultFromOverlayDialog(result);
         }
+
+        /// <inheritdoc />
+        public Task<T> RunWithBusyDialogAsync<T>(string title, string message, Func<Task<T>> work) =>
+            participant.RunWithBusyDialogAsync(title, message, work);
     }
 }

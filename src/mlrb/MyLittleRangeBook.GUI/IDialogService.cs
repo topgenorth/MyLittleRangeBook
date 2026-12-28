@@ -29,5 +29,16 @@ namespace MyLittleRangeBook.GUI
         /// </summary>
         /// <param name="result">The result to return from the dialog</param>
         void ReturnResultFromOverlayDialog(object? result);
+
+        /// <summary>
+        ///     Runs some work while a modal overlay dialog shows that the application is busy. The user cannot dismiss
+        ///     the dialog; it closes when the work completes or throws.
+        /// </summary>
+        /// <param name="title">The dialog title displayed in the header</param>
+        /// <param name="message">What the application is doing</param>
+        /// <param name="work">The work; it runs on a background thread</param>
+        /// <typeparam name="T">The type of result the work produces</typeparam>
+        /// <returns>The result of the work</returns>
+        Task<T> RunWithBusyDialogAsync<T>(string title, string message, Func<Task<T>> work);
     }
 }

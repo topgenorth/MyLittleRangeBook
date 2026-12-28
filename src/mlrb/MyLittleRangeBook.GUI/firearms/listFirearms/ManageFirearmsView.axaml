@@ -36,6 +36,13 @@
                 </MenuItem.Icon>
             </MenuItem>
 
+            <MenuItem Header="Recalculate All Round Counts"
+                      Command="{Binding #Root.((gui:ManageFirearmsViewModel)DataContext).RecalculateRoundCountsCommand}">
+                <MenuItem.Icon>
+                    <PathIcon Data="{DynamicResource PhosphorIcons.CalculatorLight}" />
+                </MenuItem.Icon>
+            </MenuItem>
+
             <MenuItem Header="Delete Item"
                       Command="{Binding #Root.((gui:ManageFirearmsViewModel)DataContext).DeleteFirearmCommand}"
                       CommandParameter="{Binding}">
@@ -78,6 +85,10 @@
                         Command="{Binding EditFirearmCommand}"
                         CommandParameter="{Binding SelectedFirearm}"
                         ToolTip.Tip="Edit Firearm" />
+                <Button Classes="toolBar"
+                        Content="{DynamicResource PhosphorIcons.CalculatorLight}"
+                        Command="{Binding RecalculateRoundCountsCommand}"
+                        ToolTip.Tip="Recalculate All Round Counts" />
                 <Button Classes="toolBar"
                         Content="{DynamicResource PhosphorIcons.TrashLight}"
                         Command="{Binding DeleteFirearmCommand}"
