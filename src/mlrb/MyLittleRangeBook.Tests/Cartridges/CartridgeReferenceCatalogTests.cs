@@ -14,19 +14,36 @@ namespace MyLittleRangeBook.Tests.Cartridges
                 await CartridgeReferenceCatalogLoader.LoadAsync(TestContext.Current.CancellationToken);
 
             Assert.Equal(1, catalog.Version);
-            Assert.Equal(64, catalog.Entries.Count);
+            Assert.Equal(65, catalog.Entries.Count);
             Assert.Equal(catalog.Entries.Count, catalog.Entries.Select(entry => entry.Id).Distinct().Count());
             Assert.All(catalog.Entries, entry =>
             {
                 CartridgeSourceDesignation source = Assert.Single(entry.Sources);
                 Assert.Equal(CartridgeReferenceSource.UserProvided, source.Source);
                 Assert.Equal(CartridgeSourceStatus.Unverified, source.Status);
-                Assert.Null(source.SourceUrl);
             });
 
             CartridgeReferenceEntry longRifle = Assert.Single(
                 catalog.Entries, entry => entry.DisplayName == ".22 Long Rifle");
             Assert.Contains(longRifle.Aliases, alias => alias.Name == ".22 LR");
+        }
+
+        [Fact]
+        public async Task LoadAsync_includes_the_6x45_wildcat()
+        {
+            CartridgeReferenceCatalog catalog =
+                await CartridgeReferenceCatalogLoader.LoadAsync(TestContext.Current.CancellationToken);
+
+            CartridgeReferenceEntry entry = Assert.Single(
+                catalog.Entries, entry => entry.Aliases.Any(alias => alias.Name == "6x45"));
+            Assert.Equal("6\u00D745mm", entry.DisplayName);
+            Assert.Contains(entry.Aliases, alias => alias.Name == "6mm-223 Remington");
+            Assert.Equal([CartridgeUseType.Rifle], entry.UseTags);
+
+            CartridgeSourceDesignation source = Assert.Single(entry.Sources);
+            Assert.Equal(0.243m, source.ProjectileDiameter?.Value);
+            Assert.Equal(CartridgeDiameterUnit.Inch, source.ProjectileDiameter?.Unit);
+            Assert.NotNull(source.SourceUrl);
         }
 
         [Fact]
