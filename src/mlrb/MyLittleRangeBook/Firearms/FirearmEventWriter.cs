@@ -1,14 +1,13 @@
-using System.Security.Cryptography;
 using Fisher;
 using Fisher.Linq;
 using MyLittleRangeBook.Cartridges;
 using MyLittleRangeBook.Models;
+using MyLittleRangeBook.RangeSessions;
 
 namespace MyLittleRangeBook.Firearms
 {
     public sealed class FirearmEventWriter : IFirearmEventWriter
     {
-        const string InsertImageSql = "INSERT INTO media_assets (image_id, image_data) VALUES (?, ?);";
         readonly ILogger          _logger;
         readonly IDocumentSession _session;
         readonly ICartridgeCatalogService _cartridgeCatalogService;
@@ -260,17 +259,17 @@ namespace MyLittleRangeBook.Firearms
                 }
 
                 Guid commandId = Guid.CreateVersion7();
+                QueuedImageAsset image = SqliteImageAssetStore.Queue(_session, imageBytes);
                 FirearmImageAddedToFirearm imageEvent = new(firearm.Name,
-                                                            Guid.CreateVersion7(),
+                                                            image.ImageId,
                                                             commandId,
                                                             commandId,
                                                             Path.GetFileName(originalFileName.Replace('\\', '/')),
                                                             mediaType,
-                                                            imageBytes.LongLength,
-                                                            Convert.ToHexString(SHA256.HashData(imageBytes)),
+                                                            image.ByteLength,
+                                                            image.ContentHash,
                                                             DateTimeOffset.UtcNow);
 
-                _session.QueueSqlCommand(InsertImageSql, imageEvent.ImageId.ToString("D"), imageBytes);
                 _session.Events.Append(firearmId, imageEvent);
                 await _session.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
                 return Result.Ok(imageEvent);

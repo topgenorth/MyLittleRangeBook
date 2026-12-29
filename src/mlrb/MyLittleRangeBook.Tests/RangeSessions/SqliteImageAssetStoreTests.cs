@@ -35,19 +35,41 @@ namespace MyLittleRangeBook.Tests.RangeSessions
         [Fact]
         public async Task GetAsync_ReturnsTheStoredBytesOfTheRequestedImage()
         {
-            Guid imageId = Guid.CreateVersion7();
-            // The same insert as the event writers.
+            QueuedImageAsset image;
             await using (IDocumentSession session = _store.LightweightSession())
             {
-                const string sql = "INSERT INTO media_assets (image_id, image_data) VALUES (?, ?);";
-                session.QueueSqlCommand(sql, imageId.ToString("D"), new byte[] { 0, 1, 2, 255 });
-                session.QueueSqlCommand(sql, Guid.CreateVersion7().ToString("D"), new byte[] { 9 });
+                image = SqliteImageAssetStore.Queue(session, [0, 1, 2, 255]);
+                SqliteImageAssetStore.Queue(session, [9]);
                 await session.SaveChangesAsync(Token);
             }
 
-            Result<byte[]> result = await CreateImageStore().GetAsync(imageId, Token);
+            Result<byte[]> result = await CreateImageStore().GetAsync(image.ImageId, Token);
 
             result.Value.ShouldBe([0, 1, 2, 255]);
+        }
+
+        [Fact]
+        public async Task Queue_StoresNothingUntilTheSessionIsSaved()
+        {
+            await using IDocumentSession session = _store.LightweightSession();
+            QueuedImageAsset image = SqliteImageAssetStore.Queue(session, [1, 2, 3]);
+
+            (await CreateImageStore().GetAsync(image.ImageId, Token)).IsFailed.ShouldBeTrue();
+
+            await session.SaveChangesAsync(Token);
+            (await CreateImageStore().GetAsync(image.ImageId, Token)).Value.ShouldBe([1, 2, 3]);
+        }
+
+        [Fact]
+        public async Task Queue_DescribesTheImage()
+        {
+            await using IDocumentSession session = _store.LightweightSession();
+
+            QueuedImageAsset image = SqliteImageAssetStore.Queue(session, "abc"u8.ToArray());
+
+            image.ImageId.Version.ShouldBe(7);
+            image.ByteLength.ShouldBe(3);
+            image.ContentHash.ShouldBe("BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD");
         }
 
         [Fact]

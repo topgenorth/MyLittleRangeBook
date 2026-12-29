@@ -1,5 +1,4 @@
 using MyLittleRangeBook.RangeSessions.GoogleSheets;
-using System.Security.Cryptography;
 using Fisher;
 using Fisher.Linq;
 using JasperFx.Events;
@@ -9,7 +8,6 @@ namespace MyLittleRangeBook.RangeSessions
 {
     public sealed class RangeSessionEventWriter : IRangeSessionEventWriter
     {
-        const string InsertImageSql = "INSERT INTO media_assets (image_id, image_data) VALUES (?, ?);";
         readonly ILogger          _logger;
         readonly IDocumentSession _session;
 
@@ -195,17 +193,17 @@ namespace MyLittleRangeBook.RangeSessions
                         $"Active range session {rangeSessionId} was not found.");
                 }
 
+                QueuedImageAsset image = SqliteImageAssetStore.Queue(_session, imageBytes);
                 SimpleRangeSessionImageAdded imageEvent = new(rangeSessionId,
-                                                               Guid.CreateVersion7(),
+                                                               image.ImageId,
                                                                rangeSessionId,
                                                                rangeSessionId,
                                                                Path.GetFileName(originalFileName.Replace('\\', '/')),
                                                                mediaType,
-                                                               imageBytes.LongLength,
-                                                               Convert.ToHexString(SHA256.HashData(imageBytes)),
+                                                               image.ByteLength,
+                                                               image.ContentHash,
                                                                DateTimeOffset.UtcNow);
 
-                _session.QueueSqlCommand(InsertImageSql, imageEvent.ImageId.ToString("D"), imageBytes);
                 _session.Events.Append(rangeSessionId, imageEvent);
                 await _session.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
                 return Result.Ok(imageEvent);
