@@ -1,4 +1,4 @@
-ausing Fisher;
+using Fisher;
 using Fisher.Linq;
 using MyLittleRangeBook.Cartridges;
 using MyLittleRangeBook.Models;
