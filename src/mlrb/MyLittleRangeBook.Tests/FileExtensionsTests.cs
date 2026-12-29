@@ -20,6 +20,19 @@ namespace MyLittleRangeBook
             result.ShouldBe(expectedVersion);
         }
 
+        [Theory]
+        [InlineData(".png", "image/png")]
+        [InlineData(".jpg", "image/jpeg")]
+        [InlineData(".jpeg", "image/jpeg")]
+        [InlineData(".JPG", "image/jpeg")]
+        [InlineData(".bmp", "image/bmp")]
+        [InlineData(".gif", "image/gif")]
+        [InlineData(".webp", "image/webp")]
+        [InlineData(".unknown", "application/octet-stream")]
+        [InlineData("", "application/octet-stream")]
+        public void GetMimeType_ReturnsTheTypeForTheExtension(string extension, string expectedMimeType) =>
+            FileExtensions.GetMimeType(extension).ShouldBe(expectedMimeType);
+
         [Fact]
         public void InjectEnvironmentIntoFileName_ShouldReturnOriginalFileInfo_WhenEnvironmentIsProduction()
         {
