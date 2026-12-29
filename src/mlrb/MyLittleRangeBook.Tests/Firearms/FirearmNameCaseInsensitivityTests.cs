@@ -3,7 +3,6 @@ using Fisher;
 using JasperFx.Events.Projections;
 using Microsoft.Data.Sqlite;
 using MyLittleRangeBook.Firearms;
-using MyLittleRangeBook.RangeSessions;
 using MyLittleRangeBook.Recipes;
 
 namespace MyLittleRangeBook.Tests.Firearms
@@ -35,10 +34,6 @@ namespace MyLittleRangeBook.Tests.Firearms
                                                .UseNumericRevisions();
                                            opts.Projections.Add(new FirearmRoundCountProjection(),
                                                                 ProjectionLifecycle.Inline);
-                                           opts.Projections.Add<RangeSessionModificationProjection>(
-                                               ProjectionLifecycle.Inline);
-                                           opts.Projections.Add<RangeSessionDeletionProjection>(
-                                               ProjectionLifecycle.Inline);
                                            opts.Projections.Add<AmmoDescriptionProjection>(ProjectionLifecycle.Inline);
                                        });
             await _store.ApplyAllConfiguredChangesToDatabaseAsync();
@@ -51,11 +46,6 @@ namespace MyLittleRangeBook.Tests.Firearms
                 (
                     firearm_name TEXT PRIMARY KEY NOT NULL,
                     round_count INTEGER DEFAULT 0 NOT NULL
-                );
-                CREATE TABLE range_visit_counts
-                (
-                    range_name TEXT PRIMARY KEY NOT NULL,
-                    visit_count INTEGER DEFAULT 0 NOT NULL
                 );
                 CREATE TABLE firearm_ammo_descriptions
                 (
