@@ -207,8 +207,7 @@ namespace MyLittleRangeBook.Sqlite
                                    opts.Projections.Add(new FirearmRoundCountProjection(), ProjectionLifecycle.Inline);
                                    opts.Projections.Add<RoundCountAdjustmentImportIdentityProjection>(
                                        ProjectionLifecycle.Inline);
-                               })
-                    .ApplyAllDatabaseChangesOnStartup();
+                               });
 
             services.TryAddScoped<IRangeSessionEventWriter, RangeSessionEventWriter>();
             services.TryAddScoped<IFirearmEventWriter, FirearmEventWriter>();
