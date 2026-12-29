@@ -3,6 +3,10 @@ name: cli-command-logging
 description: Use when adding, changing, or reviewing logging and exception handling for MyLittleRangeBook CLI commands, especially command start, completion, and failure.
 ---
 
+Read the root [AGENTS.md](../../../../../AGENTS.md) first. It is the canonical guide for
+architecture, persistence, migrations, build and test commands, and code rules.
+If anything here disagrees with it, follow `AGENTS.md`.
+
 # CLI Command Logging
 
 Use this skill for ConsoleAppFramework command handlers in `MyLittleRangeBook.CLI`.

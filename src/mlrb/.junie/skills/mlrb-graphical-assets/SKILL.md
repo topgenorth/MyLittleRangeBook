@@ -3,6 +3,10 @@ name: mlrb-graphical-assets
 description: Find and recommend graphical assets for MyLittleRangeBook only. Use when selecting or evaluating UI icons or other visual assets for this project; search Phosphor Icons first and align suggestions with the existing Avalonia resources.
 ---
 
+Read the root [AGENTS.md](../../../../../AGENTS.md) first. It is the canonical guide for
+architecture, persistence, migrations, build and test commands, and code rules.
+If anything here disagrees with it, follow `AGENTS.md`.
+
 # MyLittleRangeBook Graphical Assets
 
 Use this skill only for asset work in the MyLittleRangeBook repository.
