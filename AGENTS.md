@@ -10,8 +10,9 @@ then the instructions.
 
 - Skills for this project, such as `add-cli-command`, are in `.github/skills/`
   and `.junie/skills/`.
-- General-purpose skills are in `.agents/skills/`, `.claude/skills/` and
-  `.junie/skills/`. These are separate copies: change all three together.
+- General-purpose skills are only in `.agents/skills/`. Don't copy them to
+  `.claude/skills/` or `.junie/skills/`. If you also have a personal skill with
+  the same name, follow the one in `.agents/skills/`.
 
 Before any work, read the `description` of each skill, and read the whole
 `SKILL.md` whenever it applies to your task.
