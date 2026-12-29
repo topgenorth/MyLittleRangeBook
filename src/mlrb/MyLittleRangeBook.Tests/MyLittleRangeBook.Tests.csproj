@@ -16,6 +16,7 @@
           <PrivateAssets>all</PrivateAssets>
           <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive; compile</IncludeAssets>
         </PackageReference>
+        <PackageReference Include="Dapper" Version="2.1.89" />
         <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
         <PackageReference Include="NSubstitute" Version="6.2.0" />
         <PackageReference Include="NSubstitute.Analyzers.CSharp" Version="1.0.17">

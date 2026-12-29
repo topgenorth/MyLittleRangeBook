@@ -86,8 +86,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                 rangeSession.Images[0].MediaType.ShouldBe("image/jpeg");
                 rangeSession.Images[0].ByteLength.ShouldBe(imageBytes.LongLength);
 
-                SqliteHelper sqliteHelper = new(Substitute.For<ILogger>(), connectionString);
-                SqliteImageAssetStore imageAssetStore = new(sqliteHelper, Substitute.For<ILogger>());
+                SqliteImageAssetStore imageAssetStore = new(store, Substitute.For<ILogger>());
                 Result<byte[]> storedImage = await imageAssetStore.GetAsync(rangeSession.Images[0].ImageId);
                 storedImage.IsSuccess.ShouldBeTrue();
                 storedImage.Value.ShouldBe(imageBytes);

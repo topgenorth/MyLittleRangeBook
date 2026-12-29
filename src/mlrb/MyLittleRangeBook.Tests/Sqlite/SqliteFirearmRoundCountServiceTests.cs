@@ -18,7 +18,9 @@ namespace MyLittleRangeBook.Sqlite
                 VALUES ('Zulu', 30), ('Alpha', 12);
                 """);
 
-            SqliteFirearmRoundCountService service = new(SqliteHelper, Substitute.For<IDocumentStore>(), Logger);
+            await using DocumentStore store = DocumentStore.For(
+                options => options.Connection($"Data Source={SqliteHelper.DatabaseFile}"));
+            SqliteFirearmRoundCountService service = new(SqliteHelper, store, Logger);
             Result<IReadOnlyList<FirearmRoundCount>> result = await service.GetRoundCountsAsync();
 
             result.IsSuccess.ShouldBeTrue();

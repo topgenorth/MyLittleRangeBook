@@ -16,7 +16,6 @@
         </AssemblyAttribute>
         <PackageReference Include="Avalonia" Version="12.2.1" />
         <PackageReference Include="CsvHelper" Version="33.1.0" />
-        <PackageReference Include="Dapper" Version="2.1.89" />
         <PackageReference Include="dbup-core" Version="6.1.1" />
         <PackageReference Include="dbup-sqlite" Version="6.0.4" />
         <PackageReference Include="Fisher" Version="1.29.0" />

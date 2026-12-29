@@ -1,8 +1,6 @@
 ﻿using System.Diagnostics;
-using Dapper;
 using FluentResults;
 using Microsoft.Data.Sqlite;
-using MyLittleRangeBook.Models;
 
 namespace MyLittleRangeBook.Sqlite
 {
@@ -17,9 +15,6 @@ namespace MyLittleRangeBook.Sqlite
         static SqliteConnectionTestBase()
         {
             SqliteHelperExtensions.SetSqlite3ProviderAndInit();
-            SqlMapper.AddTypeHandler(typeof(DateTimeOffset), new SqliteDateTimeOffsetHandler());
-            SqlMapper.AddTypeHandler(typeof(DateTimeOffset?), new SqliteDateTimeOffsetHandler());
-            SqlMapper.AddTypeHandler(typeof(MlrbId), new SqliteMlrbIdHandler());
         }
 
         protected SqliteConnectionTestBase()

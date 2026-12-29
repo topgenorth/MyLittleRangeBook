@@ -1,5 +1,4 @@
 ﻿using System.Text.Json.Nodes;
-using Dapper;
 using Fisher;
 using JasperFx.Events.Projections;
 using Microsoft.Data.Sqlite;
@@ -234,10 +233,6 @@ namespace MyLittleRangeBook.Sqlite
                                                                          IConfiguration          configuration)
         {
             SetSqlite3ProviderAndInit();
-
-            SqlMapper.AddTypeHandler(typeof(DateTimeOffset),  new SqliteDateTimeOffsetHandler());
-            SqlMapper.AddTypeHandler(typeof(DateTimeOffset?), new SqliteDateTimeOffsetHandler());
-            SqlMapper.AddTypeHandler(typeof(MlrbId),          new SqliteMlrbIdHandler());
 
             services.TryAddSingleton(configuration);
 

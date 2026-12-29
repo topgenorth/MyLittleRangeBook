@@ -11,8 +11,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
         readonly string _connectionString;
         readonly string _databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-{Guid.CreateVersion7():N}.db");
         readonly ILogger _logger = Substitute.For<ILogger>();
-        SqliteHelper  _sqliteHelper = null!;
-        DocumentStore _store        = null!;
+        DocumentStore _store = null!;
 
         public SqliteImageAssetStoreTests() =>
             _connectionString = new SqliteConnectionStringBuilder { DataSource = _databasePath, Pooling = false }
@@ -22,8 +21,8 @@ namespace MyLittleRangeBook.Tests.RangeSessions
 
         public async ValueTask InitializeAsync()
         {
-            _sqliteHelper = new SqliteHelper(_logger, _connectionString);
-            (await _sqliteHelper.ApplyDbupMigrationsAsync(Token)).IsSuccess.ShouldBeTrue();
+            SqliteHelper sqliteHelper = new(_logger, _connectionString);
+            (await sqliteHelper.ApplyDbupMigrationsAsync(Token)).IsSuccess.ShouldBeTrue();
             _store = DocumentStore.For(options => options.Connection(_connectionString));
         }
 
@@ -85,6 +84,6 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                 () => CreateImageStore().GetAsync(Guid.CreateVersion7(), new CancellationToken(true)));
         }
 
-        SqliteImageAssetStore CreateImageStore() => new(_sqliteHelper, _logger);
+        SqliteImageAssetStore CreateImageStore() => new(_store, _logger);
     }
 }
