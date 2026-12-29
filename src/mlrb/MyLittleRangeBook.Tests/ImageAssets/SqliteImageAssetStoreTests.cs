@@ -1,10 +1,10 @@
 using Fisher;
 using FluentResults;
 using Microsoft.Data.Sqlite;
-using MyLittleRangeBook.RangeSessions;
+using MyLittleRangeBook.ImageAssets;
 using MyLittleRangeBook.Sqlite;
 
-namespace MyLittleRangeBook.Tests.RangeSessions
+namespace MyLittleRangeBook.Tests.ImageAssets
 {
     public sealed class SqliteImageAssetStoreTests : IAsyncLifetime
     {

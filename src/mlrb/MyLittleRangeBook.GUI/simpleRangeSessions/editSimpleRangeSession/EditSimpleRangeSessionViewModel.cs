@@ -13,6 +13,7 @@ using Fisher;
 using Fisher.Linq;
 using FluentResults;
 using MyLittleRangeBook.Firearms;
+using MyLittleRangeBook.ImageAssets;
 using MyLittleRangeBook.RangeSessions;
 using SharedControls.Controls;
 using SharedControls.Services;

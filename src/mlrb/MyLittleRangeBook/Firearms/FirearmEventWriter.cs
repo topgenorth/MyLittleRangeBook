@@ -1,8 +1,8 @@
 using Fisher;
 using Fisher.Linq;
 using MyLittleRangeBook.Cartridges;
+using MyLittleRangeBook.ImageAssets;
 using MyLittleRangeBook.Models;
-using MyLittleRangeBook.RangeSessions;
 
 namespace MyLittleRangeBook.Firearms
 {

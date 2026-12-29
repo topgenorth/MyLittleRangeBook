@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using Fisher;
 
-namespace MyLittleRangeBook.RangeSessions
+namespace MyLittleRangeBook.ImageAssets
 {
     /// <summary>
     ///     Stores the images of firearms and range sessions in the <c>media_assets</c> table. No other code uses that table.

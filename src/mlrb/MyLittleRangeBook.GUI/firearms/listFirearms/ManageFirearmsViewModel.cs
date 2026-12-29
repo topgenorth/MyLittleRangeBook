@@ -17,6 +17,7 @@ using FluentResults;
 using MyLittleRangeBook.Cartridges;
 using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.GUI.Messages;
+using MyLittleRangeBook.ImageAssets;
 using MyLittleRangeBook.Models;
 using MyLittleRangeBook.RangeSessions;
 using SharedControls.Controls;

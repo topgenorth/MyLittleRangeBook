@@ -7,6 +7,7 @@ using JasperFx.Events.Projections;
 using Microsoft.Data.Sqlite;
 using MyLittleRangeBook.Cartridges;
 using MyLittleRangeBook.Firearms;
+using MyLittleRangeBook.ImageAssets;
 using MyLittleRangeBook.Models;
 using MyLittleRangeBook.RangeSessions;
 using NSubstitute;

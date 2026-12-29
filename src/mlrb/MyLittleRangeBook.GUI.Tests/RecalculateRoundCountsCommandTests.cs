@@ -5,7 +5,7 @@ using FluentResults;
 using JasperFx.Events.Projections;
 using MyLittleRangeBook.Cartridges;
 using MyLittleRangeBook.Firearms;
-using MyLittleRangeBook.RangeSessions;
+using MyLittleRangeBook.ImageAssets;
 using NSubstitute;
 using Serilog;
 using SharedControls.Controls;
