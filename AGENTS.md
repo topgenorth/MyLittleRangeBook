@@ -126,9 +126,12 @@ Never create a DBUp migration for a table that Fisher manages. Fisher manages:
 
 Change those through the Fisher configuration in
 `RegisterFisherForMyLittleRangeBook` (`Sqlite/SqliteHelperExtensions.cs`).
-`ApplyAllDatabaseChangesOnStartup` applies the change. If DBUp also changes one
-of these tables, Fisher's schema comparison can fight it, for example by
-rebuilding the table on every startup.
+Fisher updates each table the first time a session uses it after the app starts,
+even for a read. Raw SQL through `AdvancedSql` or `QueueSqlCommand` doesn't
+trigger the update. Nothing updates these tables at startup, because neither app
+starts a .NET host, so a schema change that fails only shows up on first use. If
+DBUp also changes one of these tables, Fisher's schema comparison can fight it,
+for example by rebuilding the table each time the app runs.
 
 DBUp migrations are only for tables that the application writes with explicit
 SQL, such as tables an `EventProjection` writes through `QueueSqlCommand`.
