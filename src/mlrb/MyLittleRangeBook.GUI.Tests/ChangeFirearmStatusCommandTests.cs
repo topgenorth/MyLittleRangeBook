@@ -181,7 +181,7 @@ namespace MyLittleRangeBook.GUI.Tests
                 IFirearmRoundCountService roundCounts = Substitute.For<IFirearmRoundCountService>();
                 roundCounts.GetRoundCountsAsync(Arg.Any<CancellationToken>())
                     .Returns(Result.Ok<IReadOnlyList<FirearmRoundCount>>(
-                                 [new FirearmRoundCount { Name = "Rifle", RoundCount = 12 }]));
+                                 [new FirearmRoundCount("Rifle", 12)]));
 
                 await using IDocumentSession session = store.IdentitySession();
                 ManageFirearmsViewModel viewModel = new(

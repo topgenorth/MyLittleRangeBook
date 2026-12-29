@@ -24,7 +24,7 @@ namespace MyLittleRangeBook.GUI.Tests
         {
             _roundCounts.GetRoundCountsAsync(Arg.Any<CancellationToken>())
                 .Returns(_ => Result.Ok<IReadOnlyList<FirearmRoundCount>>(
-                             [new FirearmRoundCount { Name = "Rifle", RoundCount = _storedCount }]));
+                             [new FirearmRoundCount("Rifle", _storedCount)]));
             _dialogs.RunWithBusyDialogAsync(Arg.Any<string>(), Arg.Any<string>(),
                                             Arg.Any<Func<Task<Result<IReadOnlyList<FirearmRoundCountCorrection>>>>>())
                 .Returns(call => call.Arg<Func<Task<Result<IReadOnlyList<FirearmRoundCountCorrection>>>>>()());

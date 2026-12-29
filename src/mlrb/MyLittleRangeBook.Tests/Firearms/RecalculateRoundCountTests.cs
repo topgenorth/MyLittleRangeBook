@@ -4,7 +4,6 @@ using JasperFx.Events;
 using JasperFx.Events.Projections;
 using Microsoft.Data.Sqlite;
 using MyLittleRangeBook.Firearms;
-using MyLittleRangeBook.RangeSessions;
 using MyLittleRangeBook.Sqlite;
 
 namespace MyLittleRangeBook.Tests.Firearms
@@ -36,10 +35,6 @@ namespace MyLittleRangeBook.Tests.Firearms
                                            opts.Connection(_connectionString);
                                            opts.Projections.Add(new FirearmRoundCountProjection(),
                                                                 ProjectionLifecycle.Inline);
-                                           opts.Projections.Add<RangeSessionModificationProjection>(
-                                               ProjectionLifecycle.Inline);
-                                           opts.Projections.Add<RangeSessionDeletionProjection>(
-                                               ProjectionLifecycle.Inline);
                                        });
             await _store.ApplyAllConfiguredChangesToDatabaseAsync();
             _service = new SqliteFirearmRoundCountService(sqliteHelper, _store, logger);
@@ -113,6 +108,16 @@ namespace MyLittleRangeBook.Tests.Firearms
             await ExecuteAsync("DELETE FROM firearm_round_counts;");
             await RecalculateAsync();
             (await RoundCountsAsync()).ShouldBe(projected);
+        }
+
+        [Fact]
+        public async Task EventsSavedTogether_AreCountedInTheOrderRecorded()
+        {
+            // The firearm has no count yet when its session is deleted, so only the new session counts.
+            await AppendAsync(Deleted("Rifle", 5), Created("Rifle", 10));
+
+            (await RoundCountsAsync()).ShouldBe(["Rifle=10"]);
+            (await RecalculateAsync()).ShouldBeEmpty();
         }
 
         [Fact]

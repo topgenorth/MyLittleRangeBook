@@ -24,8 +24,7 @@ namespace MyLittleRangeBook.Sqlite
             Result<IReadOnlyList<FirearmRoundCount>> result = await service.GetRoundCountsAsync();
 
             result.IsSuccess.ShouldBeTrue();
-            result.Value.Select(roundCount => roundCount.Name).ShouldBe(["Alpha", "Zulu"]);
-            result.Value.Select(roundCount => roundCount.RoundCount).ShouldBe([12, 30]);
+            result.Value.ShouldBe([new FirearmRoundCount("Alpha", 12), new FirearmRoundCount("Zulu", 30)]);
         }
     }
 }

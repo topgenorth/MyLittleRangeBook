@@ -63,6 +63,8 @@
         <EmbeddedResource Include="Sqlite\dbup_migration_scripts\00006-range-session-images.sql" />
         <None Remove="Sqlite\dbup_migration_scripts\00007-rename-range-session-images-to-media-assets.sql" />
         <EmbeddedResource Include="Sqlite\dbup_migration_scripts\00007-rename-range-session-images-to-media-assets.sql" />
+        <None Remove="Sqlite\dbup_migration_scripts\00008-drop-range-visit-counts.sql" />
+        <EmbeddedResource Include="Sqlite\dbup_migration_scripts\00008-drop-range-visit-counts.sql" />
     </ItemGroup>
 
     <ItemGroup>

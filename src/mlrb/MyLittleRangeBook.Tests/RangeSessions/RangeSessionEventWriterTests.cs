@@ -49,10 +49,6 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                                                                         opts.Projections
                                                                             .Add(new FirearmRoundCountProjection(),
                                                                                  ProjectionLifecycle.Inline);
-                                                                        opts.Projections.Add<RangeVisitProjection>(
-                                                                            ProjectionLifecycle.Inline);
-                                                                        opts.Projections.Add<RangeSessionDeletionProjection>(
-                                                                            ProjectionLifecycle.Inline);
                                                                         opts.Schema.For<AmmoDescriptionSentence>()
                                                                             .Metadata(m =>
                                                                                       {
@@ -85,11 +81,6 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                 {
                     await schemaConnection.ExecuteAsync(
                         """
-                        CREATE TABLE range_visit_counts
-                        (
-                            range_name TEXT PRIMARY KEY NOT NULL,
-                            visit_count INTEGER DEFAULT 0 NOT NULL
-                        );
                         CREATE TABLE firearm_round_counts
                         (
                             firearm_name TEXT PRIMARY KEY NOT NULL,
@@ -228,15 +219,14 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                 rifle.CausationId.ShouldBe(firearmCausationIds[Firearm.NormalizeName("rIfLe")]);
 
                 await using SqliteConnection connection = new(connectionString);
-                IReadOnlyList<FirearmRoundCount> roundCounts =
-                    (await connection.QueryAsync<FirearmRoundCount>(
+                IReadOnlyList<(string Name, int RoundCount)> roundCounts =
+                    (await connection.QueryAsync<(string Name, int RoundCount)>(
                                                                     """
                                                                     SELECT firearm_name AS Name, round_count AS RoundCount
                                                                     FROM firearm_round_counts
                                                                     ORDER BY firearm_name;
                                                                     """)).AsList();
-                roundCounts.Select(roundCount => (roundCount.Name, roundCount.RoundCount))
-                           .ShouldBe([("Carbine", 32), ("Shotgun", 0), ("rIfLe", 20)]);
+                roundCounts.ShouldBe([("Carbine", 32), ("Shotgun", 0), ("rIfLe", 20)]);
 
                 IReadOnlyList<AmmoDescriptionRow> ammoDescriptions =
                     (await connection.QueryAsync<AmmoDescriptionRow>(
@@ -248,14 +238,6 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                                                                     """)).AsList();
                 ammoDescriptions.Select(x => (x.FirearmName, x.AmmoDescription))
                                 .ShouldBe([("Carbine", "match load"), ("rIfLe", "match load")]);
-
-                int rangeVisitCount = await connection.ExecuteScalarAsync<int>(
-                    "SELECT visit_count FROM range_visit_counts WHERE range_name = @RangeName;",
-                    new { RangeName = "North Range" });
-                int rangeVisitRows = await connection.ExecuteScalarAsync<int>(
-                    "SELECT COUNT(*) FROM range_visit_counts;");
-                rangeVisitCount.ShouldBe(2);
-                rangeVisitRows.ShouldBe(1);
 
                 await using (IDocumentSession deleteSession = store.IdentitySession())
                 {
@@ -274,19 +256,10 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                 deletedSession.IsActive.ShouldBeFalse();
 
                 await using SqliteConnection connectionAfterDelete = new(connectionString);
-                FirearmRoundCount carbineRoundCount = await connectionAfterDelete.QuerySingleAsync<FirearmRoundCount>(
-                    """
-                    SELECT firearm_name AS Name, round_count AS RoundCount
-                    FROM firearm_round_counts
-                    WHERE firearm_name = @FirearmName;
-                    """,
+                int carbineRoundCount = await connectionAfterDelete.QuerySingleAsync<int>(
+                    "SELECT round_count FROM firearm_round_counts WHERE firearm_name = @FirearmName;",
                     new { FirearmName = "Carbine" });
-                carbineRoundCount.RoundCount.ShouldBe(17);
-
-                int remainingRangeVisitCount = await connectionAfterDelete.ExecuteScalarAsync<int>(
-                    "SELECT visit_count FROM range_visit_counts WHERE range_name = @RangeName;",
-                    new { RangeName = "North Range" });
-                remainingRangeVisitCount.ShouldBe(1);
+                carbineRoundCount.ShouldBe(17);
 
                 IReadOnlyList<AmmoDescriptionRow> ammoDescriptionsAfterDelete =
                     (await connectionAfterDelete.QueryAsync<AmmoDescriptionRow>(
@@ -781,7 +754,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
         }
 
         [Fact]
-        public async Task UpdateAsync_UpdatesSessionAndRoundAndRangeVisitCounts()
+        public async Task UpdateAsync_UpdatesSessionAndRoundCount()
         {
             string databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-{Guid.NewGuid():N}.db");
             string connectionString = new SqliteConnectionStringBuilder
@@ -800,8 +773,6 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                     opts.Schema.For<Firearm>().UniqueIndex(firearm => firearm.NameKey).UseNumericRevisions();
                     opts.Projections.Snapshot<Firearm>(SnapshotLifecycle.Inline);
                     opts.Projections.Add(new FirearmRoundCountProjection(), ProjectionLifecycle.Inline);
-                    opts.Projections.Add<RangeVisitProjection>(ProjectionLifecycle.Inline);
-                    opts.Projections.Add<RangeSessionModificationProjection>(ProjectionLifecycle.Inline);
                 });
                 await store.ApplyAllConfiguredChangesToDatabaseAsync();
 
@@ -809,11 +780,6 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                 {
                     await connection.ExecuteAsync(
                         """
-                        CREATE TABLE range_visit_counts
-                        (
-                            range_name TEXT PRIMARY KEY NOT NULL,
-                            visit_count INTEGER DEFAULT 0 NOT NULL
-                        );
                         CREATE TABLE firearm_round_counts
                         (
                             firearm_name TEXT PRIMARY KEY NOT NULL,
@@ -892,12 +858,6 @@ namespace MyLittleRangeBook.Tests.RangeSessions
                 int rifleRoundCount = await countsConnection.ExecuteScalarAsync<int>(
                     "SELECT round_count FROM firearm_round_counts WHERE firearm_name = 'Rifle';");
                 rifleRoundCount.ShouldBe(18);
-
-                IReadOnlyList<(string RangeName, int VisitCount)> visitCounts =
-                    (await countsConnection.QueryAsync<(string RangeName, int VisitCount)>(
-                        "SELECT range_name AS RangeName, visit_count AS VisitCount FROM range_visit_counts ORDER BY range_name;"))
-                    .AsList();
-                visitCounts.ShouldBe([("North Range", 0), ("South Range", 1)]);
             }
             finally
             {
