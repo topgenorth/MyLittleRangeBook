@@ -1,9 +1,14 @@
+using System.Security.Cryptography;
 using Fisher;
 
 namespace MyLittleRangeBook.RangeSessions
 {
+    /// <summary>
+    ///     Stores the images of firearms and range sessions in the <c>media_assets</c> table. No other code uses that table.
+    /// </summary>
     public sealed class SqliteImageAssetStore : IImageAssetStore
     {
+        const string InsertImageSql = "INSERT INTO media_assets (image_id, image_data) VALUES (?, ?);";
         const string SelectImageSql = "SELECT image_data FROM media_assets WHERE image_id = ?;";
 
         readonly IDocumentStore _documentStore;
@@ -15,6 +20,19 @@ namespace MyLittleRangeBook.RangeSessions
             _logger        = logger;
         }
 
+        /// <summary>
+        ///     Queues a new image on the caller's session, so that it is stored in the same transaction as the event that
+        ///     refers to it. Nothing is stored until the caller saves the session.
+        /// </summary>
+        internal static QueuedImageAsset Queue(IDocumentSession session, byte[] imageBytes)
+        {
+            Guid imageId = Guid.CreateVersion7();
+            session.QueueSqlCommand(InsertImageSql, ToKey(imageId), imageBytes);
+
+            return new QueuedImageAsset(imageId, imageBytes.LongLength,
+                                        Convert.ToHexString(SHA256.HashData(imageBytes)));
+        }
+
         public async Task<Result<byte[]>> GetAsync(Guid imageId, CancellationToken cancellationToken = default)
         {
             try
@@ -23,7 +41,7 @@ namespace MyLittleRangeBook.RangeSessions
                 IReadOnlyList<byte[]> images =
                     await session.AdvancedSql.QueryAsync<byte[]>(SelectImageSql,
                                                                  cancellationToken,
-                                                                 imageId.ToString("D")).ConfigureAwait(false);
+                                                                 ToKey(imageId)).ConfigureAwait(false);
 
                 return images.Count == 0
                     ? Result.Fail<byte[]>($"Image asset {imageId} was not found.")
@@ -39,5 +57,15 @@ namespace MyLittleRangeBook.RangeSessions
                 return Result.Fail<byte[]>(ex.ToError());
             }
         }
+
+        static string ToKey(Guid imageId) => imageId.ToString("D");
     }
+
+    /// <summary>
+    ///     An image queued by <see cref="SqliteImageAssetStore.Queue" />.
+    /// </summary>
+    /// <param name="ImageId">The new ID of the image.</param>
+    /// <param name="ByteLength">The size of the image.</param>
+    /// <param name="ContentHash">The SHA-256 hash of the image, in uppercase hexadecimal.</param>
+    readonly record struct QueuedImageAsset(Guid ImageId, long ByteLength, string ContentHash);
 }
