@@ -24,13 +24,13 @@ namespace MyLittleRangeBook.RangeSessions
         ///     Queues a new image on the caller's session, so that it is stored in the same transaction as the event that
         ///     refers to it. Nothing is stored until the caller saves the session.
         /// </summary>
-        internal static QueuedImageAsset Queue(IDocumentSession session, byte[] imageBytes)
+        internal static QueuedImageAsset Queue(IDocumentSession session, NewImage image)
         {
             Guid imageId = Guid.CreateVersion7();
-            session.QueueSqlCommand(InsertImageSql, ToKey(imageId), imageBytes);
+            session.QueueSqlCommand(InsertImageSql, ToKey(imageId), image.Bytes);
 
-            return new QueuedImageAsset(imageId, imageBytes.LongLength,
-                                        Convert.ToHexString(SHA256.HashData(imageBytes)));
+            return new QueuedImageAsset(imageId, image.Bytes.LongLength,
+                                        Convert.ToHexString(SHA256.HashData(image.Bytes)));
         }
 
         public async Task<Result<byte[]>> GetAsync(Guid imageId, CancellationToken cancellationToken = default)

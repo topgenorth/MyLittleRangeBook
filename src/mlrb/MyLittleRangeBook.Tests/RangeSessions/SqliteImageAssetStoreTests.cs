@@ -38,8 +38,8 @@ namespace MyLittleRangeBook.Tests.RangeSessions
             QueuedImageAsset image;
             await using (IDocumentSession session = _store.LightweightSession())
             {
-                image = SqliteImageAssetStore.Queue(session, [0, 1, 2, 255]);
-                SqliteImageAssetStore.Queue(session, [9]);
+                image = SqliteImageAssetStore.Queue(session, CreateImage([0, 1, 2, 255]));
+                SqliteImageAssetStore.Queue(session, CreateImage([9]));
                 await session.SaveChangesAsync(Token);
             }
 
@@ -52,7 +52,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
         public async Task Queue_StoresNothingUntilTheSessionIsSaved()
         {
             await using IDocumentSession session = _store.LightweightSession();
-            QueuedImageAsset image = SqliteImageAssetStore.Queue(session, [1, 2, 3]);
+            QueuedImageAsset image = SqliteImageAssetStore.Queue(session, CreateImage([1, 2, 3]));
 
             (await CreateImageStore().GetAsync(image.ImageId, Token)).IsFailed.ShouldBeTrue();
 
@@ -65,7 +65,7 @@ namespace MyLittleRangeBook.Tests.RangeSessions
         {
             await using IDocumentSession session = _store.LightweightSession();
 
-            QueuedImageAsset image = SqliteImageAssetStore.Queue(session, "abc"u8.ToArray());
+            QueuedImageAsset image = SqliteImageAssetStore.Queue(session, CreateImage("abc"u8.ToArray()));
 
             image.ImageId.Version.ShouldBe(7);
             image.ByteLength.ShouldBe(3);
@@ -105,6 +105,9 @@ namespace MyLittleRangeBook.Tests.RangeSessions
             await Should.ThrowAsync<OperationCanceledException>(
                 () => CreateImageStore().GetAsync(Guid.CreateVersion7(), new CancellationToken(true)));
         }
+
+        static NewImage CreateImage(byte[] imageBytes) =>
+            NewImage.Create("target.jpg", "image/jpeg", imageBytes).Value;
 
         SqliteImageAssetStore CreateImageStore() => new(_store, _logger);
     }
