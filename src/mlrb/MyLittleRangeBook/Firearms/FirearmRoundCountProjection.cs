@@ -5,15 +5,6 @@ using JasperFx.Events;
 namespace MyLittleRangeBook.Firearms
 {
     /// <summary>
-    ///     Represents the count of rounds for a specific firearm.
-    /// </summary>
-    public class FirearmRoundCount
-    {
-        public string Name       { get; set; } = string.Empty;
-        public int    RoundCount { get; set; }
-    }
-
-    /// <summary>
     ///     Maintains <c>firearm_round_counts</c> (created by the DBUp scripts) by applying
     ///     <see cref="FirearmRoundCountRule" /> to every event, in the order the events are saved.
     /// </summary>

@@ -178,7 +178,7 @@ namespace MyLittleRangeBook.Sqlite
         static async Task<IReadOnlyList<FirearmRoundCount>> ReadAsync(IQuerySession     session, string sql,
                                                                       CancellationToken cancellationToken) =>
             (await session.AdvancedSql.QueryAsync<string, int>(sql, cancellationToken).ConfigureAwait(false))
-           .Select(row => new FirearmRoundCount { Name = row.Item1, RoundCount = row.Item2 })
+           .Select(row => new FirearmRoundCount(row.Item1, row.Item2))
            .ToList();
     }
 }

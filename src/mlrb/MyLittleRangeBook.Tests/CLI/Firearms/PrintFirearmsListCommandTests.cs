@@ -36,7 +36,7 @@ namespace MyLittleRangeBook.Tests.CLI.Firearms
 
                 IFirearmRoundCountService roundCounts = Substitute.For<IFirearmRoundCountService>();
                 roundCounts.GetRoundCountsAsync(Arg.Any<CancellationToken>())
-                    .Returns(Result.Ok<IReadOnlyList<FirearmRoundCount>>([new() { Name = "sold", RoundCount = 4321 }]));
+                    .Returns(Result.Ok<IReadOnlyList<FirearmRoundCount>>([new("sold", 4321)]));
                 ICartridgeCatalogService catalog = Substitute.For<ICartridgeCatalogService>();
                 catalog.GetAllAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
                     .Returns(Result.Ok<IReadOnlyList<CartridgeCatalogItem>>([]));

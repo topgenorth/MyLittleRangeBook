@@ -52,9 +52,9 @@ namespace MyLittleRangeBook.GUI.Tests
 
                     IReadOnlyList<FirearmRoundCount> roundCounts =
                     [
-                        new() { Name = "alpha", RoundCount = 25 },
-                        new() { Name = "Zulu", RoundCount = 120 },
-                        new() { Name = "Beta", RoundCount = 400 }
+                        new("alpha", 25),
+                        new("Zulu", 120),
+                        new("Beta", 400)
                     ];
                     IFirearmRoundCountService roundCountService = Substitute.For<IFirearmRoundCountService>();
                     roundCountService.GetRoundCountsAsync(Arg.Any<CancellationToken>())
