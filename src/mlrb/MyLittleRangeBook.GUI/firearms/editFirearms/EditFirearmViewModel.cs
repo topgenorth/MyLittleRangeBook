@@ -16,6 +16,7 @@ using JasperFx.Events;
 using MyLittleRangeBook.Cartridges;
 using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.ImageAssets;
+using MyLittleRangeBook.IO;
 using MyLittleRangeBook.Models;
 using SharedControls.Controls;
 using SharedControls.Services;
@@ -158,7 +159,7 @@ namespace MyLittleRangeBook.GUI
 
                     using MemoryStream imageStream = new(imageBytes);
                     using Bitmap bitmap = new(imageStream);
-                    string mediaType = GetMediaType(file.Name);
+                    string mediaType = FileExtensions.GetMimeType(Path.GetExtension(file.Name));
                     Result<FirearmImageAddedToFirearm> result = await _firearmEventWriter.AddImageAsync(
                         Item.Id,
                         file.Name,
@@ -299,16 +300,6 @@ namespace MyLittleRangeBook.GUI
                     DialogCommands.Ok);
             }
         }
-
-        static string GetMediaType(string fileName) => Path.GetExtension(fileName).ToLowerInvariant() switch
-        {
-            ".png"  => "image/png",
-            ".jpg"  => "image/jpeg",
-            ".jpeg" => "image/jpeg",
-            ".bmp"  => "image/bmp",
-            ".gif"  => "image/gif",
-            _       => "application/octet-stream"
-        };
 
         async Task LoadInitialDataAsync()
         {

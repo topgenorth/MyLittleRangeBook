@@ -14,6 +14,7 @@ using Fisher.Linq;
 using FluentResults;
 using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.ImageAssets;
+using MyLittleRangeBook.IO;
 using MyLittleRangeBook.RangeSessions;
 using SharedControls.Controls;
 using SharedControls.Services;
@@ -254,7 +255,7 @@ namespace MyLittleRangeBook.GUI
 
                     using MemoryStream imageStream = new(imageBytes);
                     using Bitmap bitmap = new(imageStream);
-                    string mediaType = GetMediaType(file.Name);
+                    string mediaType = FileExtensions.GetMimeType(Path.GetExtension(file.Name));
                     if (Item.IsNew)
                     {
                         SimpleRangeSessionImageViewModel pendingImage = new(Guid.CreateVersion7(),
@@ -344,16 +345,6 @@ namespace MyLittleRangeBook.GUI
                 return null;
             }
         }
-
-        static string GetMediaType(string fileName) => Path.GetExtension(fileName).ToLowerInvariant() switch
-        {
-            ".png"  => "image/png",
-            ".jpg"  => "image/jpeg",
-            ".jpeg" => "image/jpeg",
-            ".bmp"  => "image/bmp",
-            ".gif"  => "image/gif",
-            _       => "application/octet-stream"
-        };
 
         async Task<List<string>> StorePendingImagesAsync(CancellationToken cancellationToken)
         {
