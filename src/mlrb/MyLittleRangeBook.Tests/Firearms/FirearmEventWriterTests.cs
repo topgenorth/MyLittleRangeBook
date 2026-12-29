@@ -7,6 +7,7 @@ using Microsoft.Data.Sqlite;
 using MyLittleRangeBook.Cartridges;
 using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.Models;
+using MyLittleRangeBook.RangeSessions;
 
 namespace MyLittleRangeBook.Tests.Firearms
 {
@@ -162,6 +163,169 @@ namespace MyLittleRangeBook.Tests.Firearms
                 .ToListAsync(TestContext.Current.CancellationToken));
             Assert.Equal(firearmIds[1], firearm.Id);
             Assert.Equal(cartridgeId, firearm.CartridgeId);
+        }
+
+        [Fact]
+        public async Task DeactivateThenActivate_RecordsTheEventsAndNotes()
+        {
+            Guid firearmId = await SeedAsync("Glock 19");
+
+            Result<FirearmStatusChange> deactivated = await WithWriterAsync(writer =>
+                writer.DeactivateAsync(" GLOCK 19 ", " Sold to a friend ", TestContext.Current.CancellationToken));
+
+            deactivated.Value.Changed.ShouldBeTrue();
+            deactivated.Value.FirearmName.ShouldBe("Glock 19");
+            Firearm firearm = await LoadAsync("glock 19");
+            firearm.Status.ShouldBe(FirearmStatus.Inactive);
+            firearm.IsActive.ShouldBeFalse();
+            firearm.Modified.ShouldBe(deactivated.Value.ModifiedUtc);
+            firearm.Notes.Select(note => note.Content).ShouldBe(["Sold to a friend"]);
+
+            (await WithWriterAsync(writer => writer.ActivateAsync(
+                "Glock 19", cancellationToken: TestContext.Current.CancellationToken))).Value.Changed.ShouldBeTrue();
+
+            firearm = await LoadAsync("glock 19");
+            firearm.Status.ShouldBe(FirearmStatus.Active);
+            firearm.Notes.Count.ShouldBe(1);
+            (await EventsAsync(firearmId)).Select(e => e.Data.GetType())
+                .ShouldBe([typeof(FirearmCreated), typeof(FirearmDeactivated), typeof(FirearmActivated)]);
+        }
+
+        [Fact]
+        public async Task ActivateAsync_WhenAlreadyActive_SucceedsWithoutAnEvent()
+        {
+            Guid firearmId = await SeedAsync("Rifle");
+
+            Result<FirearmStatusChange> result = await WithWriterAsync(writer =>
+                writer.ActivateAsync("Rifle", "A note", TestContext.Current.CancellationToken));
+
+            result.Value.Changed.ShouldBeFalse();
+            (await EventsAsync(firearmId)).Count.ShouldBe(1);
+        }
+
+        [Theory]
+        [InlineData("Unknown", "Firearm 'Unknown' was not found.")]
+        [InlineData(" ", "A firearm name is required.")]
+        [InlineData(null, "A firearm name is required.")]
+        public async Task DeactivateAsync_RejectsNamesThatAreNotAFirearm(string? firearmName, string expected)
+        {
+            Result<FirearmStatusChange> result = await WithWriterAsync(writer => writer.DeactivateAsync(
+                firearmName, cancellationToken: TestContext.Current.CancellationToken));
+
+            result.Errors.ShouldHaveSingleItem().Message.ShouldBe(expected);
+        }
+
+        [Fact]
+        public async Task DeactivateAsync_PropagatesCancellation() =>
+            await Should.ThrowAsync<OperationCanceledException>(() => WithWriterAsync(writer =>
+                writer.DeactivateAsync("Rifle", cancellationToken: new CancellationToken(true))));
+
+        [Fact]
+        public async Task AnInactiveFirearm_CanStillBeChanged()
+        {
+            Guid firearmId = await SeedAsync("Rifle", inactive: true);
+
+            Result<DateTimeOffset> result = await WithWriterAsync(writer => writer.UpdateDetailsAsync(
+                firearmId, CartridgeId, FirearmType.Shotgun, "Found the receipt",
+                TestContext.Current.CancellationToken));
+
+            result.IsSuccess.ShouldBeTrue();
+            Firearm firearm = await LoadAsync("rifle");
+            firearm.Type.ShouldBe(FirearmType.Shotgun);
+            firearm.Status.ShouldBe(FirearmStatus.Inactive);
+        }
+
+        [Fact]
+        public async Task CreateAsync_WithTheNameOfAnInactiveFirearm_SuggestsReactivatingIt()
+        {
+            await SeedAsync("Rifle", inactive: true);
+
+            Result<Guid> result = await WithWriterAsync(writer => writer.CreateAsync(
+                "rifle", CartridgeId, FirearmType.Rifle, TestContext.Current.CancellationToken));
+
+            result.Errors.ShouldHaveSingleItem().Message.ShouldContain("inactive");
+        }
+
+        [Fact]
+        public async Task ASnapshotWithoutAStatus_IsActiveAndCanBeDeactivated()
+        {
+            await SeedAsync("Rifle");
+            await using (SqliteConnection connection = new($"Data Source={_databasePath};Pooling=False"))
+            {
+                await connection.OpenAsync(TestContext.Current.CancellationToken);
+                await using SqliteCommand command = connection.CreateCommand();
+                command.CommandText =
+                    "UPDATE fi_doc_firearm SET data = json_remove(data, '$.status') WHERE json_type(data, '$.status') IS NOT NULL;";
+                (await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken)).ShouldBe(1);
+            }
+
+            (await CountAsync(active: true)).ShouldBe(1);
+            await WithWriterAsync(writer => writer.DeactivateAsync(
+                "Rifle", cancellationToken: TestContext.Current.CancellationToken));
+
+            (await CountAsync(active: true)).ShouldBe(0);
+            (await CountAsync(active: false)).ShouldBe(1);
+        }
+
+        [Fact]
+        public async Task ARangeSessionForAnInactiveFirearm_IsAcceptedWithoutReactivatingIt()
+        {
+            await SeedAsync("Rifle", inactive: true);
+            await using IDocumentSession session = _store.IdentitySession();
+            Guid id = Guid.CreateVersion7();
+
+            Result result = await new RangeSessionEventWriter(session, Substitute.For<ILogger>()).CreateAsync(
+                new SimpleRangeSessionCreatedFromGui(id, id, id, new DateOnly(2026, 12, 13), "Rifle", "", 10, null,
+                                                     null, DateTimeOffset.UtcNow),
+                TestContext.Current.CancellationToken);
+
+            result.IsSuccess.ShouldBeTrue();
+            (await LoadAsync("rifle")).Status.ShouldBe(FirearmStatus.Inactive);
+        }
+
+        static readonly MlrbId CartridgeId = new(Guid.CreateVersion7());
+
+        async Task<Guid> SeedAsync(string name, bool inactive = false)
+        {
+            Guid id = Guid.CreateVersion7();
+            await using IDocumentSession session = _store.IdentitySession();
+            session.Events.StartStream<Firearm>(id, new FirearmCreated(name, DateTimeOffset.UtcNow));
+            if (inactive)
+            {
+                session.Events.Append(id, new FirearmDeactivated(name, DateTimeOffset.UtcNow));
+            }
+
+            await session.SaveChangesAsync(TestContext.Current.CancellationToken);
+            return id;
+        }
+
+        async Task<T> WithWriterAsync<T>(Func<FirearmEventWriter, Task<T>> action)
+        {
+            await using IDocumentSession session = _store.IdentitySession();
+            return await action(new FirearmEventWriter(session, CreateCatalog(new CartridgeCatalogItem(
+                CartridgeId, ".22 LR", null, [], [], [], null, 0, 0, false, true, true)), Substitute.For<ILogger>()));
+        }
+
+        async Task<Firearm> LoadAsync(string nameKey)
+        {
+            await using IQuerySession query = _store.QuerySession();
+            return (await query.Query<Firearm>().Where(x => x.NameKey == nameKey)
+                .ToListAsync(TestContext.Current.CancellationToken)).ShouldHaveSingleItem();
+        }
+
+        async Task<int> CountAsync(bool active)
+        {
+            await using IQuerySession query = _store.QuerySession();
+            IQueryable<Firearm> firearms = active
+                ? query.Query<Firearm>().Where(x => x.IsActive)
+                : query.Query<Firearm>().Where(x => !x.IsActive);
+            return (await firearms.ToListAsync(TestContext.Current.CancellationToken)).Count;
+        }
+
+        async Task<IReadOnlyList<IEvent>> EventsAsync(Guid firearmId)
+        {
+            await using IQuerySession query = _store.QuerySession();
+            return await query.Events.FetchStreamAsync(firearmId, token: TestContext.Current.CancellationToken);
         }
 
         static ICartridgeCatalogService CreateCatalog(params CartridgeCatalogItem[] cartridges)

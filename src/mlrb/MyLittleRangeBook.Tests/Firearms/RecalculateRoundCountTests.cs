@@ -96,14 +96,15 @@ namespace MyLittleRangeBook.Tests.Firearms
                 Modified("Rifle", 40, "Pistol", 45),
                 Deleted("pistol", 50),
                 Altered("Rifle", -7),
-                Created("Retired", 60),
-                new FirearmDeactivated("retired", DateTimeOffset.UtcNow),
-                Deleted("Retired", 60),
-                Created("Reused", 10),
-                new FirearmDeactivated("Reused", DateTimeOffset.UtcNow),
-                Created("Reused", 3));
+                Created("Sold", 60),
+                new FirearmDeactivated("sold", DateTimeOffset.UtcNow),
+                Deleted("Sold", 20),
+                Created("Repaired", 10),
+                new FirearmDeactivated("Repaired", DateTimeOffset.UtcNow),
+                new FirearmActivated("Repaired", DateTimeOffset.UtcNow),
+                Created("Repaired", 3));
             string[] projected = await RoundCountsAsync();
-            projected.ShouldBe(["Pistol=45", "Reused=3", "Rifle=73"]);
+            projected.ShouldBe(["Pistol=45", "Repaired=13", "Rifle=73", "Sold=40"]);
 
             (await RecalculateAsync()).ShouldBeEmpty();
             (await RoundCountsAsync()).ShouldBe(projected);

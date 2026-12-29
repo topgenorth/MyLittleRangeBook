@@ -42,6 +42,7 @@ namespace MyLittleRangeBook.GUI
             CartridgeId = firearm.CartridgeId;
             CartridgeName = cartridgeName;
             Type = firearm.Type;
+            Status = firearm.Status;
         }
 
         [ObservableProperty] [Required] public partial Guid Id { get; private set; }
@@ -55,6 +56,19 @@ namespace MyLittleRangeBook.GUI
         [ObservableProperty] public partial MlrbId CartridgeId { get; set; } = MlrbId.Empty;
         [ObservableProperty] public partial string CartridgeName { get; set; } = "Not assigned";
         [ObservableProperty] public partial FirearmType Type { get; set; } = FirearmType.Unknown;
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(IsActive), nameof(IsInactive), nameof(ChangeStatusText))]
+        public partial FirearmStatus Status { get; set; } = FirearmStatus.Active;
+
+        public bool IsActive => Status == FirearmStatus.Active;
+
+        public bool IsInactive => !IsActive;
+
+        /// <summary>
+        ///     What the command that changes the status will do to this firearm.
+        /// </summary>
+        public string ChangeStatusText => IsActive ? "Mark inactive" : "Mark active";
 
         public string DetailsText => $"{(Type == FirearmType.Unknown ? "Type not assigned" : Type)} · {CartridgeName}";
 

@@ -31,11 +31,6 @@ namespace MyLittleRangeBook.Firearms
                                                 LIMIT 1);
                                  """;
 
-        const string DeleteSql = """
-                                 DELETE FROM firearm_round_counts
-                                 WHERE firearm_name = ? COLLATE NOCASE;
-                                 """;
-
         /// <summary>
         ///     Add rounds to a firearm, creating its row if there isn't one.
         /// </summary>
@@ -62,19 +57,6 @@ namespace MyLittleRangeBook.Firearms
             }
 
             session.QueueSqlCommand(AdjustSql, delta, firearmName.Trim());
-        }
-
-        /// <summary>
-        ///     Remove every row for a firearm, whatever its spelling.
-        /// </summary>
-        public static void Delete(IDocumentSession session, string? firearmName)
-        {
-            if (string.IsNullOrWhiteSpace(firearmName))
-            {
-                return;
-            }
-
-            session.QueueSqlCommand(DeleteSql, firearmName.Trim());
         }
 
         /// <summary>

@@ -41,6 +41,7 @@ namespace MyLittleRangeBook.GUI
                                     ILogger logger)
         {
             Item = firearm;
+            IsActive = firearm.IsActive;
             _dialogService = dialogServiceFactory(this);
             _session = session;
             _imageAssetStore = imageAssetStore;
@@ -52,6 +53,11 @@ namespace MyLittleRangeBook.GUI
 
         public FirearmViewModel Item { get; }
         public ObservableCollection<FirearmImageViewModel> Images { get; } = [];
+
+        /// <summary>
+        ///     The notes recorded about the firearm, newest first.
+        /// </summary>
+        public ObservableCollection<Note> Notes { get; } = [];
         public ObservableCollection<CartridgeCatalogItem> Cartridges { get; } = [];
         public IReadOnlyList<FirearmType> AvailableFirearmTypes { get; } =
             [FirearmType.Rifle, FirearmType.Pistol, FirearmType.Shotgun];
@@ -100,6 +106,21 @@ namespace MyLittleRangeBook.GUI
                 }
             }
         }
+
+        /// <summary>
+        ///     Whether the firearm should be active. Nothing is recorded until the user saves.
+        /// </summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(IsStatusChanged))]
+        public partial bool IsActive { get; set; }
+
+        public bool IsStatusChanged => IsExistingFirearm && IsActive != Item.IsActive;
+
+        /// <summary>
+        ///     Why the status changed; only used when it did.
+        /// </summary>
+        [ObservableProperty]
+        public partial string? StatusNote { get; set; }
 
         [ObservableProperty]
         public partial string ModificationDescription { get; set; } = string.Empty;
@@ -241,6 +262,22 @@ namespace MyLittleRangeBook.GUI
                     }
 
                     modifiedUtc = updateResult.Value;
+                    if (IsStatusChanged)
+                    {
+                        Result<FirearmStatusChange> statusResult = IsActive
+                            ? await _firearmEventWriter.ActivateAsync(Item.Name, StatusNote, cancellationToken)
+                            : await _firearmEventWriter.DeactivateAsync(Item.Name, StatusNote, cancellationToken);
+                        if (statusResult.IsFailed)
+                        {
+                            // The details are saved. Saving again only retries the status.
+                            await ShowValidationErrorAsync(string.Join(Environment.NewLine,
+                                statusResult.Errors.Select(error => error.Message)));
+                            return;
+                        }
+
+                        modifiedUtc = statusResult.Value.ModifiedUtc;
+                        Item.Status = IsActive ? FirearmStatus.Active : FirearmStatus.Inactive;
+                    }
                 }
 
                 Item.CartridgeId = SelectedCartridge.Id;
@@ -294,7 +331,7 @@ namespace MyLittleRangeBook.GUI
                 SelectedCartridge = Cartridges.SingleOrDefault(cartridge => cartridge.Id == Item.CartridgeId);
                 if (IsExistingFirearm)
                 {
-                    await LoadImagesAsync();
+                    await LoadNotesAndImagesAsync();
                 }
             }
             catch (OperationCanceledException)
@@ -336,7 +373,7 @@ namespace MyLittleRangeBook.GUI
         Task ShowValidationErrorAsync(string message) =>
             _dialogService.ShowOverlayDialogAsync<DialogResult>("Validation Error", message, DialogCommands.Ok);
 
-        async Task LoadImagesAsync(CancellationToken cancellationToken = default)
+        async Task LoadNotesAndImagesAsync(CancellationToken cancellationToken = default)
         {
             try
             {
@@ -347,6 +384,11 @@ namespace MyLittleRangeBook.GUI
                 if (firearm is null)
                 {
                     return;
+                }
+
+                foreach (Note note in firearm.Notes.OrderByDescending(note => note.CreatedUtc))
+                {
+                    Notes.Add(note);
                 }
 
                 foreach (FirearmImage image in firearm.Images)

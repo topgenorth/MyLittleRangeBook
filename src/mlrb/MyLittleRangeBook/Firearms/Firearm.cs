@@ -48,7 +48,16 @@ namespace MyLittleRangeBook.Firearms
         /// </summary>
         public DateTimeOffset Modified { get; set; } = DateTimeOffset.UtcNow;
 
-        public bool IsActive { get; set; } = true;
+        /// <summary>
+        ///     Whether the firearm is in use. It doesn't affect the round count, or whether the firearm can be changed.
+        /// </summary>
+        public FirearmStatus Status { get; set; } = FirearmStatus.Active;
+
+        /// <summary>
+        ///     Query on this and not on <see cref="Status" />: snapshots written before <see cref="Status" /> existed
+        ///     only contain this property.
+        /// </summary>
+        public bool IsActive => Status == FirearmStatus.Active;
 
         /// <summary>
         ///     Holds a list of Garmin Shotview CSC files for this firearm.
@@ -63,7 +72,7 @@ namespace MyLittleRangeBook.Firearms
         public List<FirearmImage> Images { get; set; } = new();
 
 
-        public void Apply(FirearmActivated e) => IsActive = true;
+        public void Apply(FirearmActivated e) => ChangeStatus(FirearmStatus.Active, e.Note, e.OccurredUtc);
 
         public void Apply(FirearmBarrelChanged e)
         {
@@ -112,7 +121,7 @@ namespace MyLittleRangeBook.Firearms
         /// <returns>The normalized name, used as the natural key.</returns>
         public static string NormalizeName(string firearmName) => firearmName.Trim().ToLowerInvariant();
 
-        public void Apply(FirearmDeactivated e) => IsActive = false;
+        public void Apply(FirearmDeactivated e) => ChangeStatus(FirearmStatus.Inactive, e.Note, e.OccurredUtc);
 
         public void Apply(FirearmModified e)
         {
@@ -154,6 +163,13 @@ namespace MyLittleRangeBook.Firearms
         }
 
         public void Apply(GarminShotViewFileAddedToFirearm e) => ShotViewCsvFiles.Add(e.FileContents);
+
+        void ChangeStatus(FirearmStatus status, string? note, DateTimeOffset occurredUtc)
+        {
+            Status   = status;
+            Modified = occurredUtc;
+            AppendTextAsNote(note, occurredUtc);
+        }
 
         /// <summary>
         ///     Internal helper method to append the text the Notes property of the aggregate.

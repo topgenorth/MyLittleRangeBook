@@ -18,6 +18,9 @@
         <DataTemplate DataType="gui:EditFirearmViewModel">
             <gui:EditFirearmView />
         </DataTemplate>
+        <DataTemplate DataType="gui:ChangeFirearmStatusViewModel">
+            <gui:ChangeFirearmStatusView />
+        </DataTemplate>
         <DataTemplate DataType="gui:GoogleSheetsHelpViewModel">
             <gui:GoogleSheetsHelpView />
         </DataTemplate>

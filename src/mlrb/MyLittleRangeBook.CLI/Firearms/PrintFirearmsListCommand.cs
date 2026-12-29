@@ -17,11 +17,13 @@ namespace MyLittleRangeBook
     [RegisterCommands("firearms")]
     public sealed class PrintFirearmsListCommand : MlrbCommandBase
     {
-        internal sealed record FirearmListItem(string Name, string Type, string Cartridge, int RoundCount);
+        internal sealed record FirearmListItem(string Name, string Type, string Cartridge, int RoundCount,
+                                               FirearmStatus Status);
 
         internal class FirearmsTablePrinter : IConsolePrinter
         {
             IEnumerable<FirearmListItem> _firearms = [];
+            bool                         _showStatus;
 
             public void Print(IAnsiConsole console) => console.Write(BuildRenderable());
 
@@ -37,9 +39,21 @@ namespace MyLittleRangeBook
                              .AddColumn("Cartridge", col => col.Alignment(Justify.Center))
                              .AddColumn("Rounds",    col => col.Alignment(Justify.Center).Width(6));
 
+                if (_showStatus)
+                {
+                    table.AddColumn("Status", col => col.Alignment(Justify.Center));
+                }
+
                 foreach (FirearmListItem firearm in _firearms)
                 {
-                    table.AddRow(firearm.Name, firearm.Type, firearm.Cartridge, firearm.RoundCount.ToString());
+                    List<string> cells =
+                        [firearm.Name, firearm.Type, firearm.Cartridge, firearm.RoundCount.ToString()];
+                    if (_showStatus)
+                    {
+                        cells.Add(firearm.Status.ToString());
+                    }
+
+                    table.AddRow(cells.ToArray());
                 }
 
                 Panel p = new Panel(table).Expand().Border(BoxBorder.None);
@@ -47,9 +61,10 @@ namespace MyLittleRangeBook
                 return p;
             }
 
-            internal FirearmsTablePrinter SetFirearms(IEnumerable<FirearmListItem> firearms)
+            internal FirearmsTablePrinter SetFirearms(IEnumerable<FirearmListItem> firearms, bool showStatus = false)
             {
-                _firearms = firearms;
+                _firearms   = firearms;
+                _showStatus = showStatus;
 
                 return this;
             }
@@ -72,13 +87,15 @@ namespace MyLittleRangeBook
         }
 
         /// <summary>
-        ///     List all the active firearms.
+        ///     List the firearms. Inactive firearms are left out unless they are asked for.
         /// </summary>
+        /// <param name="includeInactive">Also list inactive firearms, and show the status of each firearm.</param>
         /// <param name="cancellationToken"></param>
         /// <returns></returns>
         [Command("list")]
         [UsedImplicitly]
-        public async Task<int> PrintFirearmsToConsole(CancellationToken cancellationToken = default)
+        public async Task<int> PrintFirearmsToConsole(bool              includeInactive   = false,
+                                                      CancellationToken cancellationToken = default)
         {
             const string commandName = "firearms list";
             Logger.Information("Starting command {CommandName}.", commandName);
@@ -96,8 +113,9 @@ namespace MyLittleRangeBook
                     return returnCode;
                 }
 
-                IReadOnlyList<Firearm> firearms = await _querySession.Query<Firearm>()
-                    .Where(firearm => firearm.IsActive)
+                IReadOnlyList<Firearm> firearms = await (includeInactive
+                        ? _querySession.Query<Firearm>()
+                        : _querySession.Query<Firearm>().Where(firearm => firearm.IsActive))
                     .ToListAsync(cancellationToken)
                     .ConfigureAwait(false);
                 Result<IReadOnlyList<CartridgeCatalogItem>> cartridgesResult =
@@ -118,9 +136,10 @@ namespace MyLittleRangeBook
                     firearm.Name,
                     firearm.Type == FirearmType.Unknown ? "Not assigned" : firearm.Type.ToString(),
                     cartridgeNames.GetValueOrDefault(firearm.CartridgeId, "Not assigned"),
-                    roundCounts.GetValueOrDefault(Firearm.NormalizeName(firearm.Name))));
+                    roundCounts.GetValueOrDefault(Firearm.NormalizeName(firearm.Name)),
+                    firearm.Status));
 
-                _printer.SetFirearms(items).Print(CliDisplay.Console);
+                _printer.SetFirearms(items, includeInactive).Print(CliDisplay.Console);
                 CliDisplay.PrintSuccess("Firearms listed.");
                 returnCode = ReturnCodes.SUCCESS;
                 return returnCode;

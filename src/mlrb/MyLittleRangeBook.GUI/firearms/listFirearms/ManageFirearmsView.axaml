@@ -43,11 +43,16 @@
                 </MenuItem.Icon>
             </MenuItem>
 
-            <MenuItem Header="Delete Item"
-                      Command="{Binding #Root.((gui:ManageFirearmsViewModel)DataContext).DeleteFirearmCommand}"
+            <MenuItem Header="{Binding ChangeStatusText}"
+                      Command="{Binding #Root.((gui:ManageFirearmsViewModel)DataContext).ChangeFirearmStatusCommand}"
                       CommandParameter="{Binding}">
                 <MenuItem.Icon>
-                    <PathIcon Data="{DynamicResource PhosphorIcons.TrashLight}" />
+                    <Panel>
+                        <PathIcon Data="{DynamicResource PhosphorIcons.XCircleLight}"
+                                  IsVisible="{Binding IsActive}" />
+                        <PathIcon Data="{DynamicResource PhosphorIcons.CheckCircleLight}"
+                                  IsVisible="{Binding IsInactive}" />
+                    </Panel>
                 </MenuItem.Icon>
             </MenuItem>
 
@@ -90,10 +95,17 @@
                         Command="{Binding RecalculateRoundCountsCommand}"
                         ToolTip.Tip="Recalculate All Round Counts" />
                 <Button Classes="toolBar"
-                        Content="{DynamicResource PhosphorIcons.TrashLight}"
-                        Command="{Binding DeleteFirearmCommand}"
+                        Content="{DynamicResource PhosphorIcons.XCircleLight}"
+                        Command="{Binding ChangeFirearmStatusCommand}"
                         CommandParameter="{Binding SelectedFirearm}"
-                        ToolTip.Tip="Delete Firearm" />
+                        IsVisible="{Binding !SelectedFirearm.IsInactive, FallbackValue=True}"
+                        ToolTip.Tip="Mark inactive" />
+                <Button Classes="toolBar"
+                        Content="{DynamicResource PhosphorIcons.CheckCircleLight}"
+                        Command="{Binding ChangeFirearmStatusCommand}"
+                        CommandParameter="{Binding SelectedFirearm}"
+                        IsVisible="{Binding SelectedFirearm.IsInactive, FallbackValue=False}"
+                        ToolTip.Tip="Mark active" />
 
                 <Separator VerticalAlignment="Stretch" Width="1" Height="NaN"
                            Margin="0,5" />
@@ -104,6 +116,10 @@
                              Text="{Binding FilterString}"
                              PlaceholderText="Find Items..." />
                 </controls:LabeledControl>
+
+                <CheckBox Content="Show inactive"
+                          VerticalAlignment="Center"
+                          IsChecked="{Binding ShowInactive}" />
 
                 <Separator VerticalAlignment="Stretch" Width="1" Height="NaN"
                            Margin="0,5" />
@@ -155,6 +171,7 @@
                               ColumnSpacing="10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="70" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <!-- Firearm Name -->
@@ -167,8 +184,15 @@
                                        Grid.Row="1"
                                        FontSize="12"
                                        Text="{Binding DetailsText}" />
-                            <!-- Round Count -->
+                            <!-- Status -->
                             <TextBlock Grid.Column="1"
+                                       Grid.Row="0"
+                                       Grid.RowSpan="2"
+                                       VerticalAlignment="Center"
+                                       IsVisible="{Binding #Root.((gui:ManageFirearmsViewModel)DataContext).ShowInactive}"
+                                       Text="{Binding Status}" />
+                            <!-- Round Count -->
+                            <TextBlock Grid.Column="2"
                                        Grid.Row="0"
                                        Grid.RowSpan="2"
                                        HorizontalAlignment="Right"

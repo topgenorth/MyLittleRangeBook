@@ -43,9 +43,6 @@ namespace MyLittleRangeBook.Firearms
                 case SimpleRangeSessionDeletedFromGui e:
                     Adjust(e.FirearmName, -e.RoundsFired);
                     break;
-                case FirearmDeactivated e when !string.IsNullOrWhiteSpace(e.FirearmName):
-                    _roundCounts.Remove(e.FirearmName.Trim());
-                    break;
             }
         }
 
