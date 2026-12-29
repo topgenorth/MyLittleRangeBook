@@ -3,12 +3,14 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:controls="clr-namespace:SharedControls.Controls;assembly=SharedControls"
+             xmlns:services="clr-namespace:SharedControls.Services;assembly=SharedControls"
              xmlns:viewModels1="clr-namespace:MyLittleRangeBook.GUI.ViewModels"
              xmlns:gui="clr-namespace:MyLittleRangeBook.GUI"
              xmlns:listSimpleRangeSession="clr-namespace:MyLittleRangeBook.GUI.listSimpleRangeSession"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="MyLittleRangeBook.GUI.MainView"
              x:Name="Root"
+             services:DialogManager.Register="{Binding}"
              x:DataType="gui:MainViewModel">
     <Design.DataContext>
         <!-- This only sets the DataContext for the previewer in an IDE,

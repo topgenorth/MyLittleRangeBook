@@ -1,7 +1,9 @@
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Threading;
 
 namespace MyLittleRangeBook.GUI
 {
@@ -17,6 +19,12 @@ namespace MyLittleRangeBook.GUI
     public sealed class GuiUpdateLauncher : IGuiUpdateLauncher
     {
         const string ApplyUpdateArgument = "--apply-gui-release-update";
+        const string UpdateFailedArgument = "--gui-update-failed";
+        const int SharingViolation = 32;
+
+        // Windows, or a virus scanner, can keep an executable locked for a while after its process has exited.
+        static readonly TimeSpan FileLockTimeout = TimeSpan.FromSeconds(30);
+        static readonly TimeSpan FileLockRetryDelay = TimeSpan.FromMilliseconds(250);
 
         /// <inheritdoc />
         public void StartUpdateAndRestart(string stagedExecutablePath)
@@ -134,52 +142,96 @@ namespace MyLittleRangeBook.GUI
                 // The GUI may have exited before the helper began waiting.
             }
 
-            string backupExecutablePath = currentExecutablePath + ".old";
-            UnixFileMode? originalUnixMode = OperatingSystem.IsWindows()
-                ? null
-                : File.GetUnixFileMode(currentExecutablePath);
             try
             {
-                File.Copy(currentExecutablePath, backupExecutablePath, true);
+                string backupExecutablePath = currentExecutablePath + ".old";
+                RetryWhileLocked(() => File.Copy(currentExecutablePath, backupExecutablePath, true), FileLockTimeout);
+                ReplaceExecutable(currentExecutablePath, stagedExecutablePath, FileLockTimeout);
+                try
+                {
+                    StartGui(currentExecutablePath);
+                }
+                catch
+                {
+                    ReplaceExecutable(currentExecutablePath, backupExecutablePath, FileLockTimeout);
+                    throw;
+                }
             }
-            catch
+            catch (Exception ex)
             {
-                StartGui(currentExecutablePath);
+                // The restarted GUI logs the failure and shows it to the user. This process has no log or window.
+                StartGui(currentExecutablePath, UpdateFailedArgument, ex.Message);
                 throw;
             }
-
-            try
+            finally
             {
-                File.Copy(stagedExecutablePath, currentExecutablePath, true);
-                if (!OperatingSystem.IsWindows())
-                {
-                    File.SetUnixFileMode(currentExecutablePath, File.GetUnixFileMode(stagedExecutablePath));
-                }
-
-                StartGui(currentExecutablePath);
                 StartHelperCleanup(currentExecutablePath, helperDirectory);
                 try
                 {
-                    Directory.Delete(stagingDirectory, true);
+                    RetryWhileLocked(() => Directory.Delete(stagingDirectory, true), FileLockTimeout);
                 }
                 catch (Exception ex)
                 {
                     Trace.TraceWarning("Could not remove temporary GUI update files: {0}", ex);
                 }
             }
+        }
+
+        /// <summary>
+        ///     Replaces an executable, and keeps trying while it is locked. If that fails, the executable is unchanged.
+        /// </summary>
+        /// <param name="executablePath">The executable to replace.</param>
+        /// <param name="replacementPath">The executable to replace it with. It is copied, not moved.</param>
+        /// <param name="timeout">How long to keep trying.</param>
+        public static void ReplaceExecutable(string executablePath, string replacementPath, TimeSpan timeout)
+        {
+            string newExecutablePath = executablePath + ".new";
+            try
+            {
+                RetryWhileLocked(() => File.Copy(replacementPath, newExecutablePath, true), timeout);
+                RetryWhileLocked(() => File.Move(newExecutablePath, executablePath, true), timeout);
+            }
             catch
             {
-                File.Copy(backupExecutablePath, currentExecutablePath, true);
-                if (originalUnixMode.HasValue && !OperatingSystem.IsWindows())
+                try
                 {
-                    File.SetUnixFileMode(currentExecutablePath, originalUnixMode.Value);
+                    File.Delete(newExecutablePath);
+                }
+                catch (Exception ex)
+                {
+                    Trace.TraceWarning("Could not remove the unused GUI executable: {0}", ex);
                 }
 
-                StartGui(currentExecutablePath);
-                StartHelperCleanup(currentExecutablePath, helperDirectory);
                 throw;
             }
         }
+
+        /// <summary>Finds why the last update failed, when the GUI was restarted by an update that failed.</summary>
+        /// <param name="args">The process command-line arguments.</param>
+        /// <returns>The reason, or <see langword="null"/> when no update failed.</returns>
+        public static string? FindUpdateFailure(string[]? args) =>
+            args is [UpdateFailedArgument, var reason] ? reason : null;
+
+        static void RetryWhileLocked(Action action, TimeSpan timeout)
+        {
+            Stopwatch stopwatch = Stopwatch.StartNew();
+            while (true)
+            {
+                try
+                {
+                    action();
+                    return;
+                }
+                catch (Exception ex) when (IsLocked(ex) && stopwatch.Elapsed < timeout)
+                {
+                    Thread.Sleep(FileLockRetryDelay);
+                }
+            }
+        }
+
+        static bool IsLocked(Exception exception) =>
+            exception is UnauthorizedAccessException or Win32Exception { NativeErrorCode: SharingViolation } ||
+            (exception is IOException and not (FileNotFoundException or DirectoryNotFoundException));
 
         static void StartHelperCleanup(string executablePath, string helperDirectory)
         {
@@ -225,22 +277,30 @@ namespace MyLittleRangeBook.GUI
 
             if (Directory.Exists(directoryPath))
             {
-                Directory.Delete(directoryPath, true);
+                RetryWhileLocked(() => Directory.Delete(directoryPath, true), FileLockTimeout);
             }
         }
 
-        static void StartGui(string executablePath)
+        static void StartGui(string executablePath, params string[] arguments)
         {
             ProcessStartInfo startInfo = new(executablePath)
             {
                 UseShellExecute = false,
                 WorkingDirectory = Path.GetDirectoryName(executablePath) ?? Environment.CurrentDirectory
             };
-            using Process? guiProcess = Process.Start(startInfo);
-            if (guiProcess is null)
+            foreach (string argument in arguments)
             {
-                throw new InvalidOperationException("Could not restart the GUI after applying the update.");
+                startInfo.ArgumentList.Add(argument);
             }
+
+            RetryWhileLocked(() =>
+            {
+                using Process? guiProcess = Process.Start(startInfo);
+                if (guiProcess is null)
+                {
+                    throw new InvalidOperationException("Could not restart the GUI after applying the update.");
+                }
+            }, FileLockTimeout);
         }
     }
 }

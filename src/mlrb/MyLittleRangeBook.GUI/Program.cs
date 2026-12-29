@@ -124,6 +124,11 @@ namespace MyLittleRangeBook.GUI
                                 Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT"),
                                 Environment.OSVersion
                                );
+                if (GuiUpdateLauncher.FindUpdateFailure(args) is { } updateFailure)
+                {
+                    Log.Error("The last GUI update could not be installed: {Reason}", updateFailure);
+                }
+
                 BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
             }
             catch (Exception ex)

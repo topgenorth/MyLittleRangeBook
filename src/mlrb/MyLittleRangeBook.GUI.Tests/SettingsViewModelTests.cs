@@ -162,32 +162,78 @@ namespace MyLittleRangeBook.GUI.Tests
         }
 
         [Fact]
-        public async Task CheckForUpdatesCommand_ReportsUpdaterResult()
+        public async Task CheckForUpdatesCommand_WhenUpToDate_ReportsTheVersionWithoutAsking()
         {
-            IConfiguration configuration = new ConfigurationBuilder().Build();
-            IGitHubGuiReleaseUpdater updater = Substitute.For<IGitHubGuiReleaseUpdater>();
-            updater.CheckAndInstallUpdateAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-                   .Returns(new GuiReleaseUpdateResult(false, "You have the latest version (1.2.3)."));
-            SettingsViewModel viewModel = CreateViewModel(configuration, releaseUpdater: updater);
+            IGitHubGuiReleaseUpdater updater = UpdaterFinding(null);
+            IDialogService dialogs = Substitute.For<IDialogService>();
+            SettingsViewModel viewModel = CreateViewModel(new ConfigurationBuilder().Build(), releaseUpdater: updater,
+                                                          dialogService: dialogs);
 
             await viewModel.CheckForUpdatesCommand.ExecuteAsync(null);
 
-            await updater.Received(1).CheckAndInstallUpdateAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
             viewModel.UpdateStatus.ShouldBe("You have the latest version (1.2.3).");
+            await dialogs.DidNotReceive().ShowOverlayDialogAsync<DialogResult>(
+                Arg.Any<string>(), Arg.Any<object?>(), Arg.Any<DialogCommand[]>());
+        }
+
+        [Theory]
+        [InlineData(DialogResult.Yes, 1, "Updating to version 1.2.3 and restarting...")]
+        [InlineData(DialogResult.No, 0, "Version 1.2.3 is available, but was not installed.")]
+        [InlineData(DialogResult.None, 0, "Version 1.2.3 is available, but was not installed.")]
+        public async Task CheckForUpdatesCommand_InstallsAnUpdateOnlyWhenTheUserAgrees(
+            DialogResult answer, int installs, string status)
+        {
+            GuiReleaseUpdate update = CreateUpdate();
+            IGitHubGuiReleaseUpdater updater = UpdaterFinding(update);
+            IDialogService dialogs = Substitute.For<IDialogService>();
+            SettingsViewModel viewModel = CreateViewModel(new ConfigurationBuilder().Build(), releaseUpdater: updater,
+                                                          dialogAnswer: answer, dialogService: dialogs);
+
+            await viewModel.CheckForUpdatesCommand.ExecuteAsync(null);
+
+            await dialogs.Received(1).ShowOverlayDialogAsync<DialogResult>(
+                "Install update?", Arg.Is<object?>(message => message!.ToString()!.Contains("1.2.3")),
+                Arg.Any<DialogCommand[]>());
+            await updater.Received(installs).InstallUpdateAsync(update, Arg.Any<CancellationToken>());
+            viewModel.UpdateStatus.ShouldBe(status);
         }
 
         [Fact]
-        public async Task CheckForUpdatesCommand_ReportsUpdaterFailure()
+        public async Task CheckForUpdatesCommand_ReportsACheckFailure()
         {
-            IConfiguration configuration = new ConfigurationBuilder().Build();
             IGitHubGuiReleaseUpdater updater = Substitute.For<IGitHubGuiReleaseUpdater>();
-            updater.CheckAndInstallUpdateAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-                   .Returns<Task<GuiReleaseUpdateResult>>(_ => throw new HttpRequestException("GitHub is unavailable."));
-            SettingsViewModel viewModel = CreateViewModel(configuration, releaseUpdater: updater);
+            updater.CheckForUpdateAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+                   .Returns<Task<GuiReleaseCheckResult>>(_ => throw new HttpRequestException("GitHub is unavailable."));
+            SettingsViewModel viewModel = CreateViewModel(new ConfigurationBuilder().Build(), releaseUpdater: updater);
 
             await viewModel.CheckForUpdatesCommand.ExecuteAsync(null);
 
-            viewModel.UpdateStatus.ShouldBe("Could not check for updates: GitHub is unavailable.");
+            viewModel.UpdateStatus.ShouldBe("Could not update: GitHub is unavailable.");
+        }
+
+        [Fact]
+        public async Task CheckForUpdatesCommand_ReportsAnInstallFailure()
+        {
+            IGitHubGuiReleaseUpdater updater = UpdaterFinding(CreateUpdate());
+            updater.InstallUpdateAsync(Arg.Any<GuiReleaseUpdate>(), Arg.Any<CancellationToken>())
+                   .Returns(Task.FromException(new InvalidDataException("The checksum is wrong.")));
+            SettingsViewModel viewModel = CreateViewModel(new ConfigurationBuilder().Build(), releaseUpdater: updater,
+                                                          dialogAnswer: DialogResult.Yes);
+
+            await viewModel.CheckForUpdatesCommand.ExecuteAsync(null);
+
+            viewModel.UpdateStatus.ShouldBe("Could not update: The checksum is wrong.");
+        }
+
+        static GuiReleaseUpdate CreateUpdate() =>
+            new(new Version(1, 2, 3), new GitHubReleaseAsset("gui.zip", null), new GitHubReleaseAsset("sums", null));
+
+        static IGitHubGuiReleaseUpdater UpdaterFinding(GuiReleaseUpdate? update)
+        {
+            IGitHubGuiReleaseUpdater updater = Substitute.For<IGitHubGuiReleaseUpdater>();
+            updater.CheckForUpdateAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+                   .Returns(new GuiReleaseCheckResult(new Version(1, 2, 3), update));
+            return updater;
         }
 
         [Fact]

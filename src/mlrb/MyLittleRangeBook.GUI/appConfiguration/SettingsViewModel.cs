@@ -500,21 +500,41 @@ namespace MyLittleRangeBook.GUI
             UpdateStatus = "Checking for updates...";
             try
             {
-                GuiReleaseUpdateResult result = await _releaseUpdater
-                   .CheckAndInstallUpdateAsync(AppVersion, cancellationToken);
-                UpdateStatus = result.Message;
-                if (result.UpdateStarted && Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+                GuiReleaseCheckResult check = await _releaseUpdater.CheckForUpdateAsync(AppVersion, cancellationToken);
+                if (check.Update is not { } update)
+                {
+                    UpdateStatus = $"You have the latest version ({check.LatestVersion}).";
+                    return;
+                }
+
+                UpdateStatus = $"Version {update.Version} is available.";
+                DialogResult answer = await _dialogService.ShowOverlayDialogAsync<DialogResult>(
+                    "Install update?",
+                    $"Version {update.Version} is available. My Little Range Book will close and restart to install it. " +
+                    "Install it now?",
+                    DialogCommands.YesNo);
+                if (answer != DialogResult.Yes)
+                {
+                    UpdateStatus = $"Version {update.Version} is available, but was not installed.";
+                    return;
+                }
+
+                UpdateStatus = $"Downloading version {update.Version}...";
+                await _releaseUpdater.InstallUpdateAsync(update, cancellationToken);
+                UpdateStatus = $"Updating to version {update.Version} and restarting...";
+                if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
                 {
                     desktop.Shutdown();
                 }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                UpdateStatus = "Update check cancelled.";
+                UpdateStatus = "Update cancelled.";
             }
             catch (Exception ex)
             {
-                UpdateStatus = $"Could not check for updates: {ex.Message}";
+                _logger.Error(ex, "Could not check for or install a GUI update.");
+                UpdateStatus = $"Could not update: {ex.Message}";
             }
         }
 
