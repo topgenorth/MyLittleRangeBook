@@ -87,36 +87,32 @@ Session Note,This is a test session,,,,,
         [Fact]
         public async Task ParseCsvFileAsync_ShouldStopWhenCancellationIsRequestedDuringParsing()
         {
-            ILogger?                 logger   = Substitute.For<ILogger>();
-            XeroCsvShotSessionParser parser   = new(logger);
-            string                   tempFile = CreateTempFilePath(".csv");
-            StringBuilder            content  = new();
+            StringBuilder content = new();
             content.AppendLine("Rifle Bullet 36.0 gr");
             content.AppendLine("?#,Speed (FPS), Avg (FPS),KE (FT-LBS),Power Factor (kgrft/s),Time,Clean Bore,Cold Bore,Shot Notes");
-            for (int shotNumber = 1; shotNumber <= 50_000; shotNumber++)
+            for (int shotNumber = 1; shotNumber <= 5_000; shotNumber++)
             {
                 content.Append(shotNumber).AppendLine(",1000,0,0,0,12:00:00,,,");
             }
 
-            await File.WriteAllTextAsync(tempFile, content.ToString());
+            string tempFile = CreateTempFilePath(".csv");
+            await File.WriteAllTextAsync(tempFile, content.ToString(), TestContext.Current.CancellationToken);
 
             try
             {
-                using CancellationTokenSource cts = new();
-                Task<Result<ShotSession>> parseTask = parser.ParseCsvFileAsync(tempFile, cts.Token);
-                await Task.Delay(25);
-                cts.Cancel();
+                using CancellationTokenSource cts    = new();
+                CancellingParser              parser = new(Substitute.For<ILogger>(), cts);
 
-                Result<ShotSession> result = await parseTask;
+                Result<ShotSession> result = await parser.ParseCsvFileAsync(tempFile, cts.Token);
 
                 result.IsFailed.ShouldBeTrue();
+                result.HasException<OperationCanceledException>().ShouldBeTrue();
+                // The first block was parsed, and nothing was read after the cancellation.
+                parser.BlocksRead.ShouldBe(2);
             }
             finally
             {
-                if (File.Exists(tempFile))
-                {
-                    File.Delete(tempFile);
-                }
+                File.Delete(tempFile);
             }
         }
 
@@ -200,5 +196,35 @@ Session Note,This is a test session,,,,,
 
         static string CreateTempFilePath(string suffix) =>
             Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}{suffix}");
+
+        /// <summary>
+        ///     Cancels while the second block of the file is read, so that parsing is always partly done.
+        /// </summary>
+        sealed class CancellingParser(ILogger logger, CancellationTokenSource cancellation)
+            : XeroCsvShotSessionParser(logger)
+        {
+            public int BlocksRead { get; private set; }
+
+            protected override TextReader OpenFile(string filePath) => new CancellingReader(filePath, this);
+
+            void OnBlockRead()
+            {
+                BlocksRead++;
+                if (BlocksRead == 2)
+                {
+                    cancellation.Cancel();
+                }
+            }
+
+            sealed class CancellingReader(string filePath, CancellingParser parser) : StreamReader(filePath)
+            {
+                public override Task<int> ReadAsync(char[] buffer, int index, int count)
+                {
+                    parser.OnBlockRead();
+
+                    return base.ReadAsync(buffer, index, count);
+                }
+            }
+        }
     }
 }
