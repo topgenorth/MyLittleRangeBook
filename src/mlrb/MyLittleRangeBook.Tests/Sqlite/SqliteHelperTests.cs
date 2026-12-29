@@ -1,38 +1,11 @@
-﻿using System.Text.Json.Nodes;
-using Dapper;
+﻿using Dapper;
 using FluentResults;
-using Microsoft.Data.Sqlite;
 
 namespace MyLittleRangeBook.Sqlite
 {
     public class SqliteHelperTests
     {
         const string InMemoryConnectionString = "Data Source=:memory:";
-
-        const string AppSettingsWithConnectionString = """
-                                                       {
-                                                         "ConnectionStrings": {
-                                                           "SqliteConnection": "Data Source=mlrb.db"
-                                                         },
-                                                         "Logging": {
-                                                           "LogLevel": {
-                                                             "Default": "Error",
-                                                             "Microsoft.Hosting.Lifetime": "Error"
-                                                           }
-                                                         }
-                                                       }
-                                                       """;
-
-        const string AppSettingsWithOutConnectionString = """
-                                                          {
-                                                            "Logging": {
-                                                              "LogLevel": {
-                                                                "Default": "Error",
-                                                                "Microsoft.Hosting.Lifetime": "Error"
-                                                              }
-                                                            }
-                                                          }
-                                                          """;
 
         readonly ILogger _logger;
 
@@ -138,31 +111,6 @@ namespace MyLittleRangeBook.Sqlite
             {
                 await SqliteTestDatabase.DeleteAsync(databasePath);
             }
-        }
-
-        [Theory(Skip="Switching to Fisher, might not be needed")]
-        [InlineData("{}", true)]
-        [InlineData(AppSettingsWithConnectionString, false)]
-        [InlineData(AppSettingsWithOutConnectionString, true)]
-        public void SqliteExtensions_EnsureSqliteConnectionString(string? json, bool wasUpdated)
-        {
-            var n = JsonNode.Parse(json ?? "{}");
-            n.ShouldNotBeNull();
-
-            var expected = json switch
-            {
-                AppSettingsWithConnectionString => "Data Source=mlrb.db",
-                _ => new SqliteConnectionStringBuilder
-                {
-                    DataSource = SqliteHelperExtensions.DefaultSqliteDatabaseName(),
-                    Mode = SqliteOpenMode.ReadWriteCreate
-                }.ConnectionString
-            };
-
-            n.EnsureDefaultSqliteConnectionString().ShouldBe(wasUpdated);
-            n["ConnectionStrings"].ShouldNotBeNull();
-            n["ConnectionStrings"]!["SqliteConnection"].ShouldNotBeNull();
-            n["ConnectionStrings"]!["SqliteConnection"]!.GetValue<string>().ShouldBe(expected);
         }
     }
 }

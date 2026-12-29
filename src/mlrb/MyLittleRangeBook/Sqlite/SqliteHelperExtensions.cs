@@ -239,45 +239,5 @@ namespace MyLittleRangeBook.Sqlite
 
             return services;
         }
-
-        /// <summary>
-        ///     Ensures that the given JSON node contains a default SQLite connection string in the "ConnectionStrings" section. If
-        ///     the "ConnectionStrings" section or the "SqliteConnection" entry does not exist, they will be created with a default
-        ///     connection string that points to a SQLite database file in the user's local application data folder. The method
-        ///     returns true if the JSON node was modified (i.e., if the connection string was added), and false if it already
-        ///     contained a SQLite connection string. This is useful for bootstrapping an appsettings.json file with a default
-        ///     SQLite connection string if one does not already exist.
-        /// </summary>
-        /// <param name="rootNode"></param>
-        /// <returns></returns>
-        public static bool EnsureDefaultSqliteConnectionString(this JsonNode? rootNode)
-        {
-            bool wasUpdated = false;
-            rootNode ??= new JsonObject();
-
-            JsonNode? n1 = rootNode["ConnectionStrings"];
-            if (n1 == null)
-            {
-                rootNode["ConnectionStrings"] = new JsonObject();
-                n1                            = rootNode["ConnectionStrings"];
-            }
-
-            JsonNode? n2 = n1!["SqliteConnection"];
-            if (n2 is not null)
-            {
-                return wasUpdated;
-            }
-
-            SqliteConnectionStringBuilder builder = new()
-                                                    {
-                                                        DataSource = DefaultSqliteDatabaseName(),
-                                                        Mode       = SqliteOpenMode.ReadWriteCreate,
-                                                    };
-
-            n1["SqliteConnection"] = $"{builder.ConnectionString}";
-            wasUpdated             = true;
-
-            return wasUpdated;
-        }
     }
 }
