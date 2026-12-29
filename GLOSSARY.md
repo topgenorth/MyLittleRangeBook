@@ -16,6 +16,16 @@ The interface through which a range session was recorded, such as the graphical 
 
 ## Firearms
 
+**Firearm status**:
+Whether a firearm is in use: active or inactive. It does not affect the firearm's round count or whether its record can be changed.
+
+**Active firearm**:
+A firearm that is still being used.
+
+**Inactive firearm**:
+A firearm that is no longer being used because it was sold, is broken, or is simply not in use. It is never removed from the records and can become active again.
+_Avoid_: Deleted, retired, archived
+
 **Round count**:
 The total rounds recorded for a firearm, from its range sessions and round-count adjustments.
 

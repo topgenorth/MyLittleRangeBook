@@ -22,6 +22,11 @@
 
         public const int FIREARM_ADD_FAILURE = 701;
 
+        /// <summary>
+        ///     Could not activate or deactivate a firearm.
+        /// </summary>
+        public const int FIREARM_STATUS_CHANGE_FAILURE = 702;
+
         #region SQLite specific return codes
         /// <summary>
         ///     Could not find the SQLITE database file.

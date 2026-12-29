@@ -26,8 +26,5 @@ namespace MyLittleRangeBook.Firearms
 
         public void Project(FirearmRoundCountAltered firearmEvent, IDocumentSession session) =>
             FirearmRoundCountSql.Add(session, firearmEvent.FirearmName, firearmEvent.RoundsDelta);
-
-        public void Project(FirearmDeactivated firearmEvent, IDocumentSession session) =>
-            FirearmRoundCountSql.Delete(session, firearmEvent.FirearmName);
     }
 }

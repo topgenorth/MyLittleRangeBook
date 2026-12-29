@@ -32,7 +32,8 @@ namespace MyLittleRangeBook.GUI.Tests
                 {
                     seedSession.Store(new Firearm { Name = "Shared" });
                     seedSession.Store(new Firearm { Name = "Record only" });
-                    seedSession.Store(new Firearm { Name = "Inactive record", IsActive = false });
+                    seedSession.Store(new Firearm { Name = "Inactive record", Status = FirearmStatus.Inactive });
+                    seedSession.Store(new SimpleRangeSession { FirearmName = "inactive RECORD" });
                     seedSession.Store(new SimpleRangeSession
                     {
                         FirearmName = " Shared ",
@@ -69,7 +70,7 @@ namespace MyLittleRangeBook.GUI.Tests
                 await viewModel.InitialLoadTask;
 
                 Assert.Equal(
-                    new[] { "History only", "Inactive record", "Record only", "Shared" },
+                    new[] { "History only", "Record only", "Shared" },
                     viewModel.FirearmNames);
                 Assert.Equal(new[] { "Outdoor Range", "Range One" }, viewModel.RangeNames);
             }

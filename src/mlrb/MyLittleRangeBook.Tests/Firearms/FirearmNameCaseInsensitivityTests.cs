@@ -114,13 +114,15 @@ namespace MyLittleRangeBook.Tests.Firearms
         }
 
         [Fact]
-        public async Task DeactivatingAFirearm_RemovesEverySpellingsRow()
+        public async Task ChangingTheStatusOfAFirearm_KeepsItsRoundCount()
         {
-            await InsertRoundCountRowsAsync(("Glock 19", 10), ("glock 19", 3), ("Rifle", 20));
+            await InsertRoundCountRowsAsync(("Glock 19", 10), ("Rifle", 20));
 
             await AppendAsync(new FirearmDeactivated("GLOCK 19 ", DateTimeOffset.UtcNow));
+            (await RoundCountsAsync()).ShouldBe(["Glock 19=10", "Rifle=20"]);
 
-            (await RoundCountsAsync()).ShouldBe(["Rifle=20"]);
+            await AppendAsync(new FirearmActivated("GLOCK 19 ", DateTimeOffset.UtcNow));
+            (await RoundCountsAsync()).ShouldBe(["Glock 19=10", "Rifle=20"]);
         }
 
         [Fact]

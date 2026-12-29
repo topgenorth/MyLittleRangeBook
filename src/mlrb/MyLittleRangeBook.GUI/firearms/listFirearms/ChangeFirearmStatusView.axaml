@@ -1,0 +1,14 @@
+<UserControl x:Class="MyLittleRangeBook.GUI.ChangeFirearmStatusView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:SharedControls.Controls;assembly=SharedControls"
+             xmlns:gui="clr-namespace:MyLittleRangeBook.GUI"
+             x:DataType="gui:ChangeFirearmStatusViewModel">
+    <StackPanel Margin="10" Spacing="10" MaxWidth="450">
+        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+        <controls:LabeledControl Header="Note (optional)">
+            <TextBox Text="{Binding Note}"
+                     PlaceholderText="For example: sold, or broken firing pin" />
+        </controls:LabeledControl>
+    </StackPanel>
+</UserControl>

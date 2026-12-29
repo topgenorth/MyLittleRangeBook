@@ -20,6 +20,7 @@ using MyLittleRangeBook.GUI.Messages;
 using MyLittleRangeBook.Models;
 using MyLittleRangeBook.RangeSessions;
 using SharedControls.Controls;
+using SharedControls.Helper;
 using SharedControls.Services;
 
 namespace MyLittleRangeBook.GUI
@@ -68,7 +69,16 @@ namespace MyLittleRangeBook.GUI
                                                  throw new InvalidOperationException(
                                                   "No SynchronizationContext provided.");
 
+            IObservable<Func<FirearmViewModel, bool>> statusFilter =
+                this.ObserveValue(nameof(ShowInactive), () => ShowInactive)
+                    .StartWith(ShowInactive)
+                    .DistinctUntilChanged()
+                    .Select(showInactive =>
+                                (Func<FirearmViewModel, bool>)(firearm => IsVisible(firearm, showInactive)));
+
             _firearmViewModelCache.Connect()
+                                  .AutoRefresh(firearm => firearm.Status)
+                                  .Filter(statusFilter)
                                   .ObserveOn(syncContext)
                                   .SortBy(x => Firearm.NormalizeName(x.Name), resetThreshold: 500)
                                   .Bind(out _firearmViewModels)
@@ -87,12 +97,18 @@ namespace MyLittleRangeBook.GUI
         [ObservableProperty]
         public partial string? FilterString { get; set; }
 
+        /// <summary>
+        ///     Whether inactive firearms are listed too.
+        /// </summary>
+        [ObservableProperty]
+        public partial bool ShowInactive { get; set; }
+
         [ObservableProperty]
         public partial FirearmsSortExpression SortExpression1 { get; set; } =
             FirearmsSortExpression.SortByName;
 
         [ObservableProperty]
-        [NotifyCanExecuteChangedFor(nameof(ManageFirearmsViewModel.DeleteFirearmCommand), nameof(ManageFirearmsViewModel.EditFirearmCommand))]
+        [NotifyCanExecuteChangedFor(nameof(ManageFirearmsViewModel.ChangeFirearmStatusCommand), nameof(ManageFirearmsViewModel.EditFirearmCommand))]
         public partial FirearmViewModel? SelectedFirearm { get; set; }
 
         public void Receive(UpdateDataMessage<SimpleRangeSession> message) => _ = RefreshAsync();
@@ -103,7 +119,6 @@ namespace MyLittleRangeBook.GUI
             try
             {
                 IReadOnlyList<Firearm> firearms = await _session.Query<Firearm>()
-                                                               .Where(firearm => firearm.IsActive)
                                                                .ToListAsync(cancellationToken);
                 Result<IReadOnlyList<FirearmRoundCount>> roundCountsResult =
                     await _firearmRoundCountService.GetRoundCountsAsync(cancellationToken);
@@ -153,7 +168,7 @@ namespace MyLittleRangeBook.GUI
         Task AddNewFirearmAsync(CancellationToken cancellationToken = default) =>
             EditFirearmAsync(new FirearmViewModel(), cancellationToken);
 
-        [RelayCommand(CanExecute = nameof(CanEditOrDeleteFirearm))]
+        [RelayCommand(CanExecute = nameof(HasFirearm))]
         async Task AddRangeSessionForFirearmAsync(FirearmViewModel? firearm)
         {
             //     if (firearm is null)
@@ -181,40 +196,50 @@ namespace MyLittleRangeBook.GUI
             //                                                                  vm);
         }
 
-        bool CanEditOrDeleteFirearm(FirearmViewModel? firearm) => firearm != null;
+        bool HasFirearm(FirearmViewModel? firearm) => firearm != null;
 
-        [RelayCommand(CanExecute = nameof(CanEditOrDeleteFirearm))]
-        async Task DeleteFirearmAsync(FirearmViewModel? firearm, CancellationToken cancellationToken = default)
+        [RelayCommand(CanExecute = nameof(HasFirearm))]
+        async Task ChangeFirearmStatusAsync(FirearmViewModel? firearm, CancellationToken cancellationToken = default)
         {
             if (firearm is null)
             {
                 return;
             }
 
-            DialogResult result = await this.ShowOverlayDialogAsync<DialogResult>("Delete the Firearm",
-                                      "Are you sure you want to delete this Firearm?", DialogCommands.YesNoCancel);
-
-            /*if (result == DialogResult.Yes)
+            FirearmStatus newStatus = firearm.IsActive ? FirearmStatus.Inactive : FirearmStatus.Active;
+            string dialogTitle = firearm.ChangeStatusText;
+            ChangeFirearmStatusViewModel content = new(firearm.Name, newStatus);
+            DialogResult answer = await _dialogService.ShowOverlayDialogAsync<DialogResult>(
+                dialogTitle,
+                content,
+                DialogCommands.Cancel,
+                new DialogCommand { Caption = dialogTitle, IsDefault = true, DialogResult = DialogResult.Ok });
+            if (answer != DialogResult.Ok)
             {
-                try
-                {
-                    await using ScopedSqliteConnection scope =
-                        await _sqliteHelper.GetScopedDatabaseConnectionAsync(cancellationToken);
-                    DapperCommandContext ctx = new(scope, cancellationToken);
-                    Result<bool>         r   = await _firearmsDbService.DeleteAsync(firearm.ToFirearm());
-                    if (r.IsSuccess)
-                    {
-                        _firearmViewModelCache.Remove(firearm);
-                    }
-                }
-                catch (Exception e)
-                {
-                    _logger.Error(e, "Failed to delete firearm {Id}.", firearm.Id);
-                }
-            }*/
+                return;
+            }
+
+            Result<FirearmStatusChange> result = newStatus == FirearmStatus.Active
+                ? await _firearmEventWriter.ActivateAsync(firearm.Name, content.Note, cancellationToken)
+                : await _firearmEventWriter.DeactivateAsync(firearm.Name, content.Note, cancellationToken);
+            if (result.IsFailed)
+            {
+                await _dialogService.ShowOverlayDialogAsync<DialogResult>(
+                    "Error",
+                    string.Join(Environment.NewLine, result.Errors.Select(error => error.Message)),
+                    DialogCommands.Ok);
+                return;
+            }
+
+            firearm.Modified = result.Value.ModifiedUtc;
+            firearm.Status   = newStatus;
+            if (!IsVisible(firearm, ShowInactive))
+            {
+                SelectedFirearm = null;
+            }
         }
 
-        [RelayCommand(CanExecute = nameof(CanEditOrDeleteFirearm))]
+        [RelayCommand(CanExecute = nameof(HasFirearm))]
         async Task EditFirearmAsync(FirearmViewModel? firearm, CancellationToken cancellationToken = default)
         {
             if (firearm is null)
@@ -235,7 +260,7 @@ namespace MyLittleRangeBook.GUI
             if (result is not null)
             {
                 _firearmViewModelCache.AddOrUpdate(result);
-                SelectedFirearm = result;
+                SelectedFirearm = IsVisible(result, ShowInactive) ? result : null;
             }
         }
 
@@ -303,8 +328,13 @@ namespace MyLittleRangeBook.GUI
                 : _firearmViewModelCache.Lookup(Firearm.NormalizeName(prevName));
 
             Dispatcher.UIThread.Post(() =>
-                                         SelectedFirearm = prevFirearm.HasValue ? prevFirearm.Value : null);
+                                         SelectedFirearm =
+                                             prevFirearm.HasValue && IsVisible(prevFirearm.Value, ShowInactive)
+                                                 ? prevFirearm.Value
+                                                 : null);
         }
+
+        static bool IsVisible(FirearmViewModel firearm, bool showInactive) => showInactive || firearm.IsActive;
 
         /// <summary>
         ///     Creates a filter function for text-based filtering of SimpleRangeSessions.

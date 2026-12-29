@@ -50,7 +50,9 @@ namespace MyLittleRangeBook.Firearms
                     .ConfigureAwait(false);
                 if (existingFirearms.Count > 0)
                 {
-                    return Result.Fail<Guid>($"A firearm named '{name}' already exists.");
+                    return Result.Fail<Guid>(existingFirearms[0].IsActive
+                        ? $"A firearm named '{name}' already exists."
+                        : $"A firearm named '{name}' already exists, but it is inactive. Reactivate it, or choose another name.");
                 }
 
                 Result<Guid> firearmResult = await _session.FetchOrStartFirearmAsync(
@@ -101,9 +103,9 @@ namespace MyLittleRangeBook.Firearms
                     .ToListAsync(cancellationToken)
                     .ConfigureAwait(false);
                 Firearm? firearm = firearms.SingleOrDefault();
-                if (firearm is null || !firearm.IsActive)
+                if (firearm is null)
                 {
-                    return Result.Fail<DateTimeOffset>($"Active firearm {firearmId} was not found.");
+                    return Result.Fail<DateTimeOffset>($"Firearm {firearmId} was not found.");
                 }
 
                 bool detailsChanged = firearm.CartridgeId != cartridgeId || firearm.Type != type;
@@ -160,6 +162,65 @@ namespace MyLittleRangeBook.Firearms
             }
         }
 
+        public Task<Result<FirearmStatusChange>> ActivateAsync(string? firearmName,
+                                                               string? note = null,
+                                                               CancellationToken cancellationToken = default) =>
+            ChangeStatusAsync(firearmName, FirearmStatus.Active, note, cancellationToken);
+
+        public Task<Result<FirearmStatusChange>> DeactivateAsync(string? firearmName,
+                                                                 string? note = null,
+                                                                 CancellationToken cancellationToken = default) =>
+            ChangeStatusAsync(firearmName, FirearmStatus.Inactive, note, cancellationToken);
+
+        async Task<Result<FirearmStatusChange>> ChangeStatusAsync(string? firearmName,
+                                                                  FirearmStatus status,
+                                                                  string? note,
+                                                                  CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrWhiteSpace(firearmName))
+            {
+                return Result.Fail<FirearmStatusChange>("A firearm name is required.");
+            }
+
+            try
+            {
+                string nameKey = Firearm.NormalizeName(firearmName);
+                IReadOnlyList<Firearm> firearms = await _session.Query<Firearm>()
+                    .Where(firearm => firearm.NameKey == nameKey)
+                    .ToListAsync(cancellationToken)
+                    .ConfigureAwait(false);
+                Firearm? firearm = firearms.SingleOrDefault();
+                if (firearm is null)
+                {
+                    return Result.Fail<FirearmStatusChange>($"Firearm '{firearmName.Trim()}' was not found.");
+                }
+
+                if (firearm.Status == status)
+                {
+                    return Result.Ok(new FirearmStatusChange(firearm.Name, false, firearm.Modified));
+                }
+
+                string? trimmedNote = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+                DateTimeOffset occurredUtc = DateTimeOffset.UtcNow;
+                object statusEvent = status == FirearmStatus.Active
+                    ? new FirearmActivated(firearm.Name, occurredUtc, trimmedNote)
+                    : new FirearmDeactivated(firearm.Name, occurredUtc, trimmedNote);
+                _session.Events.Append(firearm.Id, statusEvent);
+                await _session.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                return Result.Ok(new FirearmStatusChange(firearm.Name, true, occurredUtc));
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                _logger.Error(exception, "Failed to change the status of firearm {FirearmName} to {Status}.",
+                              firearmName, status);
+                return Result.Fail<FirearmStatusChange>(exception.ToError());
+            }
+        }
+
         public async Task<Result<FirearmImageAddedToFirearm>> AddImageAsync(Guid firearmId,
                                                                             string originalFileName,
                                                                             string mediaType,
@@ -193,9 +254,9 @@ namespace MyLittleRangeBook.Firearms
                     .ToListAsync(cancellationToken)
                     .ConfigureAwait(false);
                 Firearm? firearm = firearms.SingleOrDefault();
-                if (firearm is null || !firearm.IsActive)
+                if (firearm is null)
                 {
-                    return Result.Fail<FirearmImageAddedToFirearm>($"Active firearm {firearmId} was not found.");
+                    return Result.Fail<FirearmImageAddedToFirearm>($"Firearm {firearmId} was not found.");
                 }
 
                 Guid commandId = Guid.CreateVersion7();

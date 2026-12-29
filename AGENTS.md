@@ -29,7 +29,19 @@ a shared baseline changes those there, not here ("Shared skills" in
 - `dotnet restore` is required before every build. It prevents stale Dapper.AOT
   state from producing misleading build failures.
 - Build: `dotnet build`
-- Test: `dotnet test`
+- Test: run the GUI tests separately from all the other tests. Don't run
+  `dotnet test` on the whole solution, and don't start the GUI tests while the
+  other tests are running.
+  - All the other tests:
+    `dotnet test --project MyLittleRangeBook.Tests/MyLittleRangeBook.Tests.csproj`
+    and `dotnet test --project SharedControlsTests/SharedControlsTests.csproj`
+  - GUI tests, on their own:
+    `dotnet test --project MyLittleRangeBook.GUI.Tests/MyLittleRangeBook.GUI.Tests.csproj`
+  - Known issue: a GUI test run intermittently reports one test fewer than the
+    project contains. Which test is missing varies, and it isn't reported as
+    failed. For now, accept this as a pass: if one test is missing and none
+    failed, don't run the GUI tests again. A test that is reported as failed is
+    still a failure.
 - Target a test with:
   `dotnet test --filter "FullyQualifiedName~SqliteHelperTests"`
 
@@ -42,7 +54,8 @@ When Dapper.AOT or trimming reports stale generated state, run
 2. Read the domain model and interface before changing its implementation.
 3. Use the existing patterns for a small, focused change.
 4. Add or update a focused test before considering the change complete.
-5. Run `dotnet restore`, then the smallest relevant build/test command.
+5. Run `dotnet restore`, then the smallest relevant build/test command. Run the
+   GUI tests separately (see **Run the solution**).
 
 For database changes, see **Database work** below. For an implementation in
 MyLittleRangeBook, use the repository's `mlrb-feature-implementation` guidance

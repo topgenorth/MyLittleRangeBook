@@ -37,9 +37,13 @@ namespace MyLittleRangeBook
     /// <param name="OccurredUtc">
     ///     The UTC timestamp when the firearm was marked as active.
     /// </param>
+    /// <param name="Note">
+    ///     Why the status changed, if the user said.
+    /// </param>
     public record struct FirearmActivated(
         [property: NaturalKey] string FirearmName,
-        DateTimeOffset                OccurredUtc);
+        DateTimeOffset                OccurredUtc,
+        string?                       Note = null);
 
     /// <summary>
     ///     Represents an event indicating a change in the barrel of a firearm within the domain.
@@ -116,9 +120,13 @@ namespace MyLittleRangeBook
     /// <param name="OccurredUtc">
     ///     The UTC timestamp when the firearm was marked as inactive.
     /// </param>
+    /// <param name="Note">
+    ///     Why the status changed, if the user said.
+    /// </param>
     public record struct FirearmDeactivated(
         [property: NaturalKey] string FirearmName,
-        DateTimeOffset                OccurredUtc);
+        DateTimeOffset                OccurredUtc,
+        string?                       Note = null);
 
     /// <summary>
     ///     Represents an event that captures modifications made to a firearm within the domain.

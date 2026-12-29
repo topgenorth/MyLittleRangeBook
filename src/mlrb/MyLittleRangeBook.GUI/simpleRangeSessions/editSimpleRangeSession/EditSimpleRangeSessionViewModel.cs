@@ -176,15 +176,23 @@ namespace MyLittleRangeBook.GUI
         {
             try
             {
-                IReadOnlyList<string> firearmRecordNames = await _session.Query<Firearm>()
+                IReadOnlyList<string> activeFirearmNames = await _session.Query<Firearm>()
+                                                                          .Where(f => f.IsActive)
                                                                           .Select(f => f.Name)
                                                                           .ToListAsync();
+                IReadOnlyList<string> inactiveFirearmNames = await _session.Query<Firearm>()
+                                                                            .Where(f => !f.IsActive)
+                                                                            .Select(f => f.Name)
+                                                                            .ToListAsync();
                 IReadOnlyList<string> sessionFirearmNames = await _session.Query<SimpleRangeSession>()
                                                                           .Select(s => s.FirearmName)
                                                                           .ToListAsync();
 
-                FirearmNames = firearmRecordNames.Concat(sessionFirearmNames)
+                // Only suggestions: the name of an inactive firearm can still be typed.
+                HashSet<string> inactive = inactiveFirearmNames.Select(Firearm.NormalizeName).ToHashSet();
+                FirearmNames = activeFirearmNames.Concat(sessionFirearmNames)
                                                  .Where(name => !string.IsNullOrWhiteSpace(name))
+                                                 .Where(name => !inactive.Contains(Firearm.NormalizeName(name)))
                                                  .Select(name => name.Trim())
                                                  .Distinct(StringComparer.OrdinalIgnoreCase)
                                                  .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)

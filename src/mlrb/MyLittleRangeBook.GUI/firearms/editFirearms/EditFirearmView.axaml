@@ -5,6 +5,7 @@
              xmlns:controls="clr-namespace:SharedControls.Controls;assembly=SharedControls"
              xmlns:services="clr-namespace:SharedControls.Services;assembly=SharedControls"
              xmlns:gui="clr-namespace:MyLittleRangeBook.GUI"
+             xmlns:models="clr-namespace:MyLittleRangeBook.Models;assembly=MyLittleRangeBook"
              xmlns:cartridges="clr-namespace:MyLittleRangeBook.Cartridges;assembly=MyLittleRangeBook"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              services:DialogManager.Register="{Binding}"
@@ -49,6 +50,29 @@
                 <controls:LabeledControl Header="Round count">
                     <TextBox Text="{Binding Item.RoundsFired}"
                              IsReadOnly="True" />
+                </controls:LabeledControl>
+                <controls:LabeledControl Header="Status" IsVisible="{Binding IsExistingFirearm}">
+                    <StackPanel Spacing="5">
+                        <ToggleSwitch IsChecked="{Binding IsActive}"
+                                      OnContent="Active"
+                                      OffContent="Inactive" />
+                        <TextBox Text="{Binding StatusNote}"
+                                 IsVisible="{Binding IsStatusChanged}"
+                                 PlaceholderText="Why did the status change? (optional)" />
+                    </StackPanel>
+                </controls:LabeledControl>
+                <controls:LabeledControl Header="Notes" IsVisible="{Binding !!Notes.Count}">
+                    <ItemsControl ItemsSource="{Binding Notes}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:Note">
+                                <StackPanel Margin="0,0,0,6">
+                                    <TextBlock FontSize="11"
+                                               Text="{Binding CreatedUtc.LocalDateTime, StringFormat='{}{0:g}'}" />
+                                    <TextBlock Text="{Binding Content}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </controls:LabeledControl>
             </StackPanel>
         </ScrollViewer>
