@@ -231,19 +231,10 @@ namespace MyLittleRangeBook.Firearms
                 return Result.Fail<FirearmImageAddedToFirearm>("A firearm ID is required.");
             }
 
-            if (string.IsNullOrWhiteSpace(originalFileName))
+            Result<NewImage> newImage = NewImage.Create(originalFileName, mediaType, imageBytes);
+            if (newImage.IsFailed)
             {
-                return Result.Fail<FirearmImageAddedToFirearm>("An original file name is required.");
-            }
-
-            if (string.IsNullOrWhiteSpace(mediaType))
-            {
-                return Result.Fail<FirearmImageAddedToFirearm>("An image media type is required.");
-            }
-
-            if (imageBytes is not { Length: > 0 })
-            {
-                return Result.Fail<FirearmImageAddedToFirearm>("The image file is empty.");
+                return Result.Fail<FirearmImageAddedToFirearm>(newImage.Errors);
             }
 
             try
@@ -259,13 +250,13 @@ namespace MyLittleRangeBook.Firearms
                 }
 
                 Guid commandId = Guid.CreateVersion7();
-                QueuedImageAsset image = SqliteImageAssetStore.Queue(_session, imageBytes);
+                QueuedImageAsset image = SqliteImageAssetStore.Queue(_session, newImage.Value);
                 FirearmImageAddedToFirearm imageEvent = new(firearm.Name,
                                                             image.ImageId,
                                                             commandId,
                                                             commandId,
-                                                            Path.GetFileName(originalFileName.Replace('\\', '/')),
-                                                            mediaType,
+                                                            newImage.Value.FileName,
+                                                            newImage.Value.MediaType,
                                                             image.ByteLength,
                                                             image.ContentHash,
                                                             DateTimeOffset.UtcNow);

@@ -165,19 +165,10 @@ namespace MyLittleRangeBook.RangeSessions
                 return Result.Fail<SimpleRangeSessionImageAdded>("A range session ID is required.");
             }
 
-            if (string.IsNullOrWhiteSpace(originalFileName))
+            Result<NewImage> newImage = NewImage.Create(originalFileName, mediaType, imageBytes);
+            if (newImage.IsFailed)
             {
-                return Result.Fail<SimpleRangeSessionImageAdded>("An original file name is required.");
-            }
-
-            if (string.IsNullOrWhiteSpace(mediaType))
-            {
-                return Result.Fail<SimpleRangeSessionImageAdded>("An image media type is required.");
-            }
-
-            if (imageBytes is not { Length: > 0 })
-            {
-                return Result.Fail<SimpleRangeSessionImageAdded>("The image file is empty.");
+                return Result.Fail<SimpleRangeSessionImageAdded>(newImage.Errors);
             }
 
             try
@@ -193,13 +184,13 @@ namespace MyLittleRangeBook.RangeSessions
                         $"Active range session {rangeSessionId} was not found.");
                 }
 
-                QueuedImageAsset image = SqliteImageAssetStore.Queue(_session, imageBytes);
+                QueuedImageAsset image = SqliteImageAssetStore.Queue(_session, newImage.Value);
                 SimpleRangeSessionImageAdded imageEvent = new(rangeSessionId,
                                                                image.ImageId,
                                                                rangeSessionId,
                                                                rangeSessionId,
-                                                               Path.GetFileName(originalFileName.Replace('\\', '/')),
-                                                               mediaType,
+                                                               newImage.Value.FileName,
+                                                               newImage.Value.MediaType,
                                                                image.ByteLength,
                                                                image.ContentHash,
                                                                DateTimeOffset.UtcNow);
