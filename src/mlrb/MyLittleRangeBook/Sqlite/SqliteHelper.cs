@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using DbUp;
 using DbUp.Builder;
 using DbUp.Engine;
@@ -118,88 +117,6 @@ namespace MyLittleRangeBook.Sqlite
             return result;
         }
 
-        public async Task<Result> RunSqlOnDatabaseAsync(string sql, CancellationToken cancellationToken = default)
-        {
-            if (string.IsNullOrEmpty(sql))
-            {
-                _logger.Information("There is no SQL - nothing to do.");
-
-                return Result.Ok();
-            }
-
-            await using ScopedSqliteConnection conn =
-                await GetScopedDatabaseConnectionAsync(cancellationToken).ConfigureAwait(false);
-
-            try
-            {
-                await using SqliteCommand cmd = new(sql, conn.Connection);
-                await cmd.ExecuteNonQueryAsync(cancellationToken);
-
-                return Result.Ok();
-            }
-            catch (SqliteException sqe)
-            {
-                Error? err = new Error(sqe.Message)
-                            .CausedBy(sqe)
-                            .WithMetadata("SQL",                     sql)
-                            .WithMetadata("SQLiteErrorCode",         sqe.ErrorCode)
-                            .WithMetadata("SQLiteExtendedErrorCode", sqe.SqliteExtendedErrorCode)
-                            .WithMetadata("Connection",              _connectionString);
-
-                return Result.Fail(err);
-            }
-            catch (Exception e)
-            {
-                Error? err = new Error("Unexpected error running SQL on database..").CausedBy(e);
-                err.Metadata.Add("SQL",        sql);
-                err.Metadata.Add("Connection", _connectionString);
-
-                return Result.Fail(err);
-            }
-        }
-
-        public async Task OptimizeAsync(SqliteConnection connection)
-        {
-            ArgumentNullException.ThrowIfNull(connection);
-
-            await ExecuteAsync(connection, "PRAGMA optimize;");
-        }
-
-        public async Task<IReadOnlyList<string>> IntegrityCheckAsync(SqliteConnection connection)
-        {
-            ArgumentNullException.ThrowIfNull(connection);
-
-            await using SqliteCommand command = connection.CreateCommand();
-            command.CommandText = "PRAGMA integrity_check;";
-            await using SqliteDataReader reader = await command.ExecuteReaderAsync();
-
-            List<string> rows = [];
-            while (await reader.ReadAsync())
-            {
-                rows.Add(reader.GetString(0));
-            }
-
-            return rows;
-        }
-
-        public async Task CheckpointWalAsync(SqliteConnection connection, CancellationToken cancellationToken = default)
-        {
-            ArgumentNullException.ThrowIfNull(connection);
-
-            await ExecuteAsync(connection, "PRAGMA wal_checkpoint(TRUNCATE);", cancellationToken);
-        }
-
-        public async Task VacuumAync(SqliteConnection connection, CancellationToken cancellationToken = default)
-        {
-            ArgumentNullException.ThrowIfNull(connection);
-            // VACUUM must run outside an explicit transaction.
-            await using (SqliteCommand vacuum = connection.CreateCommand())
-            {
-                vacuum.CommandText = "VACUUM;";
-                await vacuum.ExecuteNonQueryAsync(cancellationToken);
-            }
-        }
-
         public async Task<Result> MaintainDatabaseAsync(CancellationToken cancellationToken = default)
         {
             try
@@ -207,17 +124,23 @@ namespace MyLittleRangeBook.Sqlite
                 await using ScopedSqliteConnection scope =
                     await GetScopedDatabaseConnectionAsync(cancellationToken).ConfigureAwait(false);
 
-                await CheckpointWalAsync(scope.Connection, cancellationToken).ConfigureAwait(false);
-                await VacuumAync(scope.Connection, cancellationToken).ConfigureAwait(false);
+                // VACUUM must run outside an explicit transaction.
+                foreach (string sql in (string[])
+                         ["PRAGMA wal_checkpoint(TRUNCATE);", "VACUUM;", "REINDEX;", "ANALYZE;"])
+                {
+                    await ExecuteAsync(scope.Connection, sql, cancellationToken).ConfigureAwait(false);
+                }
 
-                await using SqliteCommand command = scope.Connection.CreateCommand();
-                command.CommandText = "REINDEX;";
-                await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+                IReadOnlyList<string> problems =
+                    await FindIntegrityProblemsAsync(scope.Connection, cancellationToken).ConfigureAwait(false);
+                if (problems.Count == 0)
+                {
+                    return Result.Ok();
+                }
 
-                command.CommandText = "ANALYZE;";
-                await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+                _logger.Error("The database integrity check found problems: {Problems}", problems);
 
-                return Result.Ok();
+                return Result.Fail($"The database integrity check found problems: {string.Join("; ", problems)}");
             }
             catch (OperationCanceledException)
             {
@@ -230,118 +153,6 @@ namespace MyLittleRangeBook.Sqlite
             }
         }
 
-        /// <summary>
-        ///     Creates the SQlite database if it does not exist. Applies migrations if necessary.
-        /// </summary>
-        /// <param name="sqliteDatabaseFile"></param>
-        /// <param name="cancellationToken"></param>
-        /// <returns></returns>
-        public async Task<Result<bool>> CreateSqliteDatabaseAsync(string            sqliteDatabaseFile,
-                                                                  CancellationToken cancellationToken = default)
-        {
-            if (File.Exists(sqliteDatabaseFile))
-            {
-                _logger.Verbose("Database exists {0}", sqliteDatabaseFile);
-            }
-            else
-            {
-                await using ScopedSqliteConnection conn =
-                    await GetScopedDatabaseConnectionAsync(cancellationToken).ConfigureAwait(false);
-                _logger.Debug("Created database {0}", sqliteDatabaseFile);
-            }
-
-            Result<bool> result = await ApplyDbupMigrationsAsync(cancellationToken);
-
-            return result.IsSuccess ? Result.Ok(true) : result;
-        }
-
-        public async Task<Result<bool>> RunSqlOnDatabaseAsync(SqliteTransaction trans,
-                                                              SqliteCommand     sqliteCommand,
-                                                              CancellationToken cancellationToken = default)
-        {
-            ArgumentNullException.ThrowIfNull(trans);
-
-            try
-            {
-                sqliteCommand.Transaction = trans;
-                await sqliteCommand.ExecuteNonQueryAsync(cancellationToken);
-
-                return Result.Ok(true);
-            }
-            catch (SqliteException sqe)
-            {
-                Error? err = new Error(sqe.Message)
-                            .CausedBy(sqe)
-                            .WithMetadata("SQL",                     sqliteCommand.CommandText)
-                            .WithMetadata("SQLiteErrorCode",         sqe.ErrorCode)
-                            .WithMetadata("SQLiteExtendedErrorCode", sqe.SqliteExtendedErrorCode)
-                            .WithMetadata("Connection",              _connectionString);
-
-                return Result.Fail<bool>(err).WithValue(false);
-            }
-            catch (Exception e)
-            {
-                Error? err = new Error("Unexpected error running SQL on database.").CausedBy(e);
-                err.Metadata.Add("SQL",        sqliteCommand.CommandText);
-                err.Metadata.Add("Connection", _connectionString);
-
-                return Result.Fail<bool>(err).WithValue(false);
-            }
-        }
-
-        public async Task<Result<bool>> UpdateSqliteDatabasePathAsync(string            sqliteDatabaseName,
-                                                                      string?           appSettingsFile   = null,
-                                                                      CancellationToken cancellationToken = default)
-        {
-            if (string.IsNullOrWhiteSpace(sqliteDatabaseName))
-            {
-                Error err = new("SQLite database name is empty.");
-
-                return Result.Fail<bool>(err).WithValue(false);
-            }
-
-            if (string.IsNullOrWhiteSpace(appSettingsFile))
-            {
-                appSettingsFile = DatabaseFile;
-            }
-
-            FileInfo appSettings = new(appSettingsFile);
-            if (!appSettings.Exists)
-            {
-                Error err = new($"Could not find appsettings.json at {appSettingsFile}.");
-
-                return Result.Fail<bool>(err).WithValue(false);
-            }
-
-            using StreamReader reader   = appSettings.OpenText();
-            string             jsonBody = await reader.ReadToEndAsync(cancellationToken);
-
-            JsonNode? node = JsonNode.Parse(jsonBody);
-            if (node is null)
-            {
-                Error? err = new Error($"Could not parse appsettings.json at {appSettingsFile}.")
-                            .WithMetadata("Json", jsonBody)
-                            .WithMetadata("File", appSettingsFile);
-
-                return Result.Fail<bool>(err).WithValue(false);
-            }
-
-            SqliteConnectionStringBuilder b = new()
-                                              {
-                                                  DataSource = sqliteDatabaseName,
-                                                  Mode       = SqliteOpenMode.ReadWriteCreate,
-                                              };
-
-            // [TO20260414] Just wondering if the Mode should be set to ReadWriteCreate?
-            node["ConnectionStrings"]!["SqliteConnection"] = b.ConnectionString;
-
-            Success success = new("Updated appsettings.json with SQLite database connection string.");
-            success.Metadata.Add("File",             appSettingsFile);
-            success.Metadata.Add("ConnectionString", b.ConnectionString);
-
-            return Result.Ok(true).WithSuccess(success);
-        }
-
         public override string ToString() => _connectionString;
 
         static async Task InitializeConnectionAsync(SqliteConnection connection)
@@ -350,6 +161,24 @@ namespace MyLittleRangeBook.Sqlite
             await ExecuteAsync(connection, "PRAGMA synchronous = NORMAL;");
             await ExecuteAsync(connection, "PRAGMA busy_timeout = 5000;");
             await ExecuteAsync(connection, "PRAGMA optimize = 0x10002;");
+        }
+
+        static async Task<IReadOnlyList<string>> FindIntegrityProblemsAsync(
+            SqliteConnection connection, CancellationToken cancellationToken)
+        {
+            await using SqliteCommand command = connection.CreateCommand();
+            command.CommandText = "PRAGMA integrity_check;";
+            await using SqliteDataReader reader =
+                await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+
+            List<string> rows = [];
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                rows.Add(reader.GetString(0));
+            }
+
+            // A sound database gives the single row "ok".
+            return rows is ["ok"] ? [] : rows;
         }
 
         static async Task ExecuteAsync(SqliteConnection  connection, string sql,

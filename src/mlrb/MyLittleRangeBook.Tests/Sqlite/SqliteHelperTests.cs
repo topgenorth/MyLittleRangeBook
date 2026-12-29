@@ -107,6 +107,39 @@ namespace MyLittleRangeBook.Sqlite
             }
         }
 
+        [Fact]
+        public async Task MaintainDatabase_WhenTheIntegrityCheckFindsProblems_Fails()
+        {
+            CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+            string databasePath = Path.Combine(Path.GetTempPath(), $"mlrb-maintenance-{Guid.NewGuid():N}.db");
+            SqliteHelper helper = new(_logger, $"Data Source={databasePath};Pooling=False");
+
+            try
+            {
+                await using (ScopedSqliteConnection scope =
+                             await helper.GetScopedDatabaseConnectionAsync(cancellationToken))
+                {
+                    // Vacuuming and reindexing don't repair a row that breaks a constraint.
+                    await scope.Connection.ExecuteAsync(new CommandDefinition(
+                        """
+                        CREATE TABLE MaintenanceTest (Id INTEGER PRIMARY KEY, Value INTEGER CHECK (Value > 0));
+                        PRAGMA ignore_check_constraints = ON;
+                        INSERT INTO MaintenanceTest (Value) VALUES (-1);
+                        """,
+                        cancellationToken: cancellationToken));
+                }
+
+                Result result = await helper.MaintainDatabaseAsync(cancellationToken);
+
+                result.IsFailed.ShouldBeTrue();
+                result.Errors.Single().Message.ShouldContain("MaintenanceTest");
+            }
+            finally
+            {
+                await SqliteTestDatabase.DeleteAsync(databasePath);
+            }
+        }
+
         [Theory(Skip="Switching to Fisher, might not be needed")]
         [InlineData("{}", true)]
         [InlineData(AppSettingsWithConnectionString, false)]

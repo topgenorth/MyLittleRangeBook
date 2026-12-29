@@ -23,51 +23,11 @@ namespace MyLittleRangeBook.Sqlite
         Task<ScopedSqliteConnection> GetScopedDatabaseConnectionAsync(CancellationToken cancellationToken = default, bool useTransaction = false);
 
         /// <summary>
-        ///     Runs a SQL script on the database.
+        ///     Truncates the write-ahead log, vacuums the database, rebuilds its indexes, updates its statistics, and then
+        ///     checks its integrity.
         /// </summary>
-        /// <param name="sqlFile"></param>
-        /// <param name="cancellationToken"></param>
-        /// <returns></returns>
-        Task<Result> RunSqlOnDatabaseAsync(string sqlFile, CancellationToken cancellationToken = default);
-
-        /// <summary>
-        /// Optimizes the SQLite database for improved performance by running the "PRAGMA optimize;" command.
-        /// </summary>
-        /// <param name="connection">
-        /// An open <see cref="SqliteConnection" /> instance to the database on which the optimization will be applied.
-        /// Ensure the connection is valid and properly initialized before invoking this method.
-        /// </param>
-        /// <returns>A task representing the asynchronous operation.</returns>
-        Task OptimizeAsync(SqliteConnection connection);
-
-        /// <summary>
-        /// Performs an integrity check on the SQLite database using the PRAGMA integrity_check command.
-        /// </summary>
-        /// <param name="connection">The open SQLite connection used to perform the integrity check.</param>
-        /// <returns>
-        /// A read-only list of strings containing the results of the integrity check.
-        /// If the database is consistent, the result will contain only "ok".
-        /// </returns>
-        Task<IReadOnlyList<string>> IntegrityCheckAsync(SqliteConnection connection);
-
-        /// <summary>
-        /// Performs a write-ahead logging (WAL) checkpoint operation on the SQLite database.
-        /// </summary>
-        /// <remarks>
-        /// This method issues a checkpoint command to the SQLite database, ensuring that all
-        /// changes in the WAL file are merged into the main database file. The WAL file is truncated as part of
-        /// the operation to reclaim disk space.
-        /// </remarks>
-        /// <param name="connection">
-        /// The active <see cref="SqliteConnection" /> instance to execute the checkpoint command on.
-        /// </param>
-        /// <returns>
-        /// A task representing the asynchronous operation.
-        /// </returns>
-        Task CheckpointWalAsync(SqliteConnection connection, CancellationToken cancellationToken = default);
-
-        Task VacuumAync(SqliteConnection connection, CancellationToken cancellationToken = default);
-
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+        /// <returns>A failure if a step fails, or if the integrity check finds problems.</returns>
         Task<Result> MaintainDatabaseAsync(CancellationToken cancellationToken = default);
     }
 }
