@@ -18,18 +18,37 @@ namespace MyLittleRangeBook.GUI
     /// <summary>Checks and stages GUI updates published in GitHub Releases.</summary>
     public interface IGitHubGuiReleaseUpdater
     {
-        /// <summary>Checks for a newer stable release and starts its verified installation.</summary>
+        /// <summary>Checks for a newer stable release. Nothing is downloaded or installed.</summary>
         /// <param name="currentVersion">The running GUI's informational version.</param>
-        /// <param name="cancellationToken">A token that cancels the release check or download.</param>
-        /// <returns>The update status shown by the Settings page.</returns>
-        Task<GuiReleaseUpdateResult> CheckAndInstallUpdateAsync(string currentVersion,
-                                                                 CancellationToken cancellationToken = default);
+        /// <param name="cancellationToken">A token that cancels the release check.</param>
+        /// <returns>The latest version, and the update to it when it is newer.</returns>
+        Task<GuiReleaseCheckResult> CheckForUpdateAsync(string currentVersion,
+                                                        CancellationToken cancellationToken = default);
+
+        /// <summary>
+        ///     Downloads and verifies an update, and starts its installation. The GUI must then exit, so that it can be
+        ///     replaced.
+        /// </summary>
+        /// <param name="update">The update that <see cref="CheckForUpdateAsync"/> found.</param>
+        /// <param name="cancellationToken">A token that cancels the download.</param>
+        Task InstallUpdateAsync(GuiReleaseUpdate update, CancellationToken cancellationToken = default);
     }
 
     /// <summary>Describes the result of a GUI release update check.</summary>
-    /// <param name="UpdateStarted">Whether a verified update helper was started.</param>
-    /// <param name="Message">A user-facing update status message.</param>
-    public sealed record GuiReleaseUpdateResult(bool UpdateStarted, string Message);
+    /// <param name="LatestVersion">The version of the latest stable release.</param>
+    /// <param name="Update">The update to that release, or null when the running GUI isn't older.</param>
+    public sealed record GuiReleaseCheckResult(Version LatestVersion, GuiReleaseUpdate? Update);
+
+    /// <summary>A GUI release that can be installed.</summary>
+    /// <param name="Version">The version of the release.</param>
+    /// <param name="Archive">The archive that contains the GUI for this platform.</param>
+    /// <param name="Checksums">The file that contains the checksum of the archive.</param>
+    public sealed record GuiReleaseUpdate(Version Version, GitHubReleaseAsset Archive, GitHubReleaseAsset Checksums);
+
+    /// <summary>A file attached to a GitHub Release.</summary>
+    /// <param name="Name">The file name.</param>
+    /// <param name="BrowserDownloadUrl">Where the file can be downloaded.</param>
+    public sealed record GitHubReleaseAsset(string? Name, string? BrowserDownloadUrl);
 
     /// <summary>Downloads and verifies GUI release archives from GitHub.</summary>
     /// <param name="httpClient">The HTTP client used for release metadata and asset downloads.</param>
@@ -44,8 +63,9 @@ namespace MyLittleRangeBook.GUI
             @"^v(?<major>0|[1-9][0-9]*)\.(?<minor>0|[1-9][0-9]*)\.(?<patch>0|[1-9][0-9]*)$",
             RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
-        public async Task<GuiReleaseUpdateResult> CheckAndInstallUpdateAsync(string currentVersion,
-                                                                              CancellationToken cancellationToken = default)
+        /// <inheritdoc />
+        public async Task<GuiReleaseCheckResult> CheckForUpdateAsync(string currentVersion,
+                                                                     CancellationToken cancellationToken = default)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(currentVersion);
 
@@ -56,7 +76,7 @@ namespace MyLittleRangeBook.GUI
             if (!IsNewerVersion(release.TagName!, currentVersion))
             {
                 logger.Information("GUI is already at the latest stable release {ReleaseVersion}", latestVersion);
-                return new GuiReleaseUpdateResult(false, $"You have the latest version ({latestVersion}).");
+                return new GuiReleaseCheckResult(latestVersion, null);
             }
 
             OSPlatform platform = GetCurrentPlatform();
@@ -66,6 +86,16 @@ namespace MyLittleRangeBook.GUI
             logger.Information("Selected GUI release archive {ArchiveName} for {Platform}", archiveName, platform);
             GitHubReleaseAsset archiveAsset = FindSingleAsset(releaseAssets, archiveName);
             GitHubReleaseAsset checksumAsset = FindSingleAsset(releaseAssets, "SHA256SUMS.txt");
+            return new GuiReleaseCheckResult(latestVersion,
+                                             new GuiReleaseUpdate(latestVersion, archiveAsset, checksumAsset));
+        }
+
+        /// <inheritdoc />
+        public async Task InstallUpdateAsync(GuiReleaseUpdate update, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(update);
+            string archiveName = update.Archive.Name ??
+                                 throw new InvalidDataException("The GUI release archive has no name.");
 
             string downloadDirectory = Path.Combine(Path.GetTempPath(), "mlrb-gui-update-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(downloadDirectory);
@@ -74,8 +104,8 @@ namespace MyLittleRangeBook.GUI
             {
                 string archivePath = Path.Combine(downloadDirectory, archiveName);
                 string checksumPath = Path.Combine(downloadDirectory, "SHA256SUMS.txt");
-                await DownloadAssetAsync(checksumAsset, checksumPath, cancellationToken).ConfigureAwait(false);
-                await DownloadAssetAsync(archiveAsset, archivePath, cancellationToken).ConfigureAwait(false);
+                await DownloadAssetAsync(update.Checksums, checksumPath, cancellationToken).ConfigureAwait(false);
+                await DownloadAssetAsync(update.Archive, archivePath, cancellationToken).ConfigureAwait(false);
 
                 string expectedHash = await FindExpectedChecksumAsync(checksumPath, archiveName, cancellationToken)
                    .ConfigureAwait(false)
@@ -103,8 +133,7 @@ namespace MyLittleRangeBook.GUI
 
                 updateLauncher.StartUpdateAndRestart(executablePath);
                 updateStarted = true;
-                logger.Information("Started GUI update to version {ReleaseVersion}", latestVersion);
-                return new GuiReleaseUpdateResult(true, $"Updating to version {latestVersion} and restarting...");
+                logger.Information("Started GUI update to version {ReleaseVersion}", update.Version);
             }
             finally
             {
@@ -399,7 +428,5 @@ namespace MyLittleRangeBook.GUI
         }
 
         sealed record GitHubRelease(string? TagName, bool Draft, bool Prerelease, GitHubReleaseAsset[]? Assets);
-
-        sealed record GitHubReleaseAsset(string? Name, string? BrowserDownloadUrl);
     }
 }

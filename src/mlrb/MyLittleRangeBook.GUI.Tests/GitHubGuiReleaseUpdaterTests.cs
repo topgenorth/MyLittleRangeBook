@@ -59,16 +59,21 @@ namespace MyLittleRangeBook.GUI.Tests
         }
 
         [Fact]
-        public async Task CheckAndInstallUpdateAsync_VerifiesArchiveAndStartsUpdate()
+        public async Task InstallUpdateAsync_VerifiesArchiveAndStartsUpdate()
         {
             using Fixture fixture = new();
             GitHubGuiReleaseUpdater updater = new(fixture.HttpClient, fixture.Launcher, fixture.Logger);
 
-            GuiReleaseUpdateResult result = await updater.CheckAndInstallUpdateAsync("1.2.3+current.run.1",
+            GuiReleaseCheckResult check = await updater.CheckForUpdateAsync("1.2.3+current.run.1",
                 TestContext.Current.CancellationToken);
 
-            result.UpdateStarted.ShouldBeTrue();
-            result.Message.ShouldContain("1.2.4");
+            GuiReleaseUpdate update = check.Update.ShouldNotBeNull();
+            update.Version.ShouldBe(new Version(1, 2, 4));
+            fixture.Handler.RequestedUris.Count.ShouldBe(1);
+            fixture.Launcher.StagedExecutablePath.ShouldBeNull();
+
+            await updater.InstallUpdateAsync(update, TestContext.Current.CancellationToken);
+
             fixture.Launcher.StagedContent.ShouldBe(fixture.ExecutableContent);
             fixture.Launcher.StagedExecutablePath.ShouldNotBeNull();
             fixture.Handler.RequestedUris.ShouldContain(fixture.ArchiveUrl);
@@ -79,39 +84,42 @@ namespace MyLittleRangeBook.GUI.Tests
         }
 
         [Fact]
-        public async Task CheckAndInstallUpdateAsync_RejectsChecksumMismatchWithoutStartingUpdate()
+        public async Task InstallUpdateAsync_RejectsChecksumMismatchWithoutStartingUpdate()
         {
             using Fixture fixture = new(checksumOverride: new string('0', 64));
             GitHubGuiReleaseUpdater updater = new(fixture.HttpClient, fixture.Launcher, fixture.Logger);
 
-            await Should.ThrowAsync<InvalidDataException>(() => updater.CheckAndInstallUpdateAsync("1.2.3",
+            GuiReleaseCheckResult check = await updater.CheckForUpdateAsync("1.2.3",
+                TestContext.Current.CancellationToken);
+
+            await Should.ThrowAsync<InvalidDataException>(() => updater.InstallUpdateAsync(check.Update!,
                 TestContext.Current.CancellationToken));
 
             fixture.Launcher.StagedExecutablePath.ShouldBeNull();
         }
 
         [Fact]
-        public async Task CheckAndInstallUpdateAsync_DoesNotDownloadWhenAlreadyCurrent()
+        public async Task CheckForUpdateAsync_DoesNotDownloadWhenAlreadyCurrent()
         {
             using Fixture fixture = new();
             GitHubGuiReleaseUpdater updater = new(fixture.HttpClient, fixture.Launcher, fixture.Logger);
 
-            GuiReleaseUpdateResult result = await updater.CheckAndInstallUpdateAsync("1.2.4+current.run.1",
+            GuiReleaseCheckResult result = await updater.CheckForUpdateAsync("1.2.4+current.run.1",
                 TestContext.Current.CancellationToken);
 
-            result.UpdateStarted.ShouldBeFalse();
-            result.Message.ShouldContain("latest version");
+            result.Update.ShouldBeNull();
+            result.LatestVersion.ShouldBe(new Version(1, 2, 4));
             fixture.Launcher.StagedExecutablePath.ShouldBeNull();
             fixture.Handler.RequestedUris.Count.ShouldBe(1);
         }
 
         [Fact]
-        public async Task CheckAndInstallUpdateAsync_ReportsMissingChecksumAsset()
+        public async Task CheckForUpdateAsync_ReportsMissingChecksumAsset()
         {
             using Fixture fixture = new(includeChecksumAsset: false);
             GitHubGuiReleaseUpdater updater = new(fixture.HttpClient, fixture.Launcher, fixture.Logger);
 
-            await Should.ThrowAsync<InvalidDataException>(() => updater.CheckAndInstallUpdateAsync("1.2.3",
+            await Should.ThrowAsync<InvalidDataException>(() => updater.CheckForUpdateAsync("1.2.3",
                 TestContext.Current.CancellationToken));
 
             fixture.Launcher.StagedExecutablePath.ShouldBeNull();

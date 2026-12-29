@@ -1,5 +1,7 @@
 ﻿using System.Diagnostics.CodeAnalysis;
+using System.Threading.Tasks;
 using MyLittleRangeBook.GUI.ViewModels;
+using SharedControls.Controls;
 using SharedControls.Services;
 using ListSimpleRangeSessionsViewModel = MyLittleRangeBook.GUI.listSimpleRangeSession.ListSimpleRangeSessionsViewModel;
 
@@ -15,7 +17,8 @@ namespace MyLittleRangeBook.GUI
     public class MainViewModel(
         ListSimpleRangeSessionsViewModel listSimpleRangeSessionsVm,
         ManageFirearmsViewModel manageFirearmsVm,
-        SettingsViewModel settingsVm)
+        SettingsViewModel settingsVm,
+        Func<IDialogParticipant, IDialogService> dialogServiceFactory)
         : ViewModelBase, IDialogParticipant
     {
         /// <summary>
@@ -29,5 +32,17 @@ namespace MyLittleRangeBook.GUI
         ///     The ViewModel that manages application settings and configuration.
         /// </summary>
         public SettingsViewModel SettingsVM { get; set; } = settingsVm;
+
+        /// <summary>
+        ///     Tells the user that the last update wasn't installed.
+        /// </summary>
+        /// <param name="reason">Why the update failed.</param>
+        public Task ShowUpdateFailureAsync(string reason) =>
+            dialogServiceFactory(this).ShowOverlayDialogAsync<DialogResult>(
+                "Update failed",
+                "The update could not be installed, so this is still the previous version. " +
+                "Close any other My Little Range Book windows, then try again." +
+                Environment.NewLine + Environment.NewLine + reason,
+                DialogCommands.Ok);
     }
 }

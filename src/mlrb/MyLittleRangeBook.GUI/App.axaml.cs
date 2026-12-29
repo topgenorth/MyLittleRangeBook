@@ -82,7 +82,12 @@ namespace MyLittleRangeBook.GUI
         {
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
-                desktop.MainWindow = new MainWindow { DataContext = Services.GetRequiredService<MainViewModel>() };
+                MainViewModel mainViewModel = Services.GetRequiredService<MainViewModel>();
+                desktop.MainWindow = new MainWindow { DataContext = mainViewModel };
+                if (GuiUpdateLauncher.FindUpdateFailure(desktop.Args) is { } updateFailure)
+                {
+                    desktop.MainWindow.Opened += (_, _) => _ = mainViewModel.ShowUpdateFailureAsync(updateFailure);
+                }
             }
             else if (ApplicationLifetime is ISingleViewApplicationLifetime singleViewPlatform)
             {
