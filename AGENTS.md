@@ -1,26 +1,20 @@
 # MyLittleRangeBook agent guide
 
-This repo's instructions for coding agents are skills in `.agents/skills/`,
-one folder per skill, each with a `SKILL.md`: YAML frontmatter with a `name`
-and a `description` (when to use it), then the instructions.
-
 This is the canonical repository guidance. `CLAUDE.md` and
-`.github/copilot-instructions.md` defer to this file.
+`.github/copilot-instructions.md` defer to this file. If a skill disagrees with
+it, follow this file.
 
-1. **Before any work**, read `.agents/skills/guidelines/SKILL.md` and
-   `.agents/skills/project/SKILL.md` in full. The first holds the rules
-   for every change: worktrees, issues, PRs and code quality. The second
-   holds what this project is, its commands and its gotchas. Then read
-   `.agents/settings.yml`, what this project chose about those rules: a
-   plan first or not, where the maintainer reviews, who merges.
-2. Read the `description` of every other skill in `.agents/skills/*/SKILL.md`,
-   and read the whole `SKILL.md` whenever it applies to your task.
-3. Paths in the skills are relative to the root of the repo.
+Skills for coding agents are under `src/mlrb/`, one folder per skill, each with a
+`SKILL.md`: YAML frontmatter with a `name` and a `description` (when to use it),
+then the instructions.
 
-Edit the skills in `.agents/skills/`. `.claude/skills` is a symlink to that
-folder, for a tool that only looks there. A repo that takes its skills from
-a shared baseline changes those there, not here ("Shared skills" in
-`guidelines`).
+- Skills for this project, such as `add-cli-command`, are in `.github/skills/`
+  and `.junie/skills/`.
+- General-purpose skills are in `.agents/skills/`, `.claude/skills/` and
+  `.junie/skills/`. These are separate copies: change all three together.
+
+Before any work, read the `description` of each skill, and read the whole
+`SKILL.md` whenever it applies to your task.
 
 ## Run the solution
 
