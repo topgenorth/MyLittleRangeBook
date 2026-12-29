@@ -20,6 +20,7 @@ using Fisher.Linq;
 using FluentResults;
 using MyLittleRangeBook.GUI.Messages;
 using MyLittleRangeBook.GUI.Helper;
+using MyLittleRangeBook.ImageAssets;
 using MyLittleRangeBook.RangeSessions;
 using SharedControls.Controls;
 using SharedControls.Helper;

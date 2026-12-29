@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using MyLittleRangeBook.Cartridges;
 using MyLittleRangeBook.Firearms;
+using MyLittleRangeBook.ImageAssets;
 using MyLittleRangeBook.Models;
 using MyLittleRangeBook.RangeSessions;
 using MyLittleRangeBook.Recipes;

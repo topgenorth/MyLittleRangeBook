@@ -3,6 +3,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using Fisher;
 using MyLittleRangeBook.GUI.listSimpleRangeSession;
+using MyLittleRangeBook.ImageAssets;
 using MyLittleRangeBook.RangeSessions;
 using NSubstitute;
 using Serilog;

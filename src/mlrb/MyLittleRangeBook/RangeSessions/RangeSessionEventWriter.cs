@@ -3,6 +3,7 @@ using Fisher;
 using Fisher.Linq;
 using JasperFx.Events;
 using MyLittleRangeBook.Firearms;
+using MyLittleRangeBook.ImageAssets;
 
 namespace MyLittleRangeBook.RangeSessions
 {

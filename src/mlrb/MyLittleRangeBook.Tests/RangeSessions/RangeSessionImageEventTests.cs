@@ -4,6 +4,7 @@ using Fisher.Linq;
 using JasperFx.Events.Projections;
 using FluentResults;
 using Microsoft.Data.Sqlite;
+using MyLittleRangeBook.ImageAssets;
 using MyLittleRangeBook.RangeSessions;
 using MyLittleRangeBook.Sqlite;
 using Shouldly;

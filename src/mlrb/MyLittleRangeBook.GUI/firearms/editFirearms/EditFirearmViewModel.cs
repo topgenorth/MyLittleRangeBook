@@ -15,8 +15,8 @@ using FluentResults;
 using JasperFx.Events;
 using MyLittleRangeBook.Cartridges;
 using MyLittleRangeBook.Firearms;
+using MyLittleRangeBook.ImageAssets;
 using MyLittleRangeBook.Models;
-using MyLittleRangeBook.RangeSessions;
 using SharedControls.Controls;
 using SharedControls.Services;
 

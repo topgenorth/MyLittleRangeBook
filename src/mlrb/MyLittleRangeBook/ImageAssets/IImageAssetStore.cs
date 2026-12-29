@@ -1,4 +1,4 @@
-namespace MyLittleRangeBook.RangeSessions
+namespace MyLittleRangeBook.ImageAssets
 {
     public interface IImageAssetStore
     {

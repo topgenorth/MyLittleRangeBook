@@ -1,4 +1,4 @@
-namespace MyLittleRangeBook.RangeSessions
+namespace MyLittleRangeBook.ImageAssets
 {
     /// <summary>
     ///     A checked image that is ready to be stored for a firearm or range session.

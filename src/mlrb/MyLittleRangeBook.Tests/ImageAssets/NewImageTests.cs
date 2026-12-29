@@ -1,6 +1,6 @@
-using MyLittleRangeBook.RangeSessions;
+using MyLittleRangeBook.ImageAssets;
 
-namespace MyLittleRangeBook.Tests.RangeSessions
+namespace MyLittleRangeBook.Tests.ImageAssets
 {
     public sealed class NewImageTests
     {
