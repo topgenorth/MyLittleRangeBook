@@ -60,7 +60,7 @@ namespace MyLittleRangeBook.FIT
                     return Result.Fail($"File not found: {filePath}");
                 }
 
-                using StreamReader reader = new(filePath);
+                using TextReader reader = OpenFile(filePath);
 
                 // Read the first line which contains Projectile info
                 // Example: Rifle Bullet 36.0 gr
@@ -210,6 +210,11 @@ namespace MyLittleRangeBook.FIT
                 return Result.Fail(new Error("Failed to parse Xero CSV file").CausedBy(ex));
             }
         }
+
+        /// <summary>
+        ///     Opens the file to parse. Tests override this to control how the content is read.
+        /// </summary>
+        protected virtual TextReader OpenFile(string filePath) => new StreamReader(filePath);
 
         void ParseFirstLine(string line, ShotSession session)
         {
