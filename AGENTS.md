@@ -26,7 +26,7 @@ a shared baseline changes those there, not here ("Shared skills" in
 
 - Solution: `src/mlrb/MyLittleRangeBook.slnx`
 - Run .NET commands from `src/mlrb/`.
-- `dotnet restore` is required before every build. It prevents stale Dapper.AOT
+- `dotnet restore` is required before every build. It prevents stale generated
   state from producing misleading build failures.
 - Build: `dotnet build`
 - Test: run the GUI tests separately from all the other tests. Don't run
@@ -45,7 +45,7 @@ a shared baseline changes those there, not here ("Shared skills" in
 - Target a test with:
   `dotnet test --filter "FullyQualifiedName~SqliteHelperTests"`
 
-When Dapper.AOT or trimming reports stale generated state, run
+When a source generator or trimming reports stale generated state, run
 `./purge-clean.ps1` on Windows or `./purge-clean.sh` on Linux/macOS.
 
 ## Change workflow
@@ -68,13 +68,14 @@ when it is available.
   `Cartridges/`.
 - SQLite is the implemented database provider. Persistence lives inside
   `src/mlrb/MyLittleRangeBook/`; there is no separate provider project.
-- The application uses Fisher/JasperFx for event-driven document and projection
-  work, and Dapper for explicit SQL and read/write services.
+- The application uses Fisher/JasperFx for events, documents, projections, and
+  explicit SQL. Only database upkeep opens its own SQLite connection. See
+  `src/mlrb/docs/adr/0003-fisher-for-database-access.md`.
 - CLI entry/DI: `src/mlrb/MyLittleRangeBook.CLI/Program.cs`
 - GUI entry/DI: `src/mlrb/MyLittleRangeBook.GUI/Program.cs`
 - Main persistence registration:
   `MyLittleRangeBook/Sqlite/SqliteHelperExtensions.cs`
-- Dapper context: `MyLittleRangeBook/Persistence/DapperCommandContext.cs`
+- Raw connection for upkeep: `MyLittleRangeBook/Sqlite/SqliteConnectionScope.cs`
 
 ## Code rules
 
@@ -90,10 +91,23 @@ when it is available.
 
 ## Database work
 
-Services should accept a `DapperCommandContext` or receive `ISqliteHelper` and
-create a scoped connection through
-`GetScopedDatabaseConnectionAsync(...)`. Disposing the context disposes the
-scoped connection and handles transaction cleanup.
+Use Fisher first. Do not add Dapper or another data access library to production
+code; only `MyLittleRangeBook.Tests` uses Dapper.
+
+- Read events and documents through a Fisher session.
+- Read other tables with `session.AdvancedSql.QueryAsync`. Outside a unit of work,
+  open a short-lived `QuerySession` from `IDocumentStore` for each call.
+- Write other tables with `session.QueueSqlCommand`, which commits with the
+  session's events.
+- Both use `?` for each parameter.
+
+Only upkeep that Fisher cannot do, such as `VACUUM` or repairing Fisher's own
+tables, opens a connection through
+`ISqliteHelper.GetScopedDatabaseConnectionAsync(...)` and uses `SqliteCommand`.
+With `useTransaction: true`, commit `Transaction` explicitly: disposing the scope
+rolls back an uncommitted transaction. To run a Fisher session inside that
+transaction, use `SessionOptions.ForTransaction`. Fisher 1.29 cannot read events
+in such a session.
 
 For schema changes:
 

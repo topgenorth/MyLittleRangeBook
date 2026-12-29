@@ -6,7 +6,7 @@ namespace MyLittleRangeBook.Tests.Sqlite
 {
     public class ScopedSqliteConnectionTests : SqliteConnectionTestBase
     {
-        [Fact(Skip = "Switching to Fisher, might not be needed.")]
+        [Fact]
         public async Task ScopedConnection_WithoutTransaction_DoesNotHaveTransaction()
         {
             await using ScopedSqliteConnection scoped = await SqliteHelper.GetScopedDatabaseConnectionAsync();
@@ -14,7 +14,7 @@ namespace MyLittleRangeBook.Tests.Sqlite
             Assert.Null(scoped.Transaction);
         }
 
-        [Fact(Skip = "Switching to Fisher, might not be needed.")]
+        [Fact]
         public async Task ScopedConnection_WithTransaction_HasTransaction()
         {
             await using ScopedSqliteConnection scoped =
@@ -22,8 +22,8 @@ namespace MyLittleRangeBook.Tests.Sqlite
             Assert.NotNull(scoped.Transaction);
         }
 
-        [Fact(Skip = "Switching to Fisher, might not be needed.")]
-        public async Task ScopedConnection_WithTransaction_CommitsOnDispose()
+        [Fact]
+        public async Task ScopedConnection_WithTransaction_RollsBackOnDisposeUnlessCommitted()
         {
             string tableName = "TestTable";
             await EnsureDatabaseExistsAsync();
@@ -44,15 +44,15 @@ namespace MyLittleRangeBook.Tests.Sqlite
                 }
             }
 
-            // Verify it was committed
+            // Verify it was rolled back
             {
                 await using var conn = await SqliteHelper.GetScopedDatabaseConnectionAsync();
                 int count = await conn.Connection.ExecuteScalarAsync<int>($"SELECT COUNT(*) FROM {tableName}");
-                Assert.Equal(1, count);
+                Assert.Equal(0, count);
             }
         }
 
-        [Fact(Skip = "Switching to Fisher, might not be needed.")]
+        [Fact]
         public async Task ScopedConnection_WithTransaction_CanBeExplicitlyCommitted()
         {
             string tableName = "TestTableExplicit";

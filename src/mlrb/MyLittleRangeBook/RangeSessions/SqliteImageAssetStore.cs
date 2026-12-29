@@ -1,35 +1,33 @@
-using Dapper;
-using MyLittleRangeBook.Sqlite;
+using Fisher;
 
 namespace MyLittleRangeBook.RangeSessions
 {
     public sealed class SqliteImageAssetStore : IImageAssetStore
     {
-        const string SelectImageSql = "SELECT image_data FROM media_assets WHERE image_id = @ImageId;";
+        const string SelectImageSql = "SELECT image_data FROM media_assets WHERE image_id = ?;";
 
-        readonly ILogger       _logger;
-        readonly ISqliteHelper _sqliteHelper;
+        readonly IDocumentStore _documentStore;
+        readonly ILogger        _logger;
 
-        public SqliteImageAssetStore(ISqliteHelper sqliteHelper, ILogger logger)
+        public SqliteImageAssetStore(IDocumentStore documentStore, ILogger logger)
         {
-            _sqliteHelper = sqliteHelper;
-            _logger       = logger;
+            _documentStore = documentStore;
+            _logger        = logger;
         }
 
         public async Task<Result<byte[]>> GetAsync(Guid imageId, CancellationToken cancellationToken = default)
         {
             try
             {
-                await using ScopedSqliteConnection scope =
-                    await _sqliteHelper.GetScopedDatabaseConnectionAsync(cancellationToken).ConfigureAwait(false);
-                byte[]? imageBytes = await scope.Connection.QuerySingleOrDefaultAsync<byte[]>(
-                    new CommandDefinition(SelectImageSql,
-                                         new { ImageId = imageId.ToString("D") },
-                                         cancellationToken: cancellationToken)).ConfigureAwait(false);
+                await using IQuerySession session = _documentStore.QuerySession();
+                IReadOnlyList<byte[]> images =
+                    await session.AdvancedSql.QueryAsync<byte[]>(SelectImageSql,
+                                                                 cancellationToken,
+                                                                 imageId.ToString("D")).ConfigureAwait(false);
 
-                return imageBytes is null
+                return images.Count == 0
                     ? Result.Fail<byte[]>($"Image asset {imageId} was not found.")
-                    : Result.Ok(imageBytes);
+                    : Result.Ok(images[0]);
             }
             catch (OperationCanceledException)
             {

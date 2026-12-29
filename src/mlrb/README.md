@@ -20,7 +20,7 @@ To re-enable a platform, edit `.github/workflows/build-simplerangelog.yml` at th
 
 The packaging steps for both platforms are still in the workflow, so nothing else needs to change.
 
-### Fix all Dapper.AOT errors by deleting all bin &amp; and obj directories:
+### Fix errors from stale generated code by deleting all bin &amp; and obj directories:
 
 * Powershell &mdash;
   `Get-ChildItem . -include bin,obj -Recurse | ForEach-Object { Remove-Item $_.FullName -Force -Recurse }`

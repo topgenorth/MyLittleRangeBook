@@ -3,6 +3,10 @@ name: add-cli-command
 description: Add or modify a ConsoleAppFramework CLI command for MyLittleRangeBook using async patterns, Spectre.Console output, and DI.
 ---
 
+Read the root [AGENTS.md](../../../../../AGENTS.md) first. It is the canonical guide for
+architecture, persistence, migrations, build and test commands, and code rules.
+If anything here disagrees with it, follow `AGENTS.md`.
+
 # Purpose
 Use this skill when asked to add or modify a CLI command in MyLittleRangeBook.
 

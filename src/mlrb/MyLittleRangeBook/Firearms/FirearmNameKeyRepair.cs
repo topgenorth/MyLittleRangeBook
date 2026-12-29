@@ -1,4 +1,4 @@
-using MyLittleRangeBook.Persistence;
+using Microsoft.Data.Sqlite;
 using MyLittleRangeBook.Sqlite;
 
 namespace MyLittleRangeBook.Firearms
@@ -22,29 +22,26 @@ namespace MyLittleRangeBook.Firearms
     /// </remarks>
     public sealed class FirearmNameKeyRepair : IFirearmNameKeyRepair
     {
-        static readonly DapperCommand CountTables = new(
-            """
-            SELECT COUNT(*) FROM sqlite_master
-            WHERE type = 'table' AND name IN ('fi_doc_firearm', 'fi_natural_key_firearm');
-            """);
+        const string CountTablesSql = """
+                                      SELECT COUNT(*) FROM sqlite_master
+                                      WHERE type = 'table' AND name IN ('fi_doc_firearm', 'fi_natural_key_firearm');
+                                      """;
 
-        static readonly DapperCommand SelectFirearms = new(
-            """
-            SELECT id AS Id, json_extract(data, '$.name') AS Name, json_extract(data, '$.nameKey') AS NameKey
-            FROM fi_doc_firearm;
-            """);
+        const string SelectFirearmsSql = """
+                                         SELECT id, json_extract(data, '$.name'), json_extract(data, '$.nameKey')
+                                         FROM fi_doc_firearm;
+                                         """;
 
-        static readonly DapperCommand SelectNaturalKeys = new(
-            "SELECT stream_id AS StreamId, natural_key_value AS KeyValue FROM fi_natural_key_firearm;");
+        const string SelectNaturalKeysSql = "SELECT stream_id, natural_key_value FROM fi_natural_key_firearm;";
 
-        static readonly DapperCommand UpdateNameKey = new(
-            "UPDATE fi_doc_firearm SET data = json_set(data, '$.nameKey', @NameKey) WHERE id = @Id;");
+        const string UpdateNameKeySql =
+            "UPDATE fi_doc_firearm SET data = json_set(data, '$.nameKey', @NameKey) WHERE id = @Id;";
 
-        static readonly DapperCommand DeleteNaturalKeys = new(
-            "DELETE FROM fi_natural_key_firearm WHERE stream_id = @Id;");
-
-        static readonly DapperCommand InsertNaturalKey = new(
-            "INSERT INTO fi_natural_key_firearm (natural_key_value, stream_id) VALUES (@NameKey, @Id);");
+        const string ReplaceNaturalKeySql = """
+                                            DELETE FROM fi_natural_key_firearm WHERE stream_id = @Id;
+                                            INSERT INTO fi_natural_key_firearm (natural_key_value, stream_id)
+                                            VALUES (@NameKey, @Id);
+                                            """;
 
         readonly ILogger       _logger;
         readonly ISqliteHelper _sqliteHelper;
@@ -65,26 +62,17 @@ namespace MyLittleRangeBook.Firearms
 
             try
             {
-                await using DapperCommandContext context = await DapperCommandContext.NewAsync(
-                    _sqliteHelper, cancellationToken, withTransaction: true).ConfigureAwait(false);
-                try
+                await using ScopedSqliteConnection scope =
+                    await _sqliteHelper.GetScopedDatabaseConnectionAsync(cancellationToken, useTransaction: true)
+                                       .ConfigureAwait(false);
+                int repaired = await RepairAsync(scope.Transaction!, cancellationToken).ConfigureAwait(false);
+                await scope.Transaction!.CommitAsync(cancellationToken).ConfigureAwait(false);
+                if (repaired > 0)
                 {
-                    int repaired = await RepairAsync(context).ConfigureAwait(false);
-                    await context.CommitAsync().ConfigureAwait(false);
-                    if (repaired > 0)
-                    {
-                        _logger.Information("Repaired the name keys of {Count} firearms.", repaired);
-                    }
-
-                    return Result.Ok(repaired);
+                    _logger.Information("Repaired the name keys of {Count} firearms.", repaired);
                 }
-                catch
-                {
-                    // Disposing the context would otherwise commit a partial repair.
-                    context.Rollback();
 
-                    throw;
-                }
+                return Result.Ok(repaired);
             }
             catch (OperationCanceledException)
             {
@@ -98,18 +86,25 @@ namespace MyLittleRangeBook.Firearms
             }
         }
 
-        async Task<int> RepairAsync(DapperCommandContext context)
+        async Task<int> RepairAsync(SqliteTransaction transaction, CancellationToken cancellationToken)
         {
             // Fisher creates its tables on demand, so a new database doesn't have them yet.
-            if (await CountTables.ExecuteScalarAsync<int>(context).ConfigureAwait(false) != 2)
+            await using (SqliteCommand countTables = CreateCommand(transaction, CountTablesSql))
             {
-                return 0;
+                if (await countTables.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not 2L)
+                {
+                    return 0;
+                }
             }
 
-            List<FirearmRow> firearms =
-                (await SelectFirearms.QueryAsync<FirearmRow>(context).ConfigureAwait(false)).ToList();
-            List<NaturalKeyRow> naturalKeys =
-                (await SelectNaturalKeys.QueryAsync<NaturalKeyRow>(context).ConfigureAwait(false)).ToList();
+            List<FirearmRow> firearms = await ReadAsync(
+                transaction, SelectFirearmsSql,
+                reader => new FirearmRow(reader.GetString(0), GetNullableString(reader, 1), GetNullableString(reader, 2)),
+                cancellationToken).ConfigureAwait(false);
+            List<NaturalKeyRow> naturalKeys = await ReadAsync(
+                transaction, SelectNaturalKeysSql,
+                reader => new NaturalKeyRow(reader.GetString(0), reader.GetString(1)),
+                cancellationToken).ConfigureAwait(false);
             ILookup<string, string> keysByStream = naturalKeys.ToLookup(row => row.StreamId, row => row.KeyValue);
             Dictionary<string, string> streamByKey = naturalKeys.ToDictionary(row => row.KeyValue, row => row.StreamId);
 
@@ -137,16 +132,16 @@ namespace MyLittleRangeBook.Firearms
                     continue;
                 }
 
-                DapperCommandContext arguments = context with { Arguments = new { firearm.Id, NameKey = nameKey } };
                 if (!snapshotIsCorrect)
                 {
-                    await UpdateNameKey.ExecuteAsync(arguments).ConfigureAwait(false);
+                    await WriteAsync(transaction, UpdateNameKeySql, firearm.Id, nameKey, cancellationToken)
+                       .ConfigureAwait(false);
                 }
 
                 if (!naturalKeyIsCorrect)
                 {
-                    await DeleteNaturalKeys.ExecuteAsync(arguments).ConfigureAwait(false);
-                    await InsertNaturalKey.ExecuteAsync(arguments).ConfigureAwait(false);
+                    await WriteAsync(transaction, ReplaceNaturalKeySql, firearm.Id, nameKey, cancellationToken)
+                       .ConfigureAwait(false);
                 }
 
                 repaired++;
@@ -155,17 +150,38 @@ namespace MyLittleRangeBook.Firearms
             return repaired;
         }
 
-        sealed class FirearmRow
+        static SqliteCommand CreateCommand(SqliteTransaction transaction, string sql) =>
+            new(sql, transaction.Connection, transaction);
+
+        static async Task<List<T>> ReadAsync<T>(SqliteTransaction         transaction, string sql,
+                                                Func<SqliteDataReader, T> readRow, CancellationToken cancellationToken)
         {
-            public string  Id      { get; set; } = string.Empty;
-            public string? Name    { get; set; }
-            public string? NameKey { get; set; }
+            await using SqliteCommand    command = CreateCommand(transaction, sql);
+            await using SqliteDataReader reader  = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+
+            List<T> rows = [];
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                rows.Add(readRow(reader));
+            }
+
+            return rows;
         }
 
-        sealed class NaturalKeyRow
+        static async Task WriteAsync(SqliteTransaction transaction, string sql, string id, string nameKey,
+                                     CancellationToken cancellationToken)
         {
-            public string StreamId { get; set; } = string.Empty;
-            public string KeyValue { get; set; } = string.Empty;
+            await using SqliteCommand command = CreateCommand(transaction, sql);
+            command.Parameters.AddWithValue("@Id", id);
+            command.Parameters.AddWithValue("@NameKey", nameKey);
+            await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
+
+        static string? GetNullableString(SqliteDataReader reader, int ordinal) =>
+            reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
+
+        sealed record FirearmRow(string Id, string? Name, string? NameKey);
+
+        sealed record NaturalKeyRow(string StreamId, string KeyValue);
     }
 }

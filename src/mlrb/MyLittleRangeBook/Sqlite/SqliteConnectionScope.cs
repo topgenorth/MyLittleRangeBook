@@ -1,5 +1,4 @@
 ﻿using System.Data;
-using Dapper;
 using Microsoft.Data.Sqlite;
 
 namespace MyLittleRangeBook.Sqlite
@@ -8,6 +7,9 @@ namespace MyLittleRangeBook.Sqlite
     ///     Represents a scoped connection to a SQLite database.
     ///     Ensures proper disposal of the SQLite connection and optimizations during disposal.
     /// </summary>
+    /// <remarks>
+    ///     A transaction is rolled back on disposal unless the caller committed it.
+    /// </remarks>
     public sealed class ScopedSqliteConnection : IAsyncDisposable
     {
         SqliteConnection? _connection;
@@ -40,18 +42,9 @@ namespace MyLittleRangeBook.Sqlite
 
             if (_transaction is not null)
             {
-                try
-                {
-                    if (_transaction.Connection is not null)
-                    {
-                        await _transaction.CommitAsync();
-                    }
-                }
-                finally
-                {
-                    await _transaction.DisposeAsync();
-                    _transaction = null;
-                }
+                // Rolls back if the transaction is still open.
+                await _transaction.DisposeAsync();
+                _transaction = null;
             }
 
             SqliteConnection? connection = _connection;
@@ -66,7 +59,9 @@ namespace MyLittleRangeBook.Sqlite
             {
                 if (connection.State == ConnectionState.Open)
                 {
-                    await connection.ExecuteAsync("PRAGMA optimize;");
+                    await using SqliteCommand command = connection.CreateCommand();
+                    command.CommandText = "PRAGMA optimize;";
+                    await command.ExecuteNonQueryAsync();
                 }
             }
             finally

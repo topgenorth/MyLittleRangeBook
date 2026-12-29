@@ -1,7 +1,7 @@
 using Fisher;
 using JasperFx.Events;
+using Microsoft.Data.Sqlite;
 using MyLittleRangeBook.Firearms;
-using MyLittleRangeBook.Persistence;
 
 namespace MyLittleRangeBook.Sqlite
 {
@@ -10,28 +10,20 @@ namespace MyLittleRangeBook.Sqlite
         const int EventPageSize = 500;
 
         const string SelectRoundCountsSql = """
-                                            SELECT firearm_name AS Name, round_count AS RoundCount
+                                            SELECT firearm_name, round_count
                                             FROM firearm_round_counts
                                             ORDER BY firearm_name COLLATE NOCASE;
                                             """;
 
         const string SelectRowsSql = """
-                                     SELECT firearm_name AS Name, round_count AS RoundCount
+                                     SELECT firearm_name, round_count
                                      FROM firearm_round_counts
                                      ORDER BY rowid;
                                      """;
 
-        const string DeleteRowSql = "DELETE FROM firearm_round_counts WHERE firearm_name = @Name;";
+        const string DeleteRowSql = "DELETE FROM firearm_round_counts WHERE firearm_name = ?;";
 
-        const string InsertRowSql = """
-                                    INSERT INTO firearm_round_counts (firearm_name, round_count)
-                                    VALUES (@Name, @RoundCount);
-                                    """;
-
-        static readonly DapperCommand SelectRoundCounts = new(SelectRoundCountsSql);
-        static readonly DapperCommand SelectRows        = new(SelectRowsSql);
-        static readonly DapperCommand DeleteRow         = new(DeleteRowSql);
-        static readonly DapperCommand InsertRow         = new(InsertRowSql);
+        const string InsertRowSql = "INSERT INTO firearm_round_counts (firearm_name, round_count) VALUES (?, ?);";
 
         readonly IDocumentStore _documentStore;
         readonly ILogger        _logger;
@@ -51,12 +43,10 @@ namespace MyLittleRangeBook.Sqlite
         {
             try
             {
-                await using DapperCommandContext context =
-                    await DapperCommandContext.NewAsync(_sqliteHelper, cancellationToken).ConfigureAwait(false);
-                IEnumerable<FirearmRoundCount> roundCounts =
-                    await SelectRoundCounts.QueryAsync<FirearmRoundCount>(context).ConfigureAwait(false);
+                await using IQuerySession session = _documentStore.QuerySession();
 
-                return Result.Ok<IReadOnlyList<FirearmRoundCount>>(roundCounts.ToList());
+                return Result.Ok(await ReadAsync(session, SelectRoundCountsSql, cancellationToken)
+                                    .ConfigureAwait(false));
             }
             catch (Exception ex)
             {
@@ -71,35 +61,25 @@ namespace MyLittleRangeBook.Sqlite
             {
                 // The transaction takes SQLite's write lock up front, so no event can be recorded between reading the
                 // events and storing the counts.
-                await using DapperCommandContext context =
-                    await DapperCommandContext.NewAsync(_sqliteHelper, cancellationToken, withTransaction: true)
-                                              .ConfigureAwait(false);
-                try
-                {
-                    IReadOnlyDictionary<string, int> roundCounts =
-                        await ReplayAsync(cancellationToken).ConfigureAwait(false);
-                    IReadOnlyList<FirearmRoundCountCorrection> corrections =
-                        await StoreAsync(roundCounts, context).ConfigureAwait(false);
-                    await context.CommitAsync().ConfigureAwait(false);
+                await using ScopedSqliteConnection scope =
+                    await _sqliteHelper.GetScopedDatabaseConnectionAsync(cancellationToken, useTransaction: true)
+                                       .ConfigureAwait(false);
+                IReadOnlyDictionary<string, int> roundCounts =
+                    await ReplayAsync(cancellationToken).ConfigureAwait(false);
+                IReadOnlyList<FirearmRoundCountCorrection> corrections =
+                    await StoreAsync(roundCounts, scope.Transaction!, cancellationToken).ConfigureAwait(false);
+                await scope.Transaction!.CommitAsync(cancellationToken).ConfigureAwait(false);
 
-                    _logger.Information("Recalculated the round counts of all firearms; {CorrectionCount} were wrong.",
-                                        corrections.Count);
-                    foreach (FirearmRoundCountCorrection correction in corrections)
-                    {
-                        _logger.Information(
-                            "Corrected the round count of {FirearmName} from {PreviousRoundCount} to {RoundCount}.",
-                            correction.FirearmName, correction.PreviousRoundCount, correction.RoundCount);
-                    }
-
-                    return Result.Ok(corrections);
-                }
-                catch
+                _logger.Information("Recalculated the round counts of all firearms; {CorrectionCount} were wrong.",
+                                    corrections.Count);
+                foreach (FirearmRoundCountCorrection correction in corrections)
                 {
-                    // Disposing the context commits unless it was rolled back. The synchronous overload is used because
-                    // it still rolls back when the cancellation token has been cancelled.
-                    context.Rollback();
-                    throw;
+                    _logger.Information(
+                        "Corrected the round count of {FirearmName} from {PreviousRoundCount} to {RoundCount}.",
+                        correction.FirearmName, correction.PreviousRoundCount, correction.RoundCount);
                 }
+
+                return Result.Ok(corrections);
             }
             catch (OperationCanceledException)
             {
@@ -145,15 +125,19 @@ namespace MyLittleRangeBook.Sqlite
 
         /// <summary>
         ///     Stores the round counts, leaving correct rows alone. Several spellings of one firearm are merged into one row
-        ///     that keeps the oldest spelling, and firearms without a round count lose their row.
+        ///     that keeps the oldest spelling, and firearms without a round count lose their row. The caller commits.
         /// </summary>
         /// <returns>The counts that changed, ordered by firearm name.</returns>
-        static async Task<IReadOnlyList<FirearmRoundCountCorrection>> StoreAsync(
-            IReadOnlyDictionary<string, int> roundCounts, DapperCommandContext context)
+        async Task<IReadOnlyList<FirearmRoundCountCorrection>> StoreAsync(
+            IReadOnlyDictionary<string, int> roundCounts, SqliteTransaction transaction,
+            CancellationToken cancellationToken)
         {
+            await using IDocumentSession session =
+                _documentStore.OpenSession(SessionOptions.ForTransaction(transaction));
+
             // Matched here because SQLite's NOCASE only folds ASCII letters.
             ILookup<string, FirearmRoundCount> storedRows =
-                (await SelectRows.QueryAsync<FirearmRoundCount>(context).ConfigureAwait(false))
+                (await ReadAsync(session, SelectRowsSql, cancellationToken).ConfigureAwait(false))
                .ToLookup(row => row.Name.Trim(), StringComparer.OrdinalIgnoreCase);
             IEnumerable<string> firearmNames = storedRows.Select(rows => rows.Key)
                                                          .Union(roundCounts.Keys, StringComparer.OrdinalIgnoreCase)
@@ -172,14 +156,12 @@ namespace MyLittleRangeBook.Sqlite
 
                 foreach (FirearmRoundCount row in rows)
                 {
-                    await DeleteRow.ExecuteAsync(context with { Arguments = new { row.Name } }).ConfigureAwait(false);
+                    session.QueueSqlCommand(DeleteRowSql, row.Name);
                 }
 
                 if (hasRoundCount)
                 {
-                    await InsertRow.ExecuteAsync(
-                                        context with { Arguments = new { Name = firearmName, RoundCount = roundCount } })
-                                   .ConfigureAwait(false);
+                    session.QueueSqlCommand(InsertRowSql, firearmName, roundCount);
                 }
 
                 if (previousRoundCount != roundCount)
@@ -188,7 +170,15 @@ namespace MyLittleRangeBook.Sqlite
                 }
             }
 
+            await session.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
             return corrections;
         }
+
+        static async Task<IReadOnlyList<FirearmRoundCount>> ReadAsync(IQuerySession     session, string sql,
+                                                                      CancellationToken cancellationToken) =>
+            (await session.AdvancedSql.QueryAsync<string, int>(sql, cancellationToken).ConfigureAwait(false))
+           .Select(row => new FirearmRoundCount { Name = row.Item1, RoundCount = row.Item2 })
+           .ToList();
     }
 }

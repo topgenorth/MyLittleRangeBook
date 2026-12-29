@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using Dapper;
 using DbUp;
 using DbUp.Builder;
 using DbUp.Engine;
@@ -163,24 +162,31 @@ namespace MyLittleRangeBook.Sqlite
         {
             ArgumentNullException.ThrowIfNull(connection);
 
-            await connection.ExecuteAsync("PRAGMA optimize;");
+            await ExecuteAsync(connection, "PRAGMA optimize;");
         }
 
         public async Task<IReadOnlyList<string>> IntegrityCheckAsync(SqliteConnection connection)
         {
             ArgumentNullException.ThrowIfNull(connection);
 
-            IEnumerable<string> rows = await connection.QueryAsync<string>("PRAGMA integrity_check;");
+            await using SqliteCommand command = connection.CreateCommand();
+            command.CommandText = "PRAGMA integrity_check;";
+            await using SqliteDataReader reader = await command.ExecuteReaderAsync();
 
-            return rows.AsList();
+            List<string> rows = [];
+            while (await reader.ReadAsync())
+            {
+                rows.Add(reader.GetString(0));
+            }
+
+            return rows;
         }
 
         public async Task CheckpointWalAsync(SqliteConnection connection, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(connection);
 
-            await connection.ExecuteAsync(new CommandDefinition("PRAGMA wal_checkpoint(TRUNCATE);",
-                cancellationToken: cancellationToken));
+            await ExecuteAsync(connection, "PRAGMA wal_checkpoint(TRUNCATE);", cancellationToken);
         }
 
         public async Task VacuumAync(SqliteConnection connection, CancellationToken cancellationToken = default)
@@ -340,10 +346,18 @@ namespace MyLittleRangeBook.Sqlite
 
         static async Task InitializeConnectionAsync(SqliteConnection connection)
         {
-            await connection.ExecuteAsync("PRAGMA journal_mode = WAL;");
-            await connection.ExecuteAsync("PRAGMA synchronous = NORMAL;");
-            await connection.ExecuteAsync("PRAGMA busy_timeout = 5000;");
-            await connection.ExecuteAsync("PRAGMA optimize = 0x10002;");
+            await ExecuteAsync(connection, "PRAGMA journal_mode = WAL;");
+            await ExecuteAsync(connection, "PRAGMA synchronous = NORMAL;");
+            await ExecuteAsync(connection, "PRAGMA busy_timeout = 5000;");
+            await ExecuteAsync(connection, "PRAGMA optimize = 0x10002;");
+        }
+
+        static async Task ExecuteAsync(SqliteConnection  connection, string sql,
+                                       CancellationToken cancellationToken = default)
+        {
+            await using SqliteCommand command = connection.CreateCommand();
+            command.CommandText = sql;
+            await command.ExecuteNonQueryAsync(cancellationToken);
         }
     }
 }
