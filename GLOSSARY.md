@@ -1,6 +1,6 @@
 # MyLittleRangeBook
 
-This glossary defines the language used to describe range-session records and how they are entered.
+This glossary defines the language used to describe range-session records, firearms, and reloading recipes.
 
 ## Range Sessions
 
@@ -31,6 +31,52 @@ The total rounds recorded for a firearm, from its range sessions and round-count
 
 **Round-count adjustment**:
 A signed correction to a firearm's round count that is not a range session.
+
+## Reloading
+
+**Recipe**:
+The components and measurements used to assemble ammunition for one cartridge. Its cartridge never changes.
+_Avoid_: Load, load data
+
+**Revision**:
+A numbered state of a recipe, produced by changing its charge weight, case, or measurements. It belongs to the same recipe as the revisions before it.
+_Avoid_: Edit, modification, child recipe, version
+
+**Variant**:
+A separate recipe forked from another by changing the projectile, powder, or primer to a different product.
+_Avoid_: Fork, copy, child recipe
+
+**Correction**:
+A fix to a value that was recorded wrongly in a recipe's current revision. The load itself did not change, so it produces neither a revision nor a variant.
+_Avoid_: Edit, revision
+
+**Component product**:
+A specific projectile, powder, or primer, identified by its make and model or type. A projectile's weight is part of its identity; its measured length is not.
+
+**Firearm link**:
+A record that a recipe is used in a firearm chambered in the same cartridge. It applies to the whole recipe, not to one revision.
+_Avoid_: Association, assignment
+
+**Mismatched link**:
+A firearm link whose firearm is no longer chambered in the recipe's cartridge.
+
+**Charge weight**:
+The amount of powder in one round. Changing it produces a revision, not a variant.
+_Avoid_: Powder weight, load
+
+**Archived recipe**:
+A recipe that is no longer in use. It stays in the records, cannot be changed until it is restored, and can still be the origin of a variant.
+_Avoid_: Deleted, retired, inactive
+
+**COAL**:
+Cartridge overall length: the length of a loaded round from the case head to the projectile tip.
+_Avoid_: OAL, COL
+
+**CBTO**:
+Cartridge base to ogive: the length of a loaded round from the case head to a reference diameter on the projectile's ogive.
+
+**Case capacity**:
+The internal volume of a case, expressed as a weight of water or as a volume.
 
 ## Identity
 
