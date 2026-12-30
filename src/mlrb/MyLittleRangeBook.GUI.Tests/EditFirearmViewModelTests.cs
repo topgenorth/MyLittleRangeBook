@@ -5,6 +5,7 @@ using Fisher;
 using MyLittleRangeBook.Cartridges;
 using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.GUI;
+using MyLittleRangeBook.GUI.Helper;
 using MyLittleRangeBook.ImageAssets;
 using MyLittleRangeBook.Models;
 using NSubstitute;

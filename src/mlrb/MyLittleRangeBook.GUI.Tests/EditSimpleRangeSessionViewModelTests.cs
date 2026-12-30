@@ -4,6 +4,7 @@ using Fisher;
 using FluentResults;
 using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.GUI;
+using MyLittleRangeBook.GUI.Helper;
 using MyLittleRangeBook.ImageAssets;
 using MyLittleRangeBook.RangeSessions;
 using NSubstitute;
