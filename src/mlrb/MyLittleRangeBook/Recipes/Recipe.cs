@@ -1,180 +1,128 @@
-﻿using System.Text.Json.Serialization;
+using System.Text.Json.Serialization;
+using JasperFx;
 using MyLittleRangeBook.Models;
 
 namespace MyLittleRangeBook.Recipes
 {
     /// <summary>
-    ///     Represents a reloading recipe that combines various components required for creating
-    ///     ammunition. This includes details about the cartridge, projectile, powder, case, and
-    ///     measurements such as COAL (Cartridge Overall Length) and CBTO (Cartridge Base To Ogive),
-    ///     as well as metadata and additional comments.
+    ///     The components and measurements used to assemble ammunition for one cartridge, with every revision of them.
     /// </summary>
-    public class Recipe
+    public class Recipe : IRevisioned
     {
-        public Recipe()
-        {
-            MlrbId id = new();
-            Id            = id;
-            CorrelationId = id.ToGuid();
-            Headers       = string.Empty;
-            CausationId   = id.ToGuid();
-        }
-
-        public required MlrbId Id          { get; set; }
-        public required Guid CorrelationId { get; set; }
-        public required Guid CausationId   { get; set; }
-
-        public required string Headers { get; set; }
+        [Identity]
+        public MlrbId Id { get; set; } = MlrbId.Empty;
 
         /// <summary>
-        ///     The name of the cartridge this recipe is for.
+        ///     The version of the event stream. Unlike <see cref="RecipeRevision.Number" />, every event increases it.
         /// </summary>
-        [JsonPropertyName("cartridge")]
-        public required CartridgeValues Cartridge { get; set; }
+        public int Version { get; set; }
 
         /// <summary>
-        ///     Specifies the projectile used in the recipe, including information such as
-        ///     manufacturer, type, weight, and measurement units.
+        ///     The name, trimmed, with the casing it was entered with.
         /// </summary>
-        [JsonPropertyName("projectile")]
-        public required ProjecticleValues Projectile { get; set; }
+        public string Name { get; set; } = string.Empty;
 
         /// <summary>
-        ///     Represents the powder used in the recipe, including its manufacturer, type, weight, units, and a unique value
-        ///     identifier.
+        ///     The cartridge catalog entry that this recipe is for. It never changes.
         /// </summary>
-        [JsonPropertyName("powder")]
-        public required PowderValues Powder { get; set; }
+        public MlrbId CartridgeId { get; set; } = MlrbId.Empty;
 
         /// <summary>
-        ///     Represents the coal used in the recipe.
+        ///     What makes a recipe's name unique within its cartridge. Archived recipes keep their name reserved.
         /// </summary>
-        [JsonPropertyName("coal")]
-        public required CoalValues COAL { get; set; }
+        public string NameKey => CreateNameKey(CartridgeId, Name);
+
+        public bool IsArchived { get; set; }
 
         /// <summary>
-        ///     Represents the cbto used in the recipe.
+        ///     Every revision, oldest first.
         /// </summary>
-        [JsonPropertyName("cbto")]
-        public required CbtoValues CBTO { get; set; }
+        public List<RecipeRevision> Revisions { get; set; } = [];
 
-        /// <summary>
-        ///     Represents the case used in the recipe.
-        /// </summary>
-        [JsonPropertyName("case")]
-        public required CaseValues Case { get; set; }
-
-        /// <summary>
-        ///     Represents comments about the recipe.
-        /// </summary>
-        [JsonPropertyName("comments")]
-        public required string Comments { get; set; }
-
-        /// <summary>
-        ///     Represents metadata about the recipe.
-        /// </summary>
-        [JsonPropertyName("metadata")]
-        public required MetadataValues Metadata { get; set; }
-
-        /// <summary>
-        ///     The time this document was created.
-        /// </summary>
+        public List<Note> Notes { get; set; } = [];
         public DateTimeOffset Created { get; set; }
-
-        /// <summary>
-        ///     The time this document was last modified.
-        /// </summary>
         public DateTimeOffset Modified { get; set; }
+        public Guid CorrelationId { get; set; } = Guid.Empty;
+        public Guid CausationId { get; set; } = Guid.Empty;
 
-        /// <summary>
-        ///     Represents a cartridge used in a reloading recipe. A cartridge typically includes
-        ///     information about the specific type or name of the ammunition cartridge.
-        /// </summary>
-        public class CartridgeValues
+        [JsonIgnore]
+        public RecipeRevision CurrentRevision => Revisions[^1];
+
+        public static string CreateNameKey(MlrbId cartridgeId, string name) =>
+            $"{cartridgeId}/{name.Trim().ToLowerInvariant()}";
+
+        public void Apply(RecipeCreated e)
         {
-            [JsonPropertyName("name")]       public required string Name      { get; set; }
-            [JsonPropertyName("catalog_id")] public MlrbId? CatalogId { get; set; }
+            Name        = e.Name;
+            CartridgeId = e.CartridgeId;
+            Created     = e.OccurredUtc;
+            Revisions   = [new RecipeRevision(1, e.Values, null, e.OccurredUtc)];
+            ApplyMetadata(e.CorrelationId, e.CausationId, e.OccurredUtc);
         }
 
-        /// <summary>
-        ///     Represents the properties of a projectile used in a reloading recipe. This encompasses
-        ///     details about the projectile's manufacturer, type, weight, and units of measurement.
-        /// </summary>
-        public class ProjecticleValues
+        public void Apply(RecipeRevised e)
         {
-            [JsonPropertyName("manufacturer")] public required string  Manufacturer { get; set; }
-            [JsonPropertyName("type")]         public required string  Type         { get; set; }
-            [JsonPropertyName("weight")]       public required decimal Weight       { get; set; }
-            [JsonPropertyName("units")]        public required string  Units        { get; set; }
+            Revisions.Add(new RecipeRevision(CurrentRevision.Number + 1,
+                                             CurrentRevision.Values with { Details = e.Details },
+                                             e.Reason,
+                                             e.OccurredUtc));
+            ApplyMetadata(e.CorrelationId, e.CausationId, e.OccurredUtc);
         }
 
-        /// <summary>
-        ///     Represents details about the powder used in a reloading recipe, including
-        ///     information about the manufacturer, type, weight, and units. Additionally,
-        ///     this includes a unique value to identify or categorize the powder.
-        /// </summary>
-        public class PowderValues
+        public void Apply(RecipeCorrected e)
         {
-            [JsonPropertyName("manufacturer")] public required string  Manufacturer { get; set; }
-            [JsonPropertyName("type")]         public required string  Type         { get; set; }
-            [JsonPropertyName("weight")]       public required decimal Weight       { get; set; }
-            [JsonPropertyName("units")]        public required string  Units        { get; set; }
-            /// <summary>
-            /// The value of the UniqueTek powder bar measure for the Dillon powder dispenser.
-            /// </summary>
-            [JsonPropertyName("uniquetek_value")] public required int UniqueTekValue { get; set; }
+            Revisions[^1] = CurrentRevision with { Values = e.Values, CorrectedUtc = e.OccurredUtc };
+            ApplyMetadata(e.CorrelationId, e.CausationId, e.OccurredUtc);
         }
 
-        /// <summary>
-        ///     Represents the Cartridge Overall Length (COAL) values, which include the measurement of
-        ///     the total length of a loaded cartridge and the unit of measurement. This is a critical
-        ///     specification in ammunition reloading to ensure proper fit and functionality.
-        /// </summary>
-        public class CoalValues
+        public void Apply(RecipeRenamed e)
         {
-            [JsonPropertyName("value")] public required decimal Value { get; set; }
-            [JsonPropertyName("unit")]  public required string  Unit  { get; set; }
+            Name = e.Name;
+            ApplyMetadata(e.CorrelationId, e.CausationId, e.OccurredUtc);
         }
 
-        /// <summary>
-        ///     Represents the Case Base Diameter (CBD) values, which include the measurement of
-        ///     the diameter of the case base and the unit of measurement. This is a critical
-        ///     specification in ammunition reloading to ensure proper fit and functionality.
-        /// </summary>
-        public class CbtoValues
+        public void Apply(RecipeNoteAdded e)
         {
-            [JsonPropertyName("value")] public required decimal Value { get; set; }
-            [JsonPropertyName("unit")]  public required string  Unit  { get; set; }
+            Notes.Add(new Note
+            {
+                Content     = e.Text,
+                NoteType    = "recipe",
+                CreatedUtc  = e.OccurredUtc,
+                ModifiedUtc = e.OccurredUtc
+            });
+            ApplyMetadata(e.CorrelationId, e.CausationId, e.OccurredUtc);
         }
 
-        /// <summary>
-        ///     Represents the properties and specifications of a cartridge case used in a reloading recipe.
-        ///     Includes details such as the trim length, units of measurement, manufacturer, and primer type.
-        /// </summary>
-        public class CaseValues
+        public void Apply(RecipeArchived e)
         {
-            [JsonPropertyName("trim_length")] public required decimal TrimLength { get; set; }
-
-            [JsonPropertyName("trim_length_units")]
-            public required string TrimLengthUnits { get; set; }
-
-            [JsonPropertyName("manufacturer")] public required string Manufacturer { get; set; }
-
-            [JsonPropertyName("primer")] public required string Primer { get; set; }
+            IsArchived = true;
+            ApplyMetadata(e.CorrelationId, e.CausationId, e.OccurredUtc);
         }
 
-        /// <summary>
-        ///     Encapsulates additional metadata related to a recipe, including details about the original
-        ///     input string, the processing model used, and the time it took to process the request in seconds.
-        /// </summary>
-        public class MetadataValues
+        public void Apply(RecipeRestored e)
         {
-            [JsonPropertyName("original_string")] public required string OriginalString { get; set; }
+            IsArchived = false;
+            ApplyMetadata(e.CorrelationId, e.CausationId, e.OccurredUtc);
+        }
 
-            [JsonPropertyName("model")] public required string Model { get; set; }
-
-            [JsonPropertyName("request_time_seconds")]
-            public required double RequestTimeSeconds { get; set; }
+        void ApplyMetadata(Guid correlationId, Guid causationId, DateTimeOffset occurredUtc)
+        {
+            CorrelationId = correlationId;
+            CausationId   = causationId;
+            Modified      = occurredUtc;
         }
     }
+
+    /// <summary>
+    ///     A numbered state of a recipe.
+    /// </summary>
+    /// <param name="Number">Starts at 1, and only goes up.</param>
+    /// <param name="Reason">Why the load was changed, if the user said.</param>
+    /// <param name="CorrectedUtc">When the values were last corrected, if they were.</param>
+    public sealed record RecipeRevision(
+        int             Number,
+        RecipeValues    Values,
+        string?         Reason,
+        DateTimeOffset  CreatedUtc,
+        DateTimeOffset? CorrectedUtc = null);
 }

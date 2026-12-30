@@ -284,24 +284,4 @@ namespace MyLittleRangeBook
         int                           RoundsFired,
         string?                       AmmoDescription,
         DateTimeOffset                OccurredUtc);
-
-
-    /// <summary>
-    ///     Represents a new reloading recipe created for a specific cartridge.
-    /// </summary>
-    /// <param name="Id">The unique identifier for the reloading recipe.</param>
-    /// <param name="FirearmName">The name of the firearm for which the reloading recipe is created.</param>
-    /// <param name="CartridgeName">
-    ///     The name of the cartridge associated with the recipe. It should be the SAAMI name if
-    ///     possible.
-    /// </param>
-    /// <param name="AmmoDescription">A description of the ammunition for the reloading recipe.</param>
-    /// <param name="OccurredUtc">The date and time when the reloading recipe was created, in UTC.</param>
-    public record struct NewReloadingRecipeForFirearm(
-        Guid           Id,
-        string         FirearmName,
-        string         CartridgeName,
-        string         AmmoDescription,
-        DateTimeOffset OccurredUtc
-    );
 }
