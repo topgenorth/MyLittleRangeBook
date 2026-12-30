@@ -13,6 +13,7 @@ using Fisher;
 using Fisher.Linq;
 using FluentResults;
 using MyLittleRangeBook.Firearms;
+using MyLittleRangeBook.GUI.Helper;
 using MyLittleRangeBook.ImageAssets;
 using MyLittleRangeBook.IO;
 using MyLittleRangeBook.RangeSessions;
@@ -238,12 +239,18 @@ namespace MyLittleRangeBook.GUI
         {
             IEnumerable<IStorageFile>? files = await this.OpenFileDialogAsync(
                 "Select an image",
-                [new FilePickerFileType("Images") { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.bmp", "*.gif"] }]);
+                [FileHelper.ImageFileType]);
             if (files is null)
             {
                 return;
             }
 
+            await AddImageFilesAsync(files, cancellationToken);
+        }
+
+        internal async Task AddImageFilesAsync(IEnumerable<IStorageFile> files,
+                                               CancellationToken cancellationToken = default)
+        {
             foreach (IStorageFile file in files)
             {
                 try

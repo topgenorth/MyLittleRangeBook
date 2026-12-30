@@ -1,3 +1,5 @@
+using Avalonia.Headless.XUnit;
+using Avalonia.Platform.Storage;
 using FluentResults;
 using Fisher;
 using MyLittleRangeBook.Cartridges;
@@ -118,6 +120,51 @@ namespace MyLittleRangeBook.GUI.Tests
             await dialogs.Received(1).ShowOverlayDialogAsync<DialogResult>(
                 Arg.Any<string>(), "Database is locked.", Arg.Any<DialogCommand[]>());
             dialogs.DidNotReceive().ReturnResultFromOverlayDialog(Arg.Any<object?>());
+        }
+
+        [AvaloniaFact]
+        public async Task AddImageFiles_AddsWebpImageWithImageWebpMediaType()
+        {
+            byte[] bytes = Convert.FromBase64String(
+                "UklGRjwAAABXRUJQVlA4IDAAAADQAQCdASoCAAIAAUAmJaACdLoB+AADsAD+8ut//NgVzXPv9//S4P0uD9Lg/9KQAAA=");
+            Guid imageId = Guid.CreateVersion7();
+            ICartridgeCatalogService catalog = Substitute.For<ICartridgeCatalogService>();
+            catalog.GetAllAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
+                .Returns(Result.Ok<IReadOnlyList<CartridgeCatalogItem>>([]));
+            IFirearmEventWriter writer = Substitute.For<IFirearmEventWriter>();
+            writer.AddImageAsync(Arg.Any<Guid>(), "target.webp", "image/webp", Arg.Any<byte[]>(),
+                                 Arg.Any<CancellationToken>())
+                .Returns(Result.Ok(new FirearmImageAddedToFirearm("Rifle", imageId, Guid.CreateVersion7(),
+                    Guid.CreateVersion7(), "target.webp", "image/webp", bytes.Length, "hash",
+                    DateTimeOffset.UtcNow)));
+            EditFirearmViewModel viewModel = new(
+                new FirearmViewModel(new Firearm { Id = Guid.CreateVersion7(), Name = "Rifle" }, 0),
+                _ => Substitute.For<IDialogService>(),
+                Substitute.For<IDocumentSession>(),
+                Substitute.For<IImageAssetStore>(),
+                writer,
+                catalog,
+                Substitute.For<ILogger>());
+            await viewModel.InitialLoadTask;
+
+            IStorageFile file = Substitute.For<IStorageFile>();
+            file.Name.Returns("target.webp");
+            file.OpenReadAsync().Returns(Task.FromResult<Stream>(new MemoryStream(bytes)));
+
+            await viewModel.AddImageFilesAsync([file]);
+
+            await writer.Received(1).AddImageAsync(viewModel.Item.Id, "target.webp", "image/webp",
+                Arg.Any<byte[]>(), Arg.Any<CancellationToken>());
+            FirearmImageViewModel image = Assert.Single(viewModel.Images);
+            Assert.Equal("target.webp", image.OriginalFileName);
+            Assert.Equal("image/webp", image.MediaType);
+        }
+
+        [Fact]
+        public void ImagePicker_OffersWebpFiles()
+        {
+            Assert.Contains("*.webp", FileHelper.ImageFileType.Patterns!);
+            Assert.Contains("image/webp", FileHelper.ImageFileType.MimeTypes!);
         }
 
         static async Task<(EditFirearmViewModel, IFirearmEventWriter, IDialogService)> CreateForExistingAsync(
