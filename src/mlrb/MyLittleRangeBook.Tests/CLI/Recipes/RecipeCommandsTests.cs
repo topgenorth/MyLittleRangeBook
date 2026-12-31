@@ -181,6 +181,19 @@ namespace MyLittleRangeBook.Tests.CLI.Recipes
         }
 
         [Fact]
+        public async Task Linking_by_id_links_that_firearm_even_if_another_is_named_after_the_id()
+        {
+            Recipe recipe = await _database.CreateAsync();
+            Guid   a      = await _database.CreateFirearmAsync("A");
+            await _database.CreateFirearmAsync(a.ToString());
+
+            await RunAsync(commands => commands.LinkFirearm(recipe.Id.ToString(), a.ToString(),
+                                                            cancellationToken: CancellationToken));
+
+            (await _database.LoadAsync(recipe.Id)).FirearmIds.ShouldBe([a]);
+        }
+
+        [Fact]
         public async Task A_refused_firearm_link_is_shown_and_returned()
         {
             string id = (await _database.CreateAsync()).Id.ToString();

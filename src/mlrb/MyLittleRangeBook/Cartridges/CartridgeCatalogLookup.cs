@@ -12,7 +12,9 @@ namespace MyLittleRangeBook.Cartridges
         ///     name is ambiguous.
         /// </summary>
         /// <param name="catalogService">The catalog to search.</param>
-        /// <param name="cartridge">The name, alias, or ID, ignoring case and surrounding whitespace.</param>
+        /// <param name="cartridge">
+        ///     The ID, name, or alias, ignoring case and surrounding whitespace. An ID wins over another cartridge's name.
+        /// </param>
         /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
         public static async Task<Result<CartridgeCatalogItem>> FindCartridgeAsync(
             this ICartridgeCatalogService catalogService,
@@ -32,16 +34,18 @@ namespace MyLittleRangeBook.Cartridges
                 return catalog.ToResult();
             }
 
+            if (MlrbId.TryParse(text, null, out MlrbId cartridgeId) &&
+                catalog.Value.FirstOrDefault(item => item.Id == cartridgeId) is { } itemWithId)
+            {
+                return itemWithId;
+            }
+
             string name = CartridgeCatalogService.NormalizeName(text);
             CartridgeCatalogItem[] matches = catalog.Value
                                                     .Where(item => item.SearchNames().Any(
                                                                searchName => CartridgeCatalogService
                                                                                 .NormalizeName(searchName) == name))
                                                     .ToArray();
-            if (matches.Length == 0 && MlrbId.TryParse(text, null, out MlrbId cartridgeId))
-            {
-                matches = catalog.Value.Where(item => item.Id == cartridgeId).ToArray();
-            }
 
             return matches.Length switch
             {

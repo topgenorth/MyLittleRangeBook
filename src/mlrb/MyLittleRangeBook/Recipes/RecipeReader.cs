@@ -53,7 +53,7 @@ namespace MyLittleRangeBook.Recipes
                                                                        CancellationToken cancellationToken = default);
 
         /// <summary>
-        ///     Finds one firearm, active or not, by its name or ID.
+        ///     Finds one firearm, active or not, by its ID or name. An ID wins over another firearm's name.
         /// </summary>
         Task<Result<Firearm>> FindFirearmAsync(string? firearm, CancellationToken cancellationToken = default);
 
@@ -243,15 +243,17 @@ namespace MyLittleRangeBook.Recipes
             string text = firearm.Trim();
             try
             {
-                string nameKey = Firearm.NormalizeName(text);
-                IReadOnlyList<Firearm> matches = await _session.Query<Firearm>()
-                                                               .Where(candidate => candidate.NameKey == nameKey)
-                                                               .ToListAsync(cancellationToken)
-                                                               .ConfigureAwait(false);
-                Firearm? found = matches.FirstOrDefault();
-                if (found is null && Guid.TryParse(text, out Guid firearmId))
+                Firearm? found = Guid.TryParse(text, out Guid firearmId)
+                    ? await _session.LoadAsync<Firearm>(firearmId, cancellationToken).ConfigureAwait(false)
+                    : null;
+                if (found is null)
                 {
-                    found = await _session.LoadAsync<Firearm>(firearmId, cancellationToken).ConfigureAwait(false);
+                    string nameKey = Firearm.NormalizeName(text);
+                    IReadOnlyList<Firearm> matches = await _session.Query<Firearm>()
+                                                                   .Where(candidate => candidate.NameKey == nameKey)
+                                                                   .ToListAsync(cancellationToken)
+                                                                   .ConfigureAwait(false);
+                    found = matches.FirstOrDefault();
                 }
 
                 return found is null ? Result.Fail<Firearm>($"Firearm '{text}' was not found.") : found;
