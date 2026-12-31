@@ -25,58 +25,37 @@ namespace MyLittleRangeBook.Recipes
             _logger                  = logger;
         }
 
-        public async Task<Result<MlrbId>> CreateAsync(string?           name,
-                                                      MlrbId            cartridgeId,
-                                                      RecipeValues      values,
-                                                      string?           note              = null,
-                                                      CancellationToken cancellationToken = default)
+        public Task<Result<MlrbId>> CreateAsync(string?           name,
+                                                MlrbId            cartridgeId,
+                                                RecipeValues      values,
+                                                string?           note              = null,
+                                                CancellationToken cancellationToken = default)
         {
             RecipeValues normalized = values.Normalize();
-            Result validation = Result.Merge(ValidateName(name), RecipeValidator.Validate(normalized));
-            if (validation.IsFailed)
-            {
-                return validation;
-            }
+            return StartAsync(name, normalized, note,
+                              _ => Task.FromResult(Result.Ok(cartridgeId)),
+                              (trimmedName, _, commandId, occurredUtc) =>
+                                  new RecipeCreated(trimmedName, cartridgeId, normalized, commandId, commandId,
+                                                    occurredUtc),
+                              cancellationToken);
+        }
 
-            try
-            {
-                Result cartridge = await ValidateCartridgeAsync(cartridgeId, cancellationToken).ConfigureAwait(false);
-                if (cartridge.IsFailed)
-                {
-                    return cartridge;
-                }
-
-                string trimmedName = name!.Trim();
-                MlrbId recipeId    = new();
-                Result uniqueName = await ValidateNameIsFreeAsync(recipeId, cartridgeId, trimmedName, cancellationToken)
-                                       .ConfigureAwait(false);
-                if (uniqueName.IsFailed)
-                {
-                    return uniqueName;
-                }
-
-                Guid           commandId   = Guid.CreateVersion7();
-                DateTimeOffset occurredUtc = DateTimeOffset.UtcNow;
-                List<object> events =
-                    [new RecipeCreated(trimmedName, cartridgeId, normalized, commandId, commandId, occurredUtc)];
-                if (!string.IsNullOrWhiteSpace(note))
-                {
-                    events.Add(new RecipeNoteAdded(note.Trim(), commandId, commandId, occurredUtc));
-                }
-
-                _session.Events.StartStream<Recipe>(recipeId.ToGuid(), events.ToArray());
-                await _session.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-                return recipeId;
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (Exception exception)
-            {
-                _logger.Error(exception, "Failed to create recipe {RecipeName}.", name);
-                return Result.Fail<MlrbId>(exception.ToError());
-            }
+        public Task<Result<MlrbId>> CreateVariantAsync(MlrbId            parentId,
+                                                       int               expectedParentVersion,
+                                                       int               parentRevisionNumber,
+                                                       string?           name,
+                                                       RecipeValues      values,
+                                                       string?           note              = null,
+                                                       CancellationToken cancellationToken = default)
+        {
+            RecipeValues normalized = values.Normalize();
+            return StartAsync(name, normalized, note,
+                              token => ValidateParentAsync(parentId, expectedParentVersion, parentRevisionNumber,
+                                                           normalized.Components, token),
+                              (trimmedName, cartridgeId, commandId, occurredUtc) =>
+                                  new RecipeVariantCreated(trimmedName, cartridgeId, parentId, parentRevisionNumber,
+                                                           normalized, commandId, commandId, occurredUtc),
+                              cancellationToken);
         }
 
         public Task<Result<RecipeChange>> ReviseAsync(MlrbId            recipeId,
@@ -182,6 +161,105 @@ namespace MyLittleRangeBook.Recipes
                                 ? Record(new RecipeRestored(commandId, commandId, occurredUtc))
                                 : NothingToRecord(),
                         cancellationToken, true);
+
+        /// <summary>
+        ///     Starts a recipe's stream with the event that <paramref name="createEvent" /> returns.
+        /// </summary>
+        async Task<Result<MlrbId>> StartAsync(string?                                            name,
+                                              RecipeValues                                       values,
+                                              string?                                            note,
+                                              Func<CancellationToken, Task<Result<MlrbId>>>      findCartridgeId,
+                                              Func<string, MlrbId, Guid, DateTimeOffset, object> createEvent,
+                                              CancellationToken                                  cancellationToken)
+        {
+            Result validation = Result.Merge(ValidateName(name), RecipeValidator.Validate(values));
+            if (validation.IsFailed)
+            {
+                return validation;
+            }
+
+            try
+            {
+                Result<MlrbId> cartridgeId = await findCartridgeId(cancellationToken).ConfigureAwait(false);
+                if (cartridgeId.IsFailed)
+                {
+                    return cartridgeId;
+                }
+
+                Result cartridge = await ValidateCartridgeAsync(cartridgeId.Value, cancellationToken)
+                                      .ConfigureAwait(false);
+                if (cartridge.IsFailed)
+                {
+                    return cartridge;
+                }
+
+                string trimmedName = name!.Trim();
+                MlrbId recipeId    = new();
+                Result uniqueName = await ValidateNameIsFreeAsync(recipeId, cartridgeId.Value, trimmedName,
+                                                                  cancellationToken).ConfigureAwait(false);
+                if (uniqueName.IsFailed)
+                {
+                    return uniqueName;
+                }
+
+                Guid           commandId   = Guid.CreateVersion7();
+                DateTimeOffset occurredUtc = DateTimeOffset.UtcNow;
+                List<object>   events      = [createEvent(trimmedName, cartridgeId.Value, commandId, occurredUtc)];
+                if (!string.IsNullOrWhiteSpace(note))
+                {
+                    events.Add(new RecipeNoteAdded(note.Trim(), commandId, commandId, occurredUtc));
+                }
+
+                _session.Events.StartStream<Recipe>(recipeId.ToGuid(), events.ToArray());
+                await _session.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                return recipeId;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                _logger.Error(exception, "Failed to create recipe {RecipeName}.", name);
+                return Result.Fail<MlrbId>(exception.ToError());
+            }
+        }
+
+        /// <summary>
+        ///     Returns the parent's cartridge if a variant with these components can be created from the revision.
+        /// </summary>
+        async Task<Result<MlrbId>> ValidateParentAsync(MlrbId            parentId,
+                                                       int               expectedVersion,
+                                                       int               revisionNumber,
+                                                       RecipeComponents  components,
+                                                       CancellationToken cancellationToken)
+        {
+            IReadOnlyList<Recipe> parents = await _session.Query<Recipe>()
+                                                          .Where(recipe => recipe.Id == parentId)
+                                                          .ToListAsync(cancellationToken)
+                                                          .ConfigureAwait(false);
+            if (parents.Count == 0)
+            {
+                return Result.Fail<MlrbId>($"Recipe {parentId} was not found.");
+            }
+
+            Recipe parent = parents[0];
+            if (parent.Version != expectedVersion)
+            {
+                return Result.Fail<MlrbId>(StaleMessage);
+            }
+
+            Result<RecipeRevision> revision = parent.FindRevision(revisionNumber);
+            if (revision.IsFailed)
+            {
+                return revision.ToResult();
+            }
+
+            return components.IsSameAs(revision.Value.Values.Components)
+                ? Result.Fail<MlrbId>($"A variant needs a different projectile, powder, or primer than revision " +
+                                      $"{revisionNumber} of '{parent.Name}'. To change anything else, revise the recipe.")
+                : parent.CartridgeId;
+        }
 
         /// <summary>
         ///     Appends the event that <paramref name="decide" /> returns, or nothing if it returns null.

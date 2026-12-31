@@ -112,6 +112,33 @@ namespace MyLittleRangeBook.Recipes
                 : new RecipeValues(components, details);
         }
 
+        /// <summary>
+        ///     Describes the charge weight, COAL, and CBTO that a variant copied from its parent. These affect how much
+        ///     pressure the load produces, so a value that was safe in the parent may be unsafe with a different
+        ///     projectile, powder, or primer. Values that were given or cleared are left out, because the user chose them.
+        /// </summary>
+        /// <param name="applied">The result of <see cref="ApplyTo" />.</param>
+        public IReadOnlyList<string> CopiedLoadValues(RecipeDetails applied)
+        {
+            List<string> copied = [];
+            if (ChargeWeight is null)
+            {
+                copied.Add($"charge weight ({applied.ChargeWeight})");
+            }
+
+            if (Coal is null && applied.Coal is { } coal)
+            {
+                copied.Add($"COAL ({coal})");
+            }
+
+            if (Cbto is null && applied.Cbto is { } cbto)
+            {
+                copied.Add($"CBTO ({cbto})");
+            }
+
+            return copied;
+        }
+
         bool IsGiven(string name) => name.ToLowerInvariant() switch
         {
             "uniquetek"         => UniqueTek is not null,

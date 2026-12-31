@@ -18,6 +18,25 @@ namespace MyLittleRangeBook.Recipes
                                          CancellationToken cancellationToken = default);
 
         /// <summary>
+        ///     Create a recipe from a revision of another one, for the same cartridge. Refused unless a component product
+        ///     differs from that revision. The parent can be archived, and is not changed.
+        /// </summary>
+        /// <param name="parentId">The recipe to create the variant from.</param>
+        /// <param name="expectedParentVersion">The <see cref="Recipe.Version" /> of the parent that the caller read.</param>
+        /// <param name="parentRevisionNumber">The revision that the values were copied from.</param>
+        /// <param name="name">The name of the variant.</param>
+        /// <param name="values">All the values of the variant, including the copied ones.</param>
+        /// <param name="note">A note about the variant. The parent's notes are not copied.</param>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+        Task<Result<MlrbId>> CreateVariantAsync(MlrbId            parentId,
+                                                int               expectedParentVersion,
+                                                int               parentRevisionNumber,
+                                                string?           name,
+                                                RecipeValues      values,
+                                                string?           note              = null,
+                                                CancellationToken cancellationToken = default);
+
+        /// <summary>
         ///     Record a change to the load as a new revision. Refused if a component product differs, because that makes
         ///     a variant.
         /// </summary>
