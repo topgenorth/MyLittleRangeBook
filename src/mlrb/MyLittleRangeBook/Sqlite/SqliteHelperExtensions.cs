@@ -173,19 +173,9 @@ namespace MyLittleRangeBook.Sqlite
                                    opts.Schema.For<RoundCountAdjustmentImportIdentity>().UseNumericRevisions();
 
                                    opts.Schema.For<Recipe>()
-                                       .Metadata(m =>
-                                                 {
-                                                     m.CreatedAt.Enabled      = true;
-                                                     m.LastModifiedBy.Enabled = true;
-                                                     m.CreatedAt.MapTo(x => x.Created);
-                                                     m.LastModified.MapTo(x => x.Modified);
-                                                     m.CorrelationId.Enabled = true;
-                                                     m.CausationId.Enabled   = true;
-                                                     m.Headers.Enabled       = true;
-                                                 })
-                                       .Index(x => x.Cartridge.Name)
-                                       .Index(x => x.Cartridge.CatalogId)
-                                       .UseOptimisticConcurrency();
+                                       .Identity(x => x.Id)
+                                       .UniqueIndex(x => x.NameKey)
+                                       .UseNumericRevisions();
 
                                    opts.Schema.For<AmmoDescriptionSentence>()
                                        .Metadata(m =>
@@ -205,6 +195,7 @@ namespace MyLittleRangeBook.Sqlite
 
                                    opts.Projections.Snapshot<Firearm>(SnapshotLifecycle.Inline);
                                    opts.Projections.Snapshot<CartridgeCatalogEntry>(SnapshotLifecycle.Inline);
+                                   opts.Projections.Snapshot<Recipe>(SnapshotLifecycle.Inline);
                                    opts.Projections.Add(new FirearmRoundCountProjection(), ProjectionLifecycle.Inline);
                                    opts.Projections.Add<RoundCountAdjustmentImportIdentityProjection>(
                                        ProjectionLifecycle.Inline);
@@ -215,7 +206,8 @@ namespace MyLittleRangeBook.Sqlite
             services.TryAddScoped<ICartridgeLegacyMigrationService, CartridgeLegacyMigrationService>();
             services.TryAddSingleton<ICartridgeReferenceCatalogProvider, EmbeddedCartridgeReferenceCatalogProvider>();
             services.TryAddScoped<ICartridgeCatalogService, CartridgeCatalogService>();
-            services.TryAddScoped<IRecipeCartridgeCatalogLinker, RecipeCartridgeCatalogLinker>();
+            services.TryAddScoped<IRecipeEventWriter, RecipeEventWriter>();
+            services.TryAddScoped<IRecipeReader, RecipeReader>();
             services.TryAddScoped<IImageAssetStore, SqliteImageAssetStore>();
             return services;
         }

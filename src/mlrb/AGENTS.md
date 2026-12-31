@@ -11,7 +11,7 @@
 
 ## Current scope
 
-Firearm and simple range-session models are event-sourced, with snapshots and read models maintained from their events. `Recipe` and `Cartridge` are work in progress and remain directly stored until their event-sourcing work is implemented. Work on that migration only when a task explicitly requests it.
+Firearm, simple range-session, and recipe models are event-sourced, with snapshots and read models maintained from their events. `Cartridge` is work in progress and remains directly stored until its event-sourcing work is implemented. Work on that migration only when a task explicitly requests it.
 
 ## Branch convention
 

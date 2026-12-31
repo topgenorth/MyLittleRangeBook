@@ -1,0 +1,102 @@
+using FluentResults;
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using MyLittleRangeBook.Cartridges;
+using MyLittleRangeBook.Models;
+using MyLittleRangeBook.Recipes;
+using MyLittleRangeBook.Sqlite;
+
+namespace MyLittleRangeBook.Tests.Recipes
+{
+    /// <summary>
+    ///     A temporary database that uses the application's own Fisher registration, with a small cartridge catalog.
+    /// </summary>
+    sealed class RecipeTestDatabase : IAsyncDisposable
+    {
+        readonly string          _path = Path.Combine(Path.GetTempPath(), $"mlrb-{Guid.CreateVersion7():N}.db");
+        readonly ServiceProvider _services;
+
+        public RecipeTestDatabase()
+        {
+            SqliteHelperExtensions.SetSqlite3ProviderAndInit();
+            ConnectionString = new SqliteConnectionStringBuilder { DataSource = _path, Pooling = false }.ToString();
+
+            ICartridgeCatalogService catalog = Substitute.For<ICartridgeCatalogService>();
+            catalog.GetAllAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
+                   .Returns(_ => Task.FromResult(Result.Ok<IReadOnlyList<CartridgeCatalogItem>>(Cartridges)));
+
+            IConfiguration configuration = new ConfigurationBuilder()
+               .AddInMemoryCollection([new("ConnectionStrings:SqliteConnection", ConnectionString)])
+               .Build();
+            _services = new ServiceCollection()
+                       .AddSingleton(Substitute.For<ILogger>())
+                       .AddSingleton(catalog)
+                       .RegisterFisherForMyLittleRangeBook(configuration)
+                       .BuildServiceProvider();
+        }
+
+        public string ConnectionString { get; }
+
+        public static CartridgeCatalogItem SixByFortyFive { get; } = Cartridge("6x45mm");
+        public static CartridgeCatalogItem TwoTwoThree { get; } = Cartridge("223 Remington");
+        public static CartridgeCatalogItem Retired { get; } = Cartridge("Retired cartridge", false);
+
+        /// <summary>
+        ///     The catalog. Replace an item to change it, for example to retire a cartridge.
+        /// </summary>
+        public List<CartridgeCatalogItem> Cartridges { get; } = [SixByFortyFive, TwoTwoThree, Retired];
+
+        public static RecipeValues Values { get; } = new(
+            new RecipeComponents(new ProjectileProduct("Hornady", "V-MAX", new(75m, WeightUnit.Grain)),
+                                 new PowderProduct("IMR", "8208 XBR"),
+                                 new PrimerProduct("CCI", "BR-4")),
+            new RecipeDetails(new(24.3m, WeightUnit.Grain)) { Coal = new(2.260m, LengthUnit.Inch) });
+
+        public async ValueTask DisposeAsync()
+        {
+            await _services.DisposeAsync();
+            await SqliteTestDatabase.DeleteAsync(_path);
+        }
+
+        /// <summary>
+        ///     Runs with a writer that has its own session, as each command does.
+        /// </summary>
+        public async Task<T> WriteAsync<T>(Func<IRecipeEventWriter, Task<T>> action)
+        {
+            await using AsyncServiceScope scope = _services.CreateAsyncScope();
+            return await action(scope.ServiceProvider.GetRequiredService<IRecipeEventWriter>());
+        }
+
+        public async Task<T> ReadAsync<T>(Func<IRecipeReader, Task<T>> action)
+        {
+            await using AsyncServiceScope scope = _services.CreateAsyncScope();
+            return await action(scope.ServiceProvider.GetRequiredService<IRecipeReader>());
+        }
+
+        public async Task<T> QueryAsync<T>(Func<Fisher.IQuerySession, Task<T>> action)
+        {
+            await using AsyncServiceScope scope = _services.CreateAsyncScope();
+            return await action(scope.ServiceProvider.GetRequiredService<Fisher.IQuerySession>());
+        }
+
+        public async Task<Recipe> CreateAsync(string name = "75gr V-MAX", MlrbId? cartridgeId = null, string? note = null)
+        {
+            Result<MlrbId> created = await WriteAsync(writer => writer.CreateAsync(
+                name, cartridgeId ?? SixByFortyFive.Id, Values, note, TestContext.Current.CancellationToken));
+            created.IsSuccess.ShouldBeTrue(string.Join("; ", created.Errors));
+            return await LoadAsync(created.Value);
+        }
+
+        public async Task<Recipe> LoadAsync(MlrbId id)
+        {
+            Result<RecipeWithCartridge> found = await ReadAsync(reader => reader.FindAsync(
+                id.ToString(), cancellationToken: TestContext.Current.CancellationToken));
+            found.IsSuccess.ShouldBeTrue(string.Join("; ", found.Errors));
+            return found.Value.Recipe;
+        }
+
+        static CartridgeCatalogItem Cartridge(string name, bool isActive = true) =>
+            new(new MlrbId(), name, null, [], [], [], null, 0, 0, false, true, isActive);
+    }
+}

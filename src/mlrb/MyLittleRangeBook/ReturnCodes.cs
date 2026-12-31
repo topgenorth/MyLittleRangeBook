@@ -27,6 +27,11 @@
         /// </summary>
         public const int FIREARM_STATUS_CHANGE_FAILURE = 702;
 
+        /// <summary>
+        ///     Could not read, create, or change a recipe.
+        /// </summary>
+        public const int RECIPE_FAILURE = 801;
+
         #region SQLite specific return codes
         /// <summary>
         ///     Could not find the SQLITE database file.

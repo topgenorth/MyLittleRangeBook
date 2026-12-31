@@ -1,0 +1,78 @@
+using System.Globalization;
+using System.Text.Json.Serialization;
+
+namespace MyLittleRangeBook.Recipes
+{
+    [JsonConverter(typeof(JsonStringEnumConverter<LengthUnit>))]
+    public enum LengthUnit
+    {
+        Inch,
+        Millimeter
+    }
+
+    [JsonConverter(typeof(JsonStringEnumConverter<WeightUnit>))]
+    public enum WeightUnit
+    {
+        Grain,
+        Gram
+    }
+
+    [JsonConverter(typeof(JsonStringEnumConverter<CaseCapacityUnit>))]
+    public enum CaseCapacityUnit
+    {
+        GrainsOfWater,
+        CubicCentimeter
+    }
+
+    /// <summary>
+    ///     A value and its unit, exactly as they were entered. Nothing converts a stored measurement.
+    /// </summary>
+    public sealed record Measurement<TUnit>(decimal Value, TUnit Unit) where TUnit : struct, Enum
+    {
+        public override string ToString() =>
+            $"{Value.ToString(CultureInfo.InvariantCulture)} {MeasurementUnits.Symbol(Unit)}";
+    }
+
+    public static class MeasurementUnits
+    {
+        const decimal MillimetersPerInch = 25.4m;
+
+        /// <summary>
+        ///     The symbol that is shown for a unit.
+        /// </summary>
+        public static string Symbol<TUnit>(TUnit unit) where TUnit : struct, Enum => Names(unit)[0];
+
+        /// <summary>
+        ///     Finds a unit by any of its accepted names, ignoring case.
+        /// </summary>
+        public static bool TryParse<TUnit>(string? text, out TUnit unit) where TUnit : struct, Enum
+        {
+            string name = text?.Trim() ?? string.Empty;
+            foreach (TUnit candidate in Enum.GetValues<TUnit>())
+            {
+                if (Names(candidate).Contains(name, StringComparer.OrdinalIgnoreCase))
+                {
+                    unit = candidate;
+                    return true;
+                }
+            }
+
+            unit = default;
+            return false;
+        }
+
+        public static decimal ToInches(this Measurement<LengthUnit> length) =>
+            length.Unit == LengthUnit.Millimeter ? length.Value / MillimetersPerInch : length.Value;
+
+        static string[] Names<TUnit>(TUnit unit) where TUnit : struct, Enum => unit switch
+        {
+            LengthUnit.Inch                  => ["in"],
+            LengthUnit.Millimeter            => ["mm"],
+            WeightUnit.Grain                 => ["gr"],
+            WeightUnit.Gram                  => ["g"],
+            CaseCapacityUnit.GrainsOfWater   => ["grH2O", "gr H2O", "gr"],
+            CaseCapacityUnit.CubicCentimeter => ["cm³", "cm3", "cc"],
+            _                                => [unit.ToString()]
+        };
+    }
+}
