@@ -67,6 +67,36 @@ namespace MyLittleRangeBook.Tests.Recipes
             result.Errors.ShouldHaveSingleItem().Message.ShouldContain(twin.Id.ToString());
         }
 
+        [Fact]
+        public async Task FindCartridge_prefers_an_id_over_another_cartridges_name()
+        {
+            MlrbId id = RecipeTestDatabase.SixByFortyFive.Id;
+            _database.Cartridges.Add(RecipeTestDatabase.TwoTwoThree with { Id = new MlrbId(), Name = id.ToString() });
+            _database.Cartridges.Add(
+                RecipeTestDatabase.TwoTwoThree with { Id = new MlrbId(), Name = id.ToGuid().ToString() });
+
+            foreach (string text in new[] { id.ToString(), id.ToGuid().ToString() })
+            {
+                Result<CartridgeCatalogItem> found =
+                    await _database.ReadAsync(reader => reader.FindCartridgeAsync(text, CancellationToken));
+
+                found.Value.Id.ShouldBe(id);
+            }
+        }
+
+        [Fact]
+        public async Task FindCartridge_finds_a_name_that_only_looks_like_an_id()
+        {
+            CartridgeCatalogItem cartridge =
+                RecipeTestDatabase.TwoTwoThree with { Id = new MlrbId(), Name = new MlrbId().ToString() };
+            _database.Cartridges.Add(cartridge);
+
+            Result<CartridgeCatalogItem> found =
+                await _database.ReadAsync(reader => reader.FindCartridgeAsync(cartridge.Name, CancellationToken));
+
+            found.Value.Id.ShouldBe(cartridge.Id);
+        }
+
         Task<Result<RecipeWithCartridge>> FindAsync(string? recipe, string? cartridge = null) =>
             _database.ReadAsync(reader => reader.FindAsync(recipe, cartridge, CancellationToken));
     }

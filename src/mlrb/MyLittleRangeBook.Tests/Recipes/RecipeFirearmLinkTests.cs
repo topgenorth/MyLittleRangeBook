@@ -182,6 +182,30 @@ namespace MyLittleRangeBook.Tests.Recipes
                 _database.ReadAsync(reader => reader.FindFirearmAsync(firearm, CancellationToken));
         }
 
+        [Fact]
+        public async Task FindFirearm_prefers_an_id_over_another_firearms_name()
+        {
+            Guid a = await _database.CreateFirearmAsync("A");
+            await _database.CreateFirearmAsync(a.ToString());
+
+            Result<Firearm> found =
+                await _database.ReadAsync(reader => reader.FindFirearmAsync(a.ToString(), CancellationToken));
+
+            found.Value.Id.ShouldBe(a);
+        }
+
+        [Fact]
+        public async Task FindFirearm_finds_a_name_that_only_looks_like_an_id()
+        {
+            string name      = Guid.CreateVersion7().ToString();
+            Guid   firearmId = await _database.CreateFirearmAsync(name);
+
+            Result<Firearm> found =
+                await _database.ReadAsync(reader => reader.FindFirearmAsync(name, CancellationToken));
+
+            found.Value.Id.ShouldBe(firearmId);
+        }
+
         Task<Result<RecipeChange>> LinkAsync(Recipe recipe, Guid firearmId) =>
             _database.WriteAsync(writer => writer.LinkFirearmAsync(recipe.Id, recipe.Version, firearmId,
                                                                    CancellationToken));
