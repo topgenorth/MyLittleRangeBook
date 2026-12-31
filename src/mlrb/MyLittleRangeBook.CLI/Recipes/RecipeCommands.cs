@@ -133,6 +133,143 @@ namespace MyLittleRangeBook.Recipes
             });
 
         /// <summary>
+        ///     Create a variant: a new recipe with a different projectile, powder, or primer. Values left out are copied from the parent.
+        /// </summary>
+        /// <param name="recipe">The ID of the parent recipe, or its name if you also give the cartridge.</param>
+        /// <param name="name">The name of the variant, which must be unique for its cartridge.</param>
+        /// <param name="cartridge">The ID, name, or alias of the parent's cartridge.</param>
+        /// <param name="revision">The revision of the parent to copy. The default is the current one.</param>
+        /// <param name="note">A note about the variant.</param>
+        /// <param name="projectileMake">The maker of the projectile.</param>
+        /// <param name="projectileModel">The model of the projectile.</param>
+        /// <param name="projectileWeight">The weight of the projectile.</param>
+        /// <param name="powderMake">The maker of the powder.</param>
+        /// <param name="powderType">The type of the powder.</param>
+        /// <param name="chargeWeight">The weight of powder in one round.</param>
+        /// <param name="primerMake">The maker of the primer.</param>
+        /// <param name="primerType">The type of the primer.</param>
+        /// <param name="projectileWeightUnit">gr or g.</param>
+        /// <param name="chargeWeightUnit">gr or g.</param>
+        /// <param name="uniquetek">The setting of the UniqueTek powder bar.</param>
+        /// <param name="coal">The cartridge overall length.</param>
+        /// <param name="coalUnit">in or mm.</param>
+        /// <param name="cbto">The length from the cartridge base to the ogive.</param>
+        /// <param name="cbtoUnit">in or mm.</param>
+        /// <param name="projectileLength">The length of the projectile.</param>
+        /// <param name="projectileLengthUnit">in or mm.</param>
+        /// <param name="caseMake">The maker of the case.</param>
+        /// <param name="headstamp">The headstamp of the case.</param>
+        /// <param name="caseCapacity">The internal volume of the case.</param>
+        /// <param name="caseCapacityUnit">grH2O (grains of water) or cm3.</param>
+        /// <param name="caseLength">The length of the case.</param>
+        /// <param name="caseLengthUnit">in or mm.</param>
+        /// <param name="clear">Optional values to remove, separated by commas, such as coal,headstamp.</param>
+        [Command("variant-add")]
+        [UsedImplicitly]
+        public Task<int> AddVariant(
+            string recipe,
+            string name,
+            string? cartridge = null,
+            int? revision = null,
+            string? note = null,
+            string? projectileMake = null,
+            string? projectileModel = null,
+            decimal? projectileWeight = null,
+            string? powderMake = null,
+            string? powderType = null,
+            decimal? chargeWeight = null,
+            string? primerMake = null,
+            string? primerType = null,
+            string? projectileWeightUnit = null,
+            string? chargeWeightUnit = null,
+            int? uniquetek = null,
+            decimal? coal = null,
+            string? coalUnit = null,
+            decimal? cbto = null,
+            string? cbtoUnit = null,
+            decimal? projectileLength = null,
+            string? projectileLengthUnit = null,
+            string? caseMake = null,
+            string? headstamp = null,
+            decimal? caseCapacity = null,
+            string? caseCapacityUnit = null,
+            decimal? caseLength = null,
+            string? caseLengthUnit = null,
+            string[]? clear = null,
+            CancellationToken cancellationToken = default)
+        {
+            RecipeOptions options =
+                new RecipeOptions
+                {
+                    ProjectileMake = projectileMake,
+                    ProjectileModel = projectileModel,
+                    ProjectileWeight = projectileWeight,
+                    PowderMake = powderMake,
+                    PowderType = powderType,
+                    ChargeWeight = chargeWeight,
+                    PrimerMake = primerMake,
+                    PrimerType = primerType,
+                    ProjectileWeightUnit = projectileWeightUnit,
+                    ChargeWeightUnit = chargeWeightUnit,
+                    UniqueTek = uniquetek,
+                    Coal = coal,
+                    CoalUnit = coalUnit,
+                    Cbto = cbto,
+                    CbtoUnit = cbtoUnit,
+                    ProjectileLength = projectileLength,
+                    ProjectileLengthUnit = projectileLengthUnit,
+                    CaseMake = caseMake,
+                    Headstamp = headstamp,
+                    CaseCapacity = caseCapacity,
+                    CaseCapacityUnit = caseCapacityUnit,
+                    CaseLength = caseLength,
+                    CaseLengthUnit = caseLengthUnit,
+                    Clear = clear ?? []
+                };
+            return RunAsync("variant-add", async () =>
+            {
+                Result<RecipeWithCartridge> found =
+                    await _reader.FindAsync(recipe, cartridge, cancellationToken).ConfigureAwait(false);
+                if (found.IsFailed)
+                {
+                    return found.ToResult();
+                }
+
+                Recipe parent = found.Value.Recipe;
+                Result<RecipeRevision> parentRevision = parent.FindRevision(revision);
+                if (parentRevision.IsFailed)
+                {
+                    return parentRevision.ToResult();
+                }
+
+                Result<RecipeValues> values = options.ApplyTo(parentRevision.Value.Values);
+                if (values.IsFailed)
+                {
+                    return values.ToResult();
+                }
+
+                Result<MlrbId> created = await _writer.CreateVariantAsync(
+                    parent.Id, parent.Version, parentRevision.Value.Number, name, values.Value, note,
+                    cancellationToken).ConfigureAwait(false);
+                if (created.IsFailed)
+                {
+                    return created.ToResult();
+                }
+
+                CliDisplay.PrintSuccess($"Recipe '{name.Trim()}' added with ID {created.Value}, as a variant of " +
+                                        $"'{parent.Name}' revision {parentRevision.Value.Number}.");
+                IReadOnlyList<string> copied = options.CopiedLoadValues(values.Value.Details);
+                if (copied.Count > 0)
+                {
+                    CliDisplay.PrintWarning($"Recheck the values copied from the parent: {string.Join(", ", copied)}. " +
+                                            "They may be unsafe with a different component.");
+                }
+
+                return Result.Ok();
+            });
+        }
+
+        /// <summary>
         ///     List recipes.
         /// </summary>
         /// <param name="includeArchived">Also list archived recipes.</param>
@@ -161,15 +298,31 @@ namespace MyLittleRangeBook.Recipes
             });
 
         /// <summary>
-        ///     Show the current revision of a recipe, and its notes.
+        ///     Show the current revision of a recipe, with its notes, its parent, and its variants.
         /// </summary>
         /// <param name="recipe">The ID of the recipe, or its name if you also give the cartridge.</param>
         /// <param name="cartridge">The ID, name, or alias of the cartridge.</param>
         [Command("show")]
         [UsedImplicitly]
         public Task<int> Show(string recipe, string? cartridge = null, CancellationToken cancellationToken = default) =>
-            PrintAsync("show", recipe, cartridge, found => RecipePrinter.PrintDetails(CliDisplay.Console, found),
-                       cancellationToken);
+            RunAsync("show", async () =>
+            {
+                Result<RecipeWithCartridge> found =
+                    await _reader.FindAsync(recipe, cartridge, cancellationToken).ConfigureAwait(false);
+                if (found.IsFailed)
+                {
+                    return found.ToResult();
+                }
+
+                Result<RelatedRecipes> related =
+                    await _reader.FindRelatedAsync(found.Value.Recipe, cancellationToken).ConfigureAwait(false);
+                if (related.IsSuccess)
+                {
+                    RecipePrinter.PrintDetails(CliDisplay.Console, found.Value, related.Value);
+                }
+
+                return related.ToResult();
+            });
 
         /// <summary>
         ///     Show every revision of a recipe, and what changed in each one.
@@ -180,8 +333,17 @@ namespace MyLittleRangeBook.Recipes
         [UsedImplicitly]
         public Task<int> History(string recipe, string? cartridge = null,
                                  CancellationToken cancellationToken = default) =>
-            PrintAsync("history", recipe, cartridge,
-                       found => RecipePrinter.PrintHistory(CliDisplay.Console, found.Recipe), cancellationToken);
+            RunAsync("history", async () =>
+            {
+                Result<RecipeWithCartridge> found =
+                    await _reader.FindAsync(recipe, cartridge, cancellationToken).ConfigureAwait(false);
+                if (found.IsSuccess)
+                {
+                    RecipePrinter.PrintHistory(CliDisplay.Console, found.Value.Recipe);
+                }
+
+                return found.ToResult();
+            });
 
         /// <summary>
         ///     Record a change to the load as a new revision. A value given without a unit keeps the unit that is already recorded.
@@ -430,23 +592,6 @@ namespace MyLittleRangeBook.Recipes
                         found => _writer.RestoreAsync(found.Id, found.Version, cancellationToken),
                         (found, _) => $"Recipe '{found.Name}' is restored.",
                         cancellationToken);
-
-        Task<int> PrintAsync(string                      verb,
-                             string                      recipe,
-                             string?                     cartridge,
-                             Action<RecipeWithCartridge> print,
-                             CancellationToken           cancellationToken) =>
-            RunAsync(verb, async () =>
-            {
-                Result<RecipeWithCartridge> found =
-                    await _reader.FindAsync(recipe, cartridge, cancellationToken).ConfigureAwait(false);
-                if (found.IsSuccess)
-                {
-                    print(found.Value);
-                }
-
-                return found.ToResult();
-            });
 
         Task<int> ChangeValuesAsync(string                                                  verb,
                                     string                                                  recipe,

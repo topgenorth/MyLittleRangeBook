@@ -27,7 +27,7 @@ namespace MyLittleRangeBook.Recipes
             console.Write(table);
         }
 
-        public static void PrintDetails(IAnsiConsole console, RecipeWithCartridge item)
+        public static void PrintDetails(IAnsiConsole console, RecipeWithCartridge item, RelatedRecipes related)
         {
             Recipe         recipe   = item.Recipe;
             RecipeRevision revision = recipe.CurrentRevision;
@@ -43,6 +43,18 @@ namespace MyLittleRangeBook.Recipes
             foreach ((string label, string value) in Describe(revision.Values).Where(row => row.Value.Length > 0))
             {
                 AddRow(table, label, value);
+            }
+
+            if (recipe.Parent is { } parent)
+            {
+                string parentName = related.Parent is null ? parent.RecipeId.ToString() : NameAndStatus(related.Parent);
+                AddRow(table, "Variant of", $"{parentName}, revision {parent.RevisionNumber}");
+            }
+
+            if (related.Variants.Count > 0)
+            {
+                AddRow(table, "Variants", string.Join(Environment.NewLine, related.Variants.Select(
+                           variant => $"{NameAndStatus(variant)}, from revision {variant.Parent!.RevisionNumber}")));
             }
 
             AddRow(table, "Id", recipe.Id.ToString());
@@ -113,6 +125,8 @@ namespace MyLittleRangeBook.Recipes
         static string Describe(PowderProduct powder) => $"{powder.Make} {powder.Type}";
 
         static string OrNone(string value) => value.Length == 0 ? "none" : value;
+
+        static string NameAndStatus(Recipe recipe) => recipe.IsArchived ? $"{recipe.Name} (archived)" : recipe.Name;
 
         static string Status(Recipe recipe) => recipe.IsArchived ? "Archived" : "Active";
 

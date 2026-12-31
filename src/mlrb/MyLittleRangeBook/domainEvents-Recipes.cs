@@ -1,6 +1,7 @@
 using MyLittleRangeBook.Models;
+using MyLittleRangeBook.Recipes;
 
-namespace MyLittleRangeBook.Recipes
+namespace MyLittleRangeBook
 {
     /// <summary>
     ///     A recipe was created. Its values are revision 1.
@@ -8,6 +9,21 @@ namespace MyLittleRangeBook.Recipes
     public readonly record struct RecipeCreated(
         string         Name,
         MlrbId         CartridgeId,
+        RecipeValues   Values,
+        Guid           CorrelationId,
+        Guid           CausationId,
+        DateTimeOffset OccurredUtc);
+
+    /// <summary>
+    ///     A recipe was created from a revision of another recipe, with a different component product. This is the first
+    ///     event of the new recipe, and its values are revision 1.
+    /// </summary>
+    /// <param name="Values">All the values of the variant, including those that were copied from the parent.</param>
+    public readonly record struct RecipeVariantCreated(
+        string         Name,
+        MlrbId         CartridgeId,
+        MlrbId         ParentRecipeId,
+        int            ParentRevisionNumber,
         RecipeValues   Values,
         Guid           CorrelationId,
         Guid           CausationId,

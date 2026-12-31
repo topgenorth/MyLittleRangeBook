@@ -32,6 +32,11 @@ namespace MyLittleRangeBook.Recipes
         /// </summary>
         public string NameKey => CreateNameKey(CartridgeId, Name);
 
+        /// <summary>
+        ///     The recipe that this one is a variant of, or null if it isn't a variant.
+        /// </summary>
+        public RecipeParent? Parent { get; set; }
+
         public bool IsArchived { get; set; }
 
         /// <summary>
@@ -51,10 +56,34 @@ namespace MyLittleRangeBook.Recipes
         public static string CreateNameKey(MlrbId cartridgeId, string name) =>
             $"{cartridgeId}/{name.Trim().ToLowerInvariant()}";
 
+        /// <summary>
+        ///     Finds a revision by its number, or the current one if there is no number.
+        /// </summary>
+        public Result<RecipeRevision> FindRevision(int? number = null)
+        {
+            RecipeRevision? revision = number is null
+                ? CurrentRevision
+                : Revisions.FirstOrDefault(candidate => candidate.Number == number);
+            return revision is null
+                ? Result.Fail<RecipeRevision>(
+                    $"Recipe '{Name}' has no revision {number}. Its current revision is {CurrentRevision.Number}.")
+                : revision;
+        }
+
         public void Apply(RecipeCreated e)
         {
             Name        = e.Name;
             CartridgeId = e.CartridgeId;
+            Created     = e.OccurredUtc;
+            Revisions   = [new RecipeRevision(1, e.Values, null, e.OccurredUtc)];
+            ApplyMetadata(e.CorrelationId, e.CausationId, e.OccurredUtc);
+        }
+
+        public void Apply(RecipeVariantCreated e)
+        {
+            Name        = e.Name;
+            CartridgeId = e.CartridgeId;
+            Parent      = new RecipeParent(e.ParentRecipeId, e.ParentRevisionNumber);
             Created     = e.OccurredUtc;
             Revisions   = [new RecipeRevision(1, e.Values, null, e.OccurredUtc)];
             ApplyMetadata(e.CorrelationId, e.CausationId, e.OccurredUtc);
@@ -112,6 +141,11 @@ namespace MyLittleRangeBook.Recipes
             Modified      = occurredUtc;
         }
     }
+
+    /// <summary>
+    ///     The recipe, and the revision of it, that a variant was created from.
+    /// </summary>
+    public sealed record RecipeParent(MlrbId RecipeId, int RevisionNumber);
 
     /// <summary>
     ///     A numbered state of a recipe.

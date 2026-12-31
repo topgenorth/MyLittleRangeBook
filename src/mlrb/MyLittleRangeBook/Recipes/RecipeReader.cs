@@ -10,6 +10,13 @@ namespace MyLittleRangeBook.Recipes
     /// </summary>
     public sealed record RecipeWithCartridge(Recipe Recipe, string CartridgeName);
 
+    /// <summary>
+    ///     The recipes that a recipe is directly related to by variants, archived or not.
+    /// </summary>
+    /// <param name="Parent">The recipe that this one is a variant of, if it is one.</param>
+    /// <param name="Variants">The variants of this recipe, sorted by name.</param>
+    public sealed record RelatedRecipes(Recipe? Parent, IReadOnlyList<Recipe> Variants);
+
     public interface IRecipeReader
     {
         /// <summary>
@@ -27,6 +34,9 @@ namespace MyLittleRangeBook.Recipes
         Task<Result<RecipeWithCartridge>> FindAsync(string?           recipe,
                                                     string?           cartridge         = null,
                                                     CancellationToken cancellationToken = default);
+
+        Task<Result<RelatedRecipes>> FindRelatedAsync(Recipe            recipe,
+                                                      CancellationToken cancellationToken = default);
 
         /// <summary>
         ///     Finds one cartridge, retired or not, by its ID, name, or alias.
@@ -130,6 +140,30 @@ namespace MyLittleRangeBook.Recipes
             {
                 _logger.Error(exception, "Failed to find recipe {Recipe}.", text);
                 return Result.Fail<RecipeWithCartridge>(exception.ToError());
+            }
+        }
+
+        public async Task<Result<RelatedRecipes>> FindRelatedAsync(Recipe            recipe,
+                                                                   CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                // Fisher can't filter on an MlrbId other than the document's own ID, so this filters in memory.
+                IReadOnlyList<Recipe> recipes =
+                    await _session.Query<Recipe>().ToListAsync(cancellationToken).ConfigureAwait(false);
+                return new RelatedRecipes(recipes.FirstOrDefault(candidate => candidate.Id == recipe.Parent?.RecipeId),
+                                          recipes.Where(candidate => candidate.Parent?.RecipeId == recipe.Id)
+                                                 .OrderBy(candidate => candidate.Name, StringComparer.OrdinalIgnoreCase)
+                                                 .ToArray());
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                _logger.Error(exception, "Failed to find the recipes related to {RecipeId}.", recipe.Id);
+                return Result.Fail<RelatedRecipes>(exception.ToError());
             }
         }
 

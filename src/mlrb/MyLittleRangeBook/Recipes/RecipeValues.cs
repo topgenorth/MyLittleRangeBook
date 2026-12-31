@@ -12,7 +12,23 @@ namespace MyLittleRangeBook.Recipes
     /// <summary>
     ///     The component products of a recipe. Changing any of them makes a variant, not a revision.
     /// </summary>
-    public sealed record RecipeComponents(ProjectileProduct Projectile, PowderProduct Powder, PrimerProduct Primer);
+    public sealed record RecipeComponents(ProjectileProduct Projectile, PowderProduct Powder, PrimerProduct Primer)
+    {
+        /// <summary>
+        ///     True if these are the same products, even if the names are cased differently.
+        /// </summary>
+        internal bool IsSameAs(RecipeComponents other) =>
+            Projectile.Weight == other.Projectile.Weight &&
+            SameText(Projectile.Make, other.Projectile.Make) &&
+            SameText(Projectile.Model, other.Projectile.Model) &&
+            SameText(Powder.Make, other.Powder.Make) &&
+            SameText(Powder.Type, other.Powder.Type) &&
+            SameText(Primer.Make, other.Primer.Make) &&
+            SameText(Primer.Type, other.Primer.Type);
+
+        static bool SameText(string first, string second) =>
+            string.Equals(first, second, StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>
     ///     The values of a recipe that a revision can change.

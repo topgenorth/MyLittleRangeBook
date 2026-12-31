@@ -91,6 +91,72 @@ namespace MyLittleRangeBook.Tests.CLI.Recipes
         }
 
         [Fact]
+        public async Task A_variant_copies_the_chosen_revision_and_warns_about_copied_load_values()
+        {
+            string parentId = (await _database.CreateAsync("Parent")).Id.ToString();
+            await RunAsync(commands => commands.Revise(parentId, chargeWeight: 24.6m, cbto: 1.8m,
+                                                       cancellationToken: CancellationToken));
+
+            (await RunAsync(commands => commands.AddVariant(parentId, "From 1", revision: 1, powderType: "4895",
+                                                            cancellationToken: CancellationToken)))
+               .ShouldBe(ReturnCodes.SUCCESS);
+            _display.Received(1).PrintWarning(
+                "Recheck the values copied from the parent: charge weight (24.3 gr), COAL (2.260 in). " +
+                "They may be unsafe with a different component.");
+
+            (await RunAsync(commands => commands.AddVariant("parent", "From 2", "6x45mm", powderType: "4895",
+                                                            coal: 2.25m, cancellationToken: CancellationToken)))
+               .ShouldBe(ReturnCodes.SUCCESS);
+            _display.Received(1).PrintWarning(
+                Arg.Is<string>(message => message.Contains(": charge weight (24.6 gr), CBTO (1.8 in).")));
+        }
+
+        [Fact]
+        public async Task A_variant_with_no_copied_load_values_has_no_warning()
+        {
+            string parentId = (await _database.CreateAsync("Parent")).Id.ToString();
+
+            (await RunAsync(commands => commands.AddVariant(parentId, "Variant", powderType: "4895", chargeWeight: 22m,
+                                                            clear: ["coal"], cancellationToken: CancellationToken)))
+               .ShouldBe(ReturnCodes.SUCCESS);
+
+            _display.DidNotReceive().PrintWarning(Arg.Any<string>());
+        }
+
+        [Fact]
+        public async Task Show_lists_the_parent_and_the_variants()
+        {
+            string parentId = (await _database.CreateAsync("Parent")).Id.ToString();
+            await RunAsync(commands => commands.AddVariant(parentId, "Child [test]", powderType: "4895",
+                                                           cancellationToken: CancellationToken));
+
+            await RunAsync(commands => commands.Show(parentId, cancellationToken: CancellationToken));
+            _console.Output.ShouldContain("Child [test], from revision 1");
+            _console.Output.ShouldNotContain("Variant of");
+
+            await RunAsync(commands => commands.Archive(parentId, cancellationToken: CancellationToken));
+            await RunAsync(commands => commands.Show("Child [test]", "6x45mm", CancellationToken));
+            _console.Output.ShouldContain("Parent (archived), revision 1");
+        }
+
+        [Fact]
+        public async Task A_refused_variant_is_shown_and_returned()
+        {
+            string parentId = (await _database.CreateAsync("Parent")).Id.ToString();
+
+            (await RunAsync(commands => commands.AddVariant(parentId, "Variant", chargeWeight: 25m,
+                                                            cancellationToken: CancellationToken)))
+               .ShouldBe(ReturnCodes.RECIPE_FAILURE);
+            (await RunAsync(commands => commands.AddVariant(parentId, "Variant", revision: 7, powderType: "4895",
+                                                            cancellationToken: CancellationToken)))
+               .ShouldBe(ReturnCodes.RECIPE_FAILURE);
+
+            _display.Received(1).PrintFailure(Arg.Is<string>(message => message.Contains("needs a different")));
+            _display.Received(1).PrintFailure("Recipe 'Parent' has no revision 7. Its current revision is 1.");
+            _display.DidNotReceive().PrintWarning(Arg.Any<string>());
+        }
+
+        [Fact]
         public async Task Failures_are_shown_and_returned()
         {
             Recipe recipe = await _database.CreateAsync();
