@@ -1,28 +1,38 @@
 using ConsoleAppFramework;
 using FluentResults;
 using JetBrains.Annotations;
+using MyLittleRangeBook.Cartridges;
 using MyLittleRangeBook.Console;
 using MyLittleRangeBook.Firearms;
-using MyLittleRangeBook.Models;
 
 namespace MyLittleRangeBook
 {
     [RegisterCommands("firearms")]
     public sealed class AddFirearmCommand : MlrbCommandBase
     {
-        readonly IFirearmEventWriter _firearmEventWriter;
+        readonly ICartridgeCatalogService _cartridgeCatalogService;
+        readonly IFirearmEventWriter      _firearmEventWriter;
 
-        public AddFirearmCommand(ILogger             logger,
-                                 ICliDisplay         cliDisplay,
-                                 IFirearmEventWriter firearmEventWriter) : base(logger, cliDisplay)
+        public AddFirearmCommand(ILogger                  logger,
+                                 ICliDisplay              cliDisplay,
+                                 IFirearmEventWriter      firearmEventWriter,
+                                 ICartridgeCatalogService cartridgeCatalogService) : base(logger, cliDisplay)
         {
-            _firearmEventWriter = firearmEventWriter;
+            _firearmEventWriter      = firearmEventWriter;
+            _cartridgeCatalogService = cartridgeCatalogService;
         }
 
+        /// <summary>
+        ///     Add a firearm.
+        /// </summary>
+        /// <param name="firearmName">The name of the firearm, which must be unique.</param>
+        /// <param name="cartridge">--cartridge-id, The name, alias, or ID of the cartridge.</param>
+        /// <param name="type">Rifle, Pistol, or Shotgun.</param>
+        /// <param name="cancellationToken"></param>
         [Command("add")]
         [UsedImplicitly]
         public async Task<int> AddFirearm(string?           firearmName,
-                                          MlrbId            cartridgeId,
+                                          string            cartridge,
                                           FirearmType       type,
                                           CancellationToken cancellationToken = default)
         {
@@ -32,9 +42,20 @@ namespace MyLittleRangeBook
             try
             {
                 CliDisplay.PrintCommandHeader("Add firearm");
+                Result<CartridgeCatalogItem> foundCartridge =
+                    await _cartridgeCatalogService.FindCartridgeAsync(cartridge, cancellationToken)
+                                                  .ConfigureAwait(false);
+                if (foundCartridge.IsFailed)
+                {
+                    CliDisplay.PrintFailure("Failed to add firearm: " +
+                                            string.Join("; ", foundCartridge.Errors.Select(error => error.Message)));
+                    returnCode = ReturnCodes.FIREARM_ADD_FAILURE;
+                    return returnCode;
+                }
+
                 Result<Guid> result = await _firearmEventWriter.CreateAsync(
                                                                             firearmName,
-                                                                            cartridgeId,
+                                                                            foundCartridge.Value.Id,
                                                                             type,
                                                                             cancellationToken).ConfigureAwait(false);
                 if (result.IsFailed)

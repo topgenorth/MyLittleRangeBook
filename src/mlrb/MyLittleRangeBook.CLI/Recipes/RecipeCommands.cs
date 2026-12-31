@@ -3,6 +3,7 @@ using FluentResults;
 using JetBrains.Annotations;
 using MyLittleRangeBook.Cartridges;
 using MyLittleRangeBook.Console;
+using MyLittleRangeBook.Firearms;
 
 namespace MyLittleRangeBook.Recipes
 {
@@ -298,7 +299,7 @@ namespace MyLittleRangeBook.Recipes
             });
 
         /// <summary>
-        ///     Show the current revision of a recipe, with its notes, its parent, and its variants.
+        ///     Show the current revision of a recipe, with its notes, parent, variants, and linked firearms.
         /// </summary>
         /// <param name="recipe">The ID of the recipe, or its name if you also give the cartridge.</param>
         /// <param name="cartridge">The ID, name, or alias of the cartridge.</param>
@@ -316,12 +317,15 @@ namespace MyLittleRangeBook.Recipes
 
                 Result<RelatedRecipes> related =
                     await _reader.FindRelatedAsync(found.Value.Recipe, cancellationToken).ConfigureAwait(false);
-                if (related.IsSuccess)
+                Result<IReadOnlyList<FirearmLink>> firearmLinks =
+                    await _reader.FindFirearmLinksAsync(found.Value.Recipe, cancellationToken).ConfigureAwait(false);
+                Result details = Result.Merge(related.ToResult(), firearmLinks.ToResult());
+                if (details.IsSuccess)
                 {
-                    RecipePrinter.PrintDetails(CliDisplay.Console, found.Value, related.Value);
+                    RecipePrinter.PrintDetails(CliDisplay.Console, found.Value, related.Value, firearmLinks.Value);
                 }
 
-                return related.ToResult();
+                return details;
             });
 
         /// <summary>
@@ -566,6 +570,32 @@ namespace MyLittleRangeBook.Recipes
                         cancellationToken);
 
         /// <summary>
+        ///     Record that a recipe is used in a firearm, which must be chambered in the same cartridge.
+        /// </summary>
+        /// <param name="recipe">The ID of the recipe, or its name if you also give the cartridge.</param>
+        /// <param name="firearm">The name or ID of the firearm.</param>
+        /// <param name="cartridge">The ID, name, or alias of the cartridge.</param>
+        [Command("link-firearm")]
+        [UsedImplicitly]
+        public Task<int> LinkFirearm(string recipe, string firearm, string? cartridge = null,
+                                     CancellationToken cancellationToken = default) =>
+            ChangeFirearmLinkAsync("link-firearm", "is linked to", recipe, firearm, cartridge, _writer.LinkFirearmAsync,
+                                   cancellationToken);
+
+        /// <summary>
+        ///     Remove the link between a recipe and a firearm.
+        /// </summary>
+        /// <param name="recipe">The ID of the recipe, or its name if you also give the cartridge.</param>
+        /// <param name="firearm">The name or ID of the firearm.</param>
+        /// <param name="cartridge">The ID, name, or alias of the cartridge.</param>
+        [Command("unlink-firearm")]
+        [UsedImplicitly]
+        public Task<int> UnlinkFirearm(string recipe, string firearm, string? cartridge = null,
+                                       CancellationToken cancellationToken = default) =>
+            ChangeFirearmLinkAsync("unlink-firearm", "is no longer linked to", recipe, firearm, cartridge,
+                                   _writer.UnlinkFirearmAsync, cancellationToken);
+
+        /// <summary>
         ///     Take a recipe out of use. It can't be changed until it is restored.
         /// </summary>
         /// <param name="recipe">The ID of the recipe, or its name if you also give the cartridge.</param>
@@ -592,6 +622,34 @@ namespace MyLittleRangeBook.Recipes
                         found => _writer.RestoreAsync(found.Id, found.Version, cancellationToken),
                         (found, _) => $"Recipe '{found.Name}' is restored.",
                         cancellationToken);
+
+        Task<int> ChangeFirearmLinkAsync(
+            string                                                                  verb,
+            string                                                                  outcome,
+            string                                                                  recipe,
+            string                                                                  firearm,
+            string?                                                                 cartridge,
+            Func<MlrbId, int, Guid, CancellationToken, Task<Result<RecipeChange>>> change,
+            CancellationToken                                                       cancellationToken)
+        {
+            string firearmName = firearm;
+            return ChangeAsync(verb, recipe, cartridge,
+                               async found =>
+                               {
+                                   Result<Firearm> foundFirearm =
+                                       await _reader.FindFirearmAsync(firearm, cancellationToken).ConfigureAwait(false);
+                                   if (foundFirearm.IsFailed)
+                                   {
+                                       return foundFirearm.ToResult();
+                                   }
+
+                                   firearmName = foundFirearm.Value.Name;
+                                   return await change(found.Id, found.Version, foundFirearm.Value.Id,
+                                                       cancellationToken).ConfigureAwait(false);
+                               },
+                               (found, _) => $"Recipe '{found.Name}' {outcome} firearm '{firearmName}'.",
+                               cancellationToken);
+        }
 
         Task<int> ChangeValuesAsync(string                                                  verb,
                                     string                                                  recipe,

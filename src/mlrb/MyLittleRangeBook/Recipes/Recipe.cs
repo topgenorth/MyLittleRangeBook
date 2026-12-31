@@ -44,6 +44,12 @@ namespace MyLittleRangeBook.Recipes
         /// </summary>
         public List<RecipeRevision> Revisions { get; set; } = [];
 
+        /// <summary>
+        ///     The firearms that this recipe is linked to. A firearm's cartridge can change after it is linked; see
+        ///     <see cref="FirearmLink.IsMismatched" />.
+        /// </summary>
+        public List<Guid> FirearmIds { get; set; } = [];
+
         public List<Note> Notes { get; set; } = [];
         public DateTimeOffset Created { get; set; }
         public DateTimeOffset Modified { get; set; }
@@ -119,6 +125,18 @@ namespace MyLittleRangeBook.Recipes
                 CreatedUtc  = e.OccurredUtc,
                 ModifiedUtc = e.OccurredUtc
             });
+            ApplyMetadata(e.CorrelationId, e.CausationId, e.OccurredUtc);
+        }
+
+        public void Apply(RecipeLinkedToFirearm e)
+        {
+            FirearmIds.Add(e.FirearmId);
+            ApplyMetadata(e.CorrelationId, e.CausationId, e.OccurredUtc);
+        }
+
+        public void Apply(RecipeUnlinkedFromFirearm e)
+        {
+            FirearmIds.Remove(e.FirearmId);
             ApplyMetadata(e.CorrelationId, e.CausationId, e.OccurredUtc);
         }
 

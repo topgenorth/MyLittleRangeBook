@@ -6,7 +6,7 @@ namespace MyLittleRangeBook.Models
     ///     A unique ID backed by a UUID version 7 and displayed as a ULID.
     /// </summary>
     [JsonConverter(typeof(MlrbIdJsonConverter))]
-    public readonly record struct MlrbId : IComparable<MlrbId>, IEquatable<MlrbId>, IParsable<MlrbId>
+    public readonly record struct MlrbId : IComparable<MlrbId>, IEquatable<MlrbId>, ISpanParsable<MlrbId>
     {
         const string ULID_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
@@ -92,25 +92,36 @@ namespace MyLittleRangeBook.Models
 
         public Guid ToGuid() => _id;
 
-        public static MlrbId Parse(string s, IFormatProvider? provider) => FromString(s);
+        /// <inheritdoc cref="TryParse(ReadOnlySpan{char}, IFormatProvider?, out MlrbId)" />
+        public static MlrbId Parse(string s, IFormatProvider? provider) => Parse(s.AsSpan(), provider);
 
-        public static bool TryParse(string? s, IFormatProvider? provider, out MlrbId result)
+        /// <inheritdoc cref="TryParse(ReadOnlySpan{char}, IFormatProvider?, out MlrbId)" />
+        public static bool TryParse(string? s, IFormatProvider? provider, out MlrbId result) =>
+            TryParse(s.AsSpan(), provider, out result);
+
+        /// <inheritdoc cref="TryParse(ReadOnlySpan{char}, IFormatProvider?, out MlrbId)" />
+        public static MlrbId Parse(ReadOnlySpan<char> s, IFormatProvider? provider) =>
+            TryParse(s, provider, out MlrbId result)
+                ? result
+                : throw new FormatException("The text is not a ULID or a UUID version 7.");
+
+        /// <summary>
+        ///     Parses a ULID or GUID, and refuses anything else. Unlike <see cref="FromString" />, this never makes an ID
+        ///     out of other text, so a mistyped command option is refused. ConsoleAppFramework only parses options of
+        ///     this type because it is <see cref="ISpanParsable{TSelf}" />.
+        /// </summary>
+        public static bool TryParse(ReadOnlySpan<char> s, IFormatProvider? provider, out MlrbId result)
         {
-            result = Empty;
-            if (string.IsNullOrWhiteSpace(s))
+            s = s.Trim();
+            if (TryParseUlid(s, out Guid guid))
             {
-                return false;
-            }
-
-            try
-            {
-                result = FromString(s);
+                result = new MlrbId(guid, allowLegacyUlid: true);
                 return true;
             }
-            catch (ArgumentException)
-            {
-                return false;
-            }
+
+            bool isValid = Guid.TryParse(s, out guid) && IsUuidVersion7(guid);
+            result = isValid ? new MlrbId(guid) : Empty;
+            return isValid;
         }
 
         public string ToUlidString()
@@ -205,7 +216,7 @@ namespace MyLittleRangeBook.Models
             return unixMilliseconds;
         }
 
-        static bool TryParseUlid(string value, out Guid guid)
+        static bool TryParseUlid(ReadOnlySpan<char> value, out Guid guid)
         {
             guid = Guid.Empty;
             if (value.Length != 26)

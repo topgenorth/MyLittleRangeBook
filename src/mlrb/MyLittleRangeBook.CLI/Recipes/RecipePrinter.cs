@@ -27,7 +27,10 @@ namespace MyLittleRangeBook.Recipes
             console.Write(table);
         }
 
-        public static void PrintDetails(IAnsiConsole console, RecipeWithCartridge item, RelatedRecipes related)
+        public static void PrintDetails(IAnsiConsole               console,
+                                        RecipeWithCartridge        item,
+                                        RelatedRecipes             related,
+                                        IReadOnlyList<FirearmLink> firearmLinks)
         {
             Recipe         recipe   = item.Recipe;
             RecipeRevision revision = recipe.CurrentRevision;
@@ -55,6 +58,11 @@ namespace MyLittleRangeBook.Recipes
             {
                 AddRow(table, "Variants", string.Join(Environment.NewLine, related.Variants.Select(
                            variant => $"{NameAndStatus(variant)}, from revision {variant.Parent!.RevisionNumber}")));
+            }
+
+            if (firearmLinks.Count > 0)
+            {
+                AddRow(table, "Firearms", string.Join(Environment.NewLine, firearmLinks.Select(Describe)));
             }
 
             AddRow(table, "Id", recipe.Id.ToString());
@@ -123,6 +131,11 @@ namespace MyLittleRangeBook.Recipes
             $"{projectile.Make} {projectile.Model} {projectile.Weight}";
 
         static string Describe(PowderProduct powder) => $"{powder.Make} {powder.Type}";
+
+        static string Describe(FirearmLink link) =>
+            link.Firearm.Name +
+            (link.Firearm.IsActive ? string.Empty : " (inactive)") +
+            (link.IsMismatched ? $" - MISMATCHED: now chambered in {link.CartridgeName}" : string.Empty);
 
         static string OrNone(string value) => value.Length == 0 ? "none" : value;
 

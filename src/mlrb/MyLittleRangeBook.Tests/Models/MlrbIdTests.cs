@@ -137,5 +137,37 @@ namespace MyLittleRangeBook.Models
 
         [Fact]
         public void New_MlrbId_with_no_args_should_not_be_Empty() => Assert.NotEqual(MlrbId.Empty, new MlrbId());
+
+        [Fact]
+        public void Parsing_reads_both_forms_of_an_id()
+        {
+            MlrbId id = new();
+
+            foreach (string text in new[] { id.ToString(), id.ToString().ToLowerInvariant(), $" {id.ToGuid()} " })
+            {
+                MlrbId.TryParse(text.AsSpan(), null, out MlrbId parsed).ShouldBeTrue();
+                parsed.ShouldBe(id);
+                MlrbId.Parse(text.AsSpan(), null).ShouldBe(id);
+                MlrbId.TryParse(text, null, out parsed).ShouldBeTrue();
+                parsed.ShouldBe(id);
+                MlrbId.Parse(text, null).ShouldBe(id);
+            }
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("6x45mm")]
+        [InlineData("01MAYRW5B0ENA8QBVK5RWVNRH")]
+        [InlineData("00000000-0000-0000-0000-000000000000")]
+        [InlineData("7d444840-9dc0-41d1-b245-5ffdce74fad2")]
+        public void Parsing_refuses_text_that_is_not_an_id(string text)
+        {
+            MlrbId.TryParse(text.AsSpan(), null, out MlrbId parsed).ShouldBeFalse();
+            parsed.ShouldBe(MlrbId.Empty);
+            Should.Throw<FormatException>(() => MlrbId.Parse(text.AsSpan(), null));
+            MlrbId.TryParse(text, null, out parsed).ShouldBeFalse();
+            parsed.ShouldBe(MlrbId.Empty);
+            Should.Throw<FormatException>(() => MlrbId.Parse(text, null));
+        }
     }
 }

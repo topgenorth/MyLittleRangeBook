@@ -65,6 +65,20 @@ namespace MyLittleRangeBook.Recipes
                                                 CancellationToken cancellationToken = default);
 
         /// <summary>
+        ///     Record that a recipe is used in a firearm, active or not. Refused unless the firearm is chambered in
+        ///     exactly the same catalog cartridge.
+        /// </summary>
+        Task<Result<RecipeChange>> LinkFirearmAsync(MlrbId            recipeId,
+                                                    int               expectedVersion,
+                                                    Guid              firearmId,
+                                                    CancellationToken cancellationToken = default);
+
+        Task<Result<RecipeChange>> UnlinkFirearmAsync(MlrbId            recipeId,
+                                                      int               expectedVersion,
+                                                      Guid              firearmId,
+                                                      CancellationToken cancellationToken = default);
+
+        /// <summary>
         ///     Take a recipe out of use. It refuses every other change until it is restored.
         /// </summary>
         Task<Result<RecipeChange>> ArchiveAsync(MlrbId            recipeId,
