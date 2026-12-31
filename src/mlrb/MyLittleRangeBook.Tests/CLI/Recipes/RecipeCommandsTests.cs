@@ -157,6 +157,47 @@ namespace MyLittleRangeBook.Tests.CLI.Recipes
         }
 
         [Fact]
+        public async Task A_firearm_can_be_linked_shown_as_mismatched_and_unlinked()
+        {
+            string id        = (await _database.CreateAsync("Varmint")).Id.ToString();
+            Guid   firearmId = await _database.CreateFirearmAsync("Tikka [T3x]");
+
+            (await RunAsync(commands => commands.LinkFirearm("varmint", " tikka [t3x] ", "6x45mm", CancellationToken)))
+               .ShouldBe(ReturnCodes.SUCCESS);
+            _display.Received(1).PrintSuccess("Recipe 'Varmint' is linked to firearm 'Tikka [T3x]'.");
+            await RunAsync(commands => commands.Show(id, cancellationToken: CancellationToken));
+            _console.Output.ShouldContain("Tikka [T3x]");
+            _console.Output.ShouldNotContain("MISMATCHED");
+
+            await _database.ChangeCartridgeAsync(firearmId, RecipeTestDatabase.TwoTwoThree.Id);
+            await _database.WriteFirearmAsync(writer => writer.DeactivateAsync("Tikka [T3x]", null, CancellationToken));
+            await RunAsync(commands => commands.Show(id, cancellationToken: CancellationToken));
+            _console.Output.ShouldContain("Tikka [T3x] (inactive) - MISMATCHED: now chambered in 223 Remington");
+
+            (await RunAsync(commands => commands.UnlinkFirearm(id, firearmId.ToString(),
+                                                               cancellationToken: CancellationToken)))
+               .ShouldBe(ReturnCodes.SUCCESS);
+            _display.Received(1).PrintSuccess("Recipe 'Varmint' is no longer linked to firearm 'Tikka [T3x]'.");
+        }
+
+        [Fact]
+        public async Task A_refused_firearm_link_is_shown_and_returned()
+        {
+            string id = (await _database.CreateAsync()).Id.ToString();
+            await _database.CreateFirearmAsync("AR-15", RecipeTestDatabase.TwoTwoThree.Id);
+
+            foreach (string firearm in new[] { "AR-15", "Unknown" })
+            {
+                (await RunAsync(commands => commands.LinkFirearm(id, firearm, cancellationToken: CancellationToken)))
+                   .ShouldBe(ReturnCodes.RECIPE_FAILURE);
+            }
+
+            _display.Received(1).PrintFailure(
+                "Firearm 'AR-15' is not chambered in exactly the same cartridge as the recipe.");
+            _display.Received(1).PrintFailure("Firearm 'Unknown' was not found.");
+        }
+
+        [Fact]
         public async Task Failures_are_shown_and_returned()
         {
             Recipe recipe = await _database.CreateAsync();

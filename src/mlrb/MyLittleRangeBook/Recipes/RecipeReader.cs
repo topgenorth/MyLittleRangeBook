@@ -1,6 +1,7 @@
 using Fisher;
 using Fisher.Linq;
 using MyLittleRangeBook.Cartridges;
+using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.Models;
 
 namespace MyLittleRangeBook.Recipes
@@ -16,6 +17,13 @@ namespace MyLittleRangeBook.Recipes
     /// <param name="Parent">The recipe that this one is a variant of, if it is one.</param>
     /// <param name="Variants">The variants of this recipe, sorted by name.</param>
     public sealed record RelatedRecipes(Recipe? Parent, IReadOnlyList<Recipe> Variants);
+
+    /// <summary>
+    ///     A firearm that a recipe is linked to.
+    /// </summary>
+    /// <param name="CartridgeName">The cartridge that the firearm is chambered in now.</param>
+    /// <param name="IsMismatched">True if that is no longer the recipe's cartridge.</param>
+    public sealed record FirearmLink(Firearm Firearm, string CartridgeName, bool IsMismatched);
 
     public interface IRecipeReader
     {
@@ -37,6 +45,17 @@ namespace MyLittleRangeBook.Recipes
 
         Task<Result<RelatedRecipes>> FindRelatedAsync(Recipe            recipe,
                                                       CancellationToken cancellationToken = default);
+
+        /// <summary>
+        ///     The firearms that a recipe is linked to, active or not, sorted by name.
+        /// </summary>
+        Task<Result<IReadOnlyList<FirearmLink>>> FindFirearmLinksAsync(Recipe            recipe,
+                                                                       CancellationToken cancellationToken = default);
+
+        /// <summary>
+        ///     Finds one firearm, active or not, by its name or ID.
+        /// </summary>
+        Task<Result<Firearm>> FindFirearmAsync(string? firearm, CancellationToken cancellationToken = default);
 
         /// <summary>
         ///     Finds one cartridge, retired or not, by its ID, name, or alias.
@@ -167,6 +186,87 @@ namespace MyLittleRangeBook.Recipes
             }
         }
 
+        public async Task<Result<IReadOnlyList<FirearmLink>>> FindFirearmLinksAsync(
+            Recipe            recipe,
+            CancellationToken cancellationToken = default)
+        {
+            if (recipe.FirearmIds.Count == 0)
+            {
+                return Array.Empty<FirearmLink>();
+            }
+
+            try
+            {
+                Result<Dictionary<MlrbId, string>> names =
+                    await GetCartridgeNamesAsync(cancellationToken).ConfigureAwait(false);
+                if (names.IsFailed)
+                {
+                    return names.ToResult();
+                }
+
+                List<FirearmLink> links = [];
+                foreach (Guid firearmId in recipe.FirearmIds)
+                {
+                    Firearm? firearm =
+                        await _session.LoadAsync<Firearm>(firearmId, cancellationToken).ConfigureAwait(false);
+                    if (firearm is null)
+                    {
+                        return Result.Fail<IReadOnlyList<FirearmLink>>($"Linked firearm {firearmId} was not found.");
+                    }
+
+                    links.Add(new FirearmLink(firearm,
+                                              names.Value.GetValueOrDefault(firearm.CartridgeId, "an unknown cartridge"),
+                                              firearm.CartridgeId != recipe.CartridgeId));
+                }
+
+                return links.OrderBy(link => link.Firearm.Name, StringComparer.OrdinalIgnoreCase).ToArray();
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                _logger.Error(exception, "Failed to find the firearms linked to recipe {RecipeId}.", recipe.Id);
+                return Result.Fail<IReadOnlyList<FirearmLink>>(exception.ToError());
+            }
+        }
+
+        public async Task<Result<Firearm>> FindFirearmAsync(string?           firearm,
+                                                            CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrWhiteSpace(firearm))
+            {
+                return Result.Fail<Firearm>("A firearm name or ID is required.");
+            }
+
+            string text = firearm.Trim();
+            try
+            {
+                string nameKey = Firearm.NormalizeName(text);
+                IReadOnlyList<Firearm> matches = await _session.Query<Firearm>()
+                                                               .Where(candidate => candidate.NameKey == nameKey)
+                                                               .ToListAsync(cancellationToken)
+                                                               .ConfigureAwait(false);
+                Firearm? found = matches.FirstOrDefault();
+                if (found is null && Guid.TryParse(text, out Guid firearmId))
+                {
+                    found = await _session.LoadAsync<Firearm>(firearmId, cancellationToken).ConfigureAwait(false);
+                }
+
+                return found is null ? Result.Fail<Firearm>($"Firearm '{text}' was not found.") : found;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                _logger.Error(exception, "Failed to find firearm {Firearm}.", text);
+                return Result.Fail<Firearm>(exception.ToError());
+            }
+        }
+
         public async Task<Result<CartridgeCatalogItem>> FindCartridgeAsync(string?           cartridge,
                                                                            CancellationToken cancellationToken = default)
         {
@@ -223,20 +323,29 @@ namespace MyLittleRangeBook.Recipes
             IEnumerable<Recipe> recipes,
             CancellationToken   cancellationToken)
         {
-            Result<IReadOnlyList<CartridgeCatalogItem>> catalog =
-                await _cartridgeCatalogService.GetAllAsync(true, cancellationToken).ConfigureAwait(false);
-            if (catalog.IsFailed)
+            Result<Dictionary<MlrbId, string>> names =
+                await GetCartridgeNamesAsync(cancellationToken).ConfigureAwait(false);
+            if (names.IsFailed)
             {
-                return catalog.ToResult();
+                return names.ToResult();
             }
 
-            Dictionary<MlrbId, string> names = catalog.Value.ToDictionary(item => item.Id, item => item.Name);
             return recipes.Select(recipe => new RecipeWithCartridge(
                                       recipe,
-                                      names.GetValueOrDefault(recipe.CartridgeId, recipe.CartridgeId.ToString())))
+                                      names.Value.GetValueOrDefault(recipe.CartridgeId,
+                                                                    recipe.CartridgeId.ToString())))
                           .OrderBy(item => item.CartridgeName, StringComparer.OrdinalIgnoreCase)
                           .ThenBy(item => item.Recipe.Name, StringComparer.OrdinalIgnoreCase)
                           .ToArray();
+        }
+
+        async Task<Result<Dictionary<MlrbId, string>>> GetCartridgeNamesAsync(CancellationToken cancellationToken)
+        {
+            Result<IReadOnlyList<CartridgeCatalogItem>> catalog =
+                await _cartridgeCatalogService.GetAllAsync(true, cancellationToken).ConfigureAwait(false);
+            return catalog.IsFailed
+                ? catalog.ToResult()
+                : catalog.Value.ToDictionary(item => item.Id, item => item.Name);
         }
     }
 }

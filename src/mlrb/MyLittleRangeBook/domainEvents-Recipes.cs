@@ -63,6 +63,22 @@ namespace MyLittleRangeBook
         Guid           CausationId,
         DateTimeOffset OccurredUtc);
 
+    /// <summary>
+    ///     The recipe is used in a firearm that was chambered in the same cartridge at the time. The link applies to the
+    ///     whole recipe, not to one revision.
+    /// </summary>
+    public readonly record struct RecipeLinkedToFirearm(
+        Guid           FirearmId,
+        Guid           CorrelationId,
+        Guid           CausationId,
+        DateTimeOffset OccurredUtc);
+
+    public readonly record struct RecipeUnlinkedFromFirearm(
+        Guid           FirearmId,
+        Guid           CorrelationId,
+        Guid           CausationId,
+        DateTimeOffset OccurredUtc);
+
     public readonly record struct RecipeArchived(
         Guid           CorrelationId,
         Guid           CausationId,

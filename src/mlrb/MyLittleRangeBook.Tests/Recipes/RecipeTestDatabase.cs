@@ -3,6 +3,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using MyLittleRangeBook.Cartridges;
+using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.Models;
 using MyLittleRangeBook.Recipes;
 using MyLittleRangeBook.Sqlite;
@@ -72,6 +73,41 @@ namespace MyLittleRangeBook.Tests.Recipes
         {
             await using AsyncServiceScope scope = _services.CreateAsyncScope();
             return await action(scope.ServiceProvider.GetRequiredService<IRecipeReader>());
+        }
+
+        public async Task<T> WriteFirearmAsync<T>(Func<IFirearmEventWriter, Task<T>> action)
+        {
+            await using AsyncServiceScope scope = _services.CreateAsyncScope();
+            return await action(scope.ServiceProvider.GetRequiredService<IFirearmEventWriter>());
+        }
+
+        public async Task<Guid> CreateFirearmAsync(string name = "Tikka", MlrbId? cartridgeId = null)
+        {
+            Result<Guid> created = await WriteFirearmAsync(writer => writer.CreateAsync(
+                name, cartridgeId ?? SixByFortyFive.Id, FirearmType.Rifle, TestContext.Current.CancellationToken));
+            created.IsSuccess.ShouldBeTrue(string.Join("; ", created.Errors));
+            return created.Value;
+        }
+
+        public async Task ChangeCartridgeAsync(Guid firearmId, MlrbId cartridgeId)
+        {
+            Result<DateTimeOffset> updated = await WriteFirearmAsync(writer => writer.UpdateDetailsAsync(
+                firearmId, cartridgeId, FirearmType.Rifle, cancellationToken: TestContext.Current.CancellationToken));
+            updated.IsSuccess.ShouldBeTrue(string.Join("; ", updated.Errors));
+        }
+
+        /// <summary>
+        ///     Adds a firearm the way it was recorded before firearms had cartridges.
+        /// </summary>
+        public async Task<Guid> CreateFirearmWithoutCartridgeAsync(string name)
+        {
+            Guid firearmId = Guid.CreateVersion7();
+            await using AsyncServiceScope scope = _services.CreateAsyncScope();
+            Fisher.IDocumentSession session = scope.ServiceProvider.GetRequiredService<Fisher.IDocumentSession>();
+            session.Events.StartStream<Firearm>(firearmId,
+                                                new FirearmCreated(name, DateTimeOffset.UtcNow, Guid.CreateVersion7()));
+            await session.SaveChangesAsync(TestContext.Current.CancellationToken);
+            return firearmId;
         }
 
         public async Task<T> QueryAsync<T>(Func<Fisher.IQuerySession, Task<T>> action)

@@ -3,6 +3,7 @@ using Fisher.Linq;
 using JasperFx;
 using JasperFx.Events;
 using MyLittleRangeBook.Cartridges;
+using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.Models;
 
 namespace MyLittleRangeBook.Recipes
@@ -142,6 +143,34 @@ namespace MyLittleRangeBook.Recipes
                             string.IsNullOrWhiteSpace(text)
                                 ? Fail("The text of the note is required.")
                                 : Record(new RecipeNoteAdded(text.Trim(), commandId, commandId, occurredUtc)),
+                        cancellationToken);
+
+        public Task<Result<RecipeChange>> LinkFirearmAsync(MlrbId            recipeId,
+                                                           int               expectedVersion,
+                                                           Guid              firearmId,
+                                                           CancellationToken cancellationToken = default) =>
+            ChangeAsync(recipeId, expectedVersion, async (recipe, commandId, occurredUtc) =>
+            {
+                if (recipe.FirearmIds.Contains(firearmId))
+                {
+                    return Result.Ok<object?>(null);
+                }
+
+                Result firearm = await ValidateFirearmAsync(firearmId, recipe.CartridgeId, cancellationToken)
+                                    .ConfigureAwait(false);
+                return firearm.IsFailed
+                    ? firearm
+                    : Result.Ok<object?>(new RecipeLinkedToFirearm(firearmId, commandId, commandId, occurredUtc));
+            }, cancellationToken);
+
+        public Task<Result<RecipeChange>> UnlinkFirearmAsync(MlrbId            recipeId,
+                                                             int               expectedVersion,
+                                                             Guid              firearmId,
+                                                             CancellationToken cancellationToken = default) =>
+            ChangeAsync(recipeId, expectedVersion, (recipe, commandId, occurredUtc) =>
+                            recipe.FirearmIds.Contains(firearmId)
+                                ? Record(new RecipeUnlinkedFromFirearm(firearmId, commandId, commandId, occurredUtc))
+                                : NothingToRecord(),
                         cancellationToken);
 
         public Task<Result<RecipeChange>> ArchiveAsync(MlrbId            recipeId,
@@ -342,6 +371,25 @@ namespace MyLittleRangeBook.Recipes
 
             return Result.OkIf(cartridge.IsActive,
                                $"Cartridge '{cartridge.Name}' is retired, so it can't be used for a new recipe.");
+        }
+
+        async Task<Result> ValidateFirearmAsync(Guid              firearmId,
+                                                MlrbId            cartridgeId,
+                                                CancellationToken cancellationToken)
+        {
+            Firearm? firearm = await _session.LoadAsync<Firearm>(firearmId, cancellationToken).ConfigureAwait(false);
+            if (firearm is null)
+            {
+                return Result.Fail($"Firearm {firearmId} was not found.");
+            }
+
+            if (firearm.CartridgeId == MlrbId.Empty)
+            {
+                return Result.Fail($"Firearm '{firearm.Name}' has no cartridge. Set its cartridge before you link it.");
+            }
+
+            return Result.OkIf(firearm.CartridgeId == cartridgeId,
+                               $"Firearm '{firearm.Name}' is not chambered in exactly the same cartridge as the recipe.");
         }
 
         async Task<Result> ValidateNameIsFreeAsync(MlrbId            recipeId,
