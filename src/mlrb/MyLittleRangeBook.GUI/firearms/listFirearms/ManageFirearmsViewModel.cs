@@ -70,16 +70,16 @@ namespace MyLittleRangeBook.GUI
                                                  throw new InvalidOperationException(
                                                   "No SynchronizationContext provided.");
 
-            IObservable<Func<FirearmViewModel, bool>> statusFilter =
-                this.ObserveValue(nameof(ShowInactive), () => ShowInactive)
-                    .StartWith(ShowInactive)
-                    .DistinctUntilChanged()
-                    .Select(showInactive =>
-                                (Func<FirearmViewModel, bool>)(firearm => IsVisible(firearm, showInactive)));
+            IObservable<Func<FirearmViewModel, bool>> filter =
+                this.ObserveValue(nameof(FilterString), () => FilterString)
+                    .CombineLatest(this.ObserveValue(nameof(ShowInactive), () => ShowInactive),
+                                   (filterText, showInactive) =>
+                                       (Func<FirearmViewModel, bool>)(firearm =>
+                                           IsVisible(firearm, filterText, showInactive)));
 
             _firearmViewModelCache.Connect()
                                   .AutoRefresh(firearm => firearm.Status)
-                                  .Filter(statusFilter)
+                                  .Filter(filter)
                                   .ObserveOn(syncContext)
                                   .SortBy(x => Firearm.NormalizeName(x.Name), resetThreshold: 500)
                                   .Bind(out _firearmViewModels)
@@ -93,7 +93,7 @@ namespace MyLittleRangeBook.GUI
         public ReadOnlyObservableCollection<FirearmViewModel> FirearmViewModels => _firearmViewModels;
 
         /// <summary>
-        ///     The string used to filter the list of firearms.
+        ///     The text that the names of the listed firearms must contain.
         /// </summary>
         [ObservableProperty]
         public partial string? FilterString { get; set; }
@@ -234,7 +234,7 @@ namespace MyLittleRangeBook.GUI
 
             firearm.Modified = result.Value.ModifiedUtc;
             firearm.Status   = newStatus;
-            if (!IsVisible(firearm, ShowInactive))
+            if (!IsVisible(firearm))
             {
                 SelectedFirearm = null;
             }
@@ -261,7 +261,7 @@ namespace MyLittleRangeBook.GUI
             if (result is not null)
             {
                 _firearmViewModelCache.AddOrUpdate(result);
-                SelectedFirearm = IsVisible(result, ShowInactive) ? result : null;
+                SelectedFirearm = IsVisible(result) ? result : null;
             }
         }
 
@@ -330,30 +330,16 @@ namespace MyLittleRangeBook.GUI
 
             Dispatcher.UIThread.Post(() =>
                                          SelectedFirearm =
-                                             prevFirearm.HasValue && IsVisible(prevFirearm.Value, ShowInactive)
+                                             prevFirearm.HasValue && IsVisible(prevFirearm.Value)
                                                  ? prevFirearm.Value
                                                  : null);
         }
 
-        static bool IsVisible(FirearmViewModel firearm, bool showInactive) => showInactive || firearm.IsActive;
+        bool IsVisible(FirearmViewModel firearm) => IsVisible(firearm, FilterString, ShowInactive);
 
-        /// <summary>
-        ///     Creates a filter function for text-based filtering of SimpleRangeSessions.
-        ///     Searches in both title and description fields using case-insensitive comparison.
-        /// </summary>
-        /// <param name="filterText">The text to search for (null/empty shows all items)</param>
-        /// <returns>Filter function for use with DynamicData</returns>
-        static Func<FirearmViewModel, bool> FilterByNameObservable(string? filterText) =>
-            item =>
-            {
-                // No filter text means this item should be visible
-                if (string.IsNullOrWhiteSpace(filterText))
-                {
-                    return true;
-                }
-
-                // Search filter text in title and description (case-insensitive)
-                return item.Name?.Contains(filterText, StringComparison.OrdinalIgnoreCase) ?? false;
-            };
+        static bool IsVisible(FirearmViewModel firearm, string? filterText, bool showInactive) =>
+            (showInactive || firearm.IsActive) &&
+            (string.IsNullOrWhiteSpace(filterText) ||
+             firearm.Name.Contains(filterText.Trim(), StringComparison.OrdinalIgnoreCase));
     }
 }
