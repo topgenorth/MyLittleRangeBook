@@ -14,7 +14,7 @@ namespace MyLittleRangeBook.GUI.Tests
         [AvaloniaFact]
         public void ShowUpdateFailureAsync_ShowsTheReasonWhenTheMainWindowOpens()
         {
-            MainViewModel viewModel = new(null!, null!, null!, participant => new DialogService(participant));
+            MainViewModel viewModel = new(null!, null!, null!, null!, participant => new DialogService(participant));
             Window window = new() { Content = new MainView(), DataContext = viewModel };
             // The theme supplies the layer that dialogs are shown in.
             window.Styles.Add(new FluentTheme());

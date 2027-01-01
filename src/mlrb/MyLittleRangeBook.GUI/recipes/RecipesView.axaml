@@ -1,0 +1,142 @@
+<UserControl x:Class="MyLittleRangeBook.GUI.RecipesView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:controls="clr-namespace:SharedControls.Controls;assembly=SharedControls"
+             xmlns:gui="clr-namespace:MyLittleRangeBook.GUI"
+             d:DesignHeight="600"
+             d:DesignWidth="1000"
+             x:DataType="gui:RecipesViewModel"
+             mc:Ignorable="d">
+    <UserControl.Styles>
+        <Style Selector="Grid#Panes > DockPanel#ListPane">
+            <Setter Property="Grid.Column" Value="0" />
+        </Style>
+        <Style Selector="Grid#Panes > DockPanel#DetailsPane">
+            <Setter Property="Grid.Column" Value="1" />
+        </Style>
+        <Style Selector="Grid#Panes.narrow > DockPanel">
+            <Setter Property="Grid.Column" Value="0" />
+            <Setter Property="Grid.ColumnSpan" Value="2" />
+        </Style>
+    </UserControl.Styles>
+
+    <DockPanel VerticalSpacing="5">
+        <!-- The ToolBar  -->
+        <Border DockPanel.Dock="Top"
+                Padding="4"
+                Margin="10,5"
+                Background="{DynamicResource CommandBarBackground}"
+                CornerRadius="20"
+                BoxShadow="2 2 5 1 gray"
+                IsVisible="{Binding IsListVisible}">
+            <WrapPanel ItemSpacing="5">
+                <Button Classes="toolBar"
+                        Content="{DynamicResource PhosphorIcons.ArrowCounterClockwiseLight}"
+                        Command="{Binding RefreshCommand}"
+                        ToolTip.Tip="Refresh the List" />
+
+                <Separator VerticalAlignment="Stretch" Width="1" Height="NaN"
+                           Margin="0,5" />
+
+                <controls:LabeledControl Header="Search:" HeaderPosition="Left">
+                    <TextBox x:Name="SearchBox"
+                             CornerRadius="8"
+                             Width="220"
+                             Text="{Binding FilterString}"
+                             PlaceholderText="Find recipes..." />
+                </controls:LabeledControl>
+
+                <ComboBox x:Name="CartridgeBox"
+                          Width="200"
+                          VerticalAlignment="Center"
+                          ItemsSource="{Binding Cartridges}"
+                          SelectedItem="{Binding SelectedCartridge}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="gui:RecipeCartridgeFilter">
+                            <TextBlock Text="{Binding Name}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+
+                <CheckBox Content="Show archived"
+                          VerticalAlignment="Center"
+                          IsChecked="{Binding ShowArchived}" />
+            </WrapPanel>
+        </Border>
+
+        <TextBlock DockPanel.Dock="Top"
+                   Margin="15,5"
+                   Foreground="{DynamicResource SystemControlErrorTextForegroundBrush}"
+                   IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
+                   Text="{Binding ErrorMessage}" />
+
+        <Grid x:Name="Panes" ColumnDefinitions="340,*" Classes.narrow="{Binding IsNarrow}">
+            <DockPanel x:Name="ListPane" IsVisible="{Binding IsListVisible}">
+                <TextBlock DockPanel.Dock="Top"
+                           Margin="15,5"
+                           IsVisible="{Binding EmptyMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
+                           Text="{Binding EmptyMessage}" />
+
+                <ListBox x:Name="RecipeList"
+                         ItemsSource="{Binding Rows}"
+                         SelectedItem="{Binding SelectedRow}">
+                    <ListBox.ItemContainerTheme>
+                        <ControlTheme TargetType="ListBoxItem"
+                                      BasedOn="{StaticResource {x:Type ListBoxItem}}"
+                                      x:DataType="gui:RecipeListRow">
+                            <Setter Property="IsEnabled" Value="{Binding CanBeSelected}" />
+                        </ControlTheme>
+                    </ListBox.ItemContainerTheme>
+                    <ListBox.DataTemplates>
+                        <DataTemplate DataType="gui:RecipeCartridgeRow">
+                            <TextBlock FontWeight="Bold"
+                                       Foreground="{DynamicResource SystemControlHighlightAccentBrush}"
+                                       Text="{Binding CartridgeName}" />
+                        </DataTemplate>
+                        <DataTemplate DataType="gui:RecipeRow">
+                            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10">
+                                <TextBlock FontWeight="SemiBold" Text="{Binding Name}" />
+                                <TextBlock Grid.Row="1" FontSize="12" Text="{Binding Projectile}" />
+                                <TextBlock Grid.Row="2" FontSize="12" Text="{Binding Powder}" />
+                                <TextBlock Grid.Column="1"
+                                           FontSize="12"
+                                           HorizontalAlignment="Right"
+                                           Text="{Binding RevisionText}" />
+                                <TextBlock Grid.Column="1"
+                                           Grid.Row="1"
+                                           FontSize="12"
+                                           FontStyle="Italic"
+                                           IsVisible="{Binding IsArchived}"
+                                           Text="Archived" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.DataTemplates>
+                </ListBox>
+            </DockPanel>
+
+            <DockPanel x:Name="DetailsPane" IsVisible="{Binding IsDetailsVisible}">
+                <Button x:Name="BackButton"
+                        DockPanel.Dock="Top"
+                        Margin="10,5"
+                        Command="{Binding BackCommand}"
+                        Content="Back"
+                        IsVisible="{Binding IsNarrow}" />
+                <Panel>
+                    <TextBlock HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               IsVisible="{Binding SelectedRow, Converter={x:Static ObjectConverters.IsNull}}"
+                               Text="Select a recipe to see it here." />
+                    <ContentControl Content="{Binding Details}">
+                        <ContentControl.DataTemplates>
+                            <DataTemplate DataType="gui:RecipeDetailsViewModel">
+                                <gui:RecipeDetailsView />
+                            </DataTemplate>
+                        </ContentControl.DataTemplates>
+                    </ContentControl>
+                </Panel>
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</UserControl>
