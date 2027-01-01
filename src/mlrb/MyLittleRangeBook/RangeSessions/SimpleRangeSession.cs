@@ -136,6 +136,7 @@ namespace MyLittleRangeBook.RangeSessions
             CreationEventId = @event.Id;
             CorrelationId   = rangeSessionEvent.CorrelationId;
             CausationId     = GetCausationId(rangeSessionEvent.CausationId, rangeSessionEvent.Id);
+            EventDate       = rangeSessionEvent.EventDate.ToDateTime(TimeOnly.MinValue);
             FirearmName     = rangeSessionEvent.FirearmName;
             RangeName       = rangeSessionEvent.RangeName;
             RoundsFired     = rangeSessionEvent.RoundsFired;

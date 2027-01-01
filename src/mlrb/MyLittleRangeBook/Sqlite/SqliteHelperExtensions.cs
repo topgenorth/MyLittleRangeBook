@@ -228,6 +228,7 @@ namespace MyLittleRangeBook.Sqlite
             services.TryAddSingleton<ISqliteHelper, SqliteHelper>();
             services.TryAddScoped<IFirearmRoundCountService, SqliteFirearmRoundCountService>();
             services.TryAddSingleton<IFirearmNameKeyRepair, FirearmNameKeyRepair>();
+            services.TryAddSingleton<IGuiRangeSessionDateRepair, GuiRangeSessionDateRepair>();
 
 
             return services;
