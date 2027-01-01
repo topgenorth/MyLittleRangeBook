@@ -113,8 +113,12 @@ namespace MyLittleRangeBook.GUI
                     throw new InvalidOperationException($"Failed to apply DbUp migrations: {migrationError}");
                 }
 
-                // A failure is logged by the repair, and doesn't stop the application from starting.
+                // The repairs log their failures and don't stop the application from starting.
                 App.Services.GetRequiredService<IFirearmNameKeyRepair>()
+                   .RepairAsync()
+                   .GetAwaiter()
+                   .GetResult();
+                App.Services.GetRequiredService<IGuiRangeSessionDateRepair>()
                    .RepairAsync()
                    .GetAwaiter()
                    .GetResult();

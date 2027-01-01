@@ -63,8 +63,9 @@ ConsoleApp.ConsoleAppBuilder app = ConsoleApp.Create();
 ILogger logger = host.Services.GetRequiredService<ILogger>();
 logger.Debug("MyLittleRangeBook CLI v{AppVersion}", typeof(ReturnCodes).Assembly.GetAssemblyVersionInformation());
 
-// A failure is logged by the repair, and doesn't stop the command from running.
+// The repairs log their failures and don't stop the command from running.
 await host.Services.GetRequiredService<IFirearmNameKeyRepair>().RepairAsync().ConfigureAwait(false);
+await host.Services.GetRequiredService<IGuiRangeSessionDateRepair>().RepairAsync().ConfigureAwait(false);
 
 await app.RunAsync(args).ConfigureAwait(false);
 
