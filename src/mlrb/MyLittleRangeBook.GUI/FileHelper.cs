@@ -31,5 +31,19 @@ namespace MyLittleRangeBook.GUI.Helper
             Patterns = ["*.csv"],
             MimeTypes = ["text/csv"]
         };
+
+        /// <summary>
+        ///     File type filter shared by the firearm and range-session image pickers.
+        /// </summary>
+        internal static FilePickerFileType ImageFileType { get; } = new("Images")
+        {
+            Patterns = ["*.png", "*.jpg", "*.jpeg", "*.bmp", "*.gif", "*.webp"],
+            AppleUniformTypeIdentifiers =
+            [
+                "public.png", "public.jpeg", "com.microsoft.bmp", "com.compuserve.gif",
+                "org.webmproject.webp"
+            ],
+            MimeTypes = ["image/png", "image/jpeg", "image/bmp", "image/gif", "image/webp"]
+        };
     }
 }

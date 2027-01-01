@@ -1,7 +1,10 @@
+using Avalonia.Headless.XUnit;
+using Avalonia.Platform.Storage;
 using Fisher;
 using FluentResults;
 using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.GUI;
+using MyLittleRangeBook.GUI.Helper;
 using MyLittleRangeBook.ImageAssets;
 using MyLittleRangeBook.RangeSessions;
 using NSubstitute;
@@ -357,6 +360,33 @@ namespace MyLittleRangeBook.GUI.Tests
             item.Validate();
 
             Assert.True(item.HasErrors);
+        }
+
+        [AvaloniaFact]
+        public async Task AddImageFiles_AddsWebpImageToNewRangeSession()
+        {
+            byte[] bytes = Convert.FromBase64String(
+                "UklGRjwAAABXRUJQVlA4IDAAAADQAQCdASoCAAIAAUAmJaACdLoB+AADsAD+8ut//NgVzXPv9//S4P0uD9Lg/9KQAAA=");
+            SimpleRangeSessionViewModel item = NewRangeSession();
+            EditSimpleRangeSessionViewModel viewModel = CreateViewModel(
+                item, Substitute.For<IRangeSessionEventWriter>(), Substitute.For<IDialogService>());
+            IStorageFile file = Substitute.For<IStorageFile>();
+            file.Name.Returns("target.webp");
+            file.OpenReadAsync().Returns(Task.FromResult<Stream>(new MemoryStream(bytes)));
+
+            await viewModel.AddImageFilesAsync([file]);
+
+            SimpleRangeSessionImageViewModel image = Assert.Single(viewModel.Images);
+            Assert.Equal("target.webp", image.OriginalFileName);
+            Assert.Equal("image/webp", image.MediaType);
+            Assert.Equal(bytes, image.ImageBytes);
+        }
+
+        [Fact]
+        public void ImagePicker_OffersWebpFiles()
+        {
+            Assert.Contains("*.webp", FileHelper.ImageFileType.Patterns!);
+            Assert.Contains("image/webp", FileHelper.ImageFileType.MimeTypes!);
         }
 
         static SimpleRangeSessionViewModel NewRangeSession() =>
