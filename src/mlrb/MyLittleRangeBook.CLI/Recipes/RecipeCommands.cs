@@ -299,7 +299,7 @@ namespace MyLittleRangeBook.Recipes
             });
 
         /// <summary>
-        ///     Show the current revision of a recipe, with its notes, parent, variants, and linked firearms.
+        ///     Show the current revision of a recipe, with its velocities, notes, parent, variants, and linked firearms.
         /// </summary>
         /// <param name="recipe">The ID of the recipe, or its name if you also give the cartridge.</param>
         /// <param name="cartridge">The ID, name, or alias of the cartridge.</param>
@@ -319,10 +319,14 @@ namespace MyLittleRangeBook.Recipes
                     await _reader.FindRelatedAsync(found.Value.Recipe, cancellationToken).ConfigureAwait(false);
                 Result<IReadOnlyList<FirearmLink>> firearmLinks =
                     await _reader.FindFirearmLinksAsync(found.Value.Recipe, cancellationToken).ConfigureAwait(false);
-                Result details = Result.Merge(related.ToResult(), firearmLinks.ToResult());
+                Result<IReadOnlyList<VelocityDetails>> velocities =
+                    await _reader.FindVelocitiesAsync(found.Value.Recipe, found.Value.Recipe.CurrentRevision.Number,
+                                                      cancellationToken).ConfigureAwait(false);
+                Result details = Result.Merge(related.ToResult(), firearmLinks.ToResult(), velocities.ToResult());
                 if (details.IsSuccess)
                 {
-                    RecipePrinter.PrintDetails(CliDisplay.Console, found.Value, related.Value, firearmLinks.Value);
+                    RecipePrinter.PrintDetails(CliDisplay.Console, found.Value, related.Value, firearmLinks.Value,
+                                               velocities.Value);
                 }
 
                 return details;
@@ -536,7 +540,7 @@ namespace MyLittleRangeBook.Recipes
             return ChangeValuesAsync("correct", recipe, cartridge, options,
                                      (found, values) => _writer.CorrectAsync(found.Id, found.Version, values,
                                          cancellationToken),
-                                     cancellationToken);
+                                     cancellationToken, WarnAboutPredictedVelocities);
         }
 
         /// <summary>
@@ -594,6 +598,193 @@ namespace MyLittleRangeBook.Recipes
                                        CancellationToken cancellationToken = default) =>
             ChangeFirearmLinkAsync("unlink-firearm", "is no longer linked to", recipe, firearm, cartridge,
                                    _writer.UnlinkFirearmAsync, cancellationToken);
+
+        /// <summary>
+        ///     Record a velocity that reloading software calculated. It is in ft/s, and the barrel length in inches, unless you give a unit.
+        /// </summary>
+        /// <param name="recipe">The ID of the recipe, or its name if you also give the cartridge.</param>
+        /// <param name="velocity">The muzzle velocity.</param>
+        /// <param name="source">What calculated it, such as QuickLOAD.</param>
+        /// <param name="barrelLength">The barrel length it was calculated for.</param>
+        /// <param name="cartridge">The ID, name, or alias of the cartridge.</param>
+        /// <param name="revision">The revision it belongs to. Leave it out to use the current one.</param>
+        /// <param name="velocityUnit">ft/s or m/s.</param>
+        /// <param name="barrelLengthUnit">in or mm.</param>
+        /// <param name="note">A note about the velocity.</param>
+        [Command("velocity-add-predicted")]
+        [UsedImplicitly]
+        public Task<int> AddPredictedVelocity(
+            string recipe,
+            decimal velocity,
+            string source,
+            decimal barrelLength,
+            string? cartridge = null,
+            int? revision = null,
+            string? velocityUnit = null,
+            string? barrelLengthUnit = null,
+            string? note = null,
+            CancellationToken cancellationToken = default) =>
+            ChangeAsync("velocity-add-predicted", recipe, cartridge,
+                        async found =>
+                        {
+                            List<string> errors = [];
+                            Measurement<VelocityUnit>? predicted = RecipeOptions.Measure<VelocityUnit>(
+                                "velocity", velocity, velocityUnit, null, errors);
+                            Measurement<LengthUnit>? barrel = RecipeOptions.Measure<LengthUnit>(
+                                "barrel-length", barrelLength, barrelLengthUnit, null, errors);
+                            return errors.Count > 0
+                                ? Result.Fail<RecipeChange>(errors)
+                                : await _writer.AddPredictedVelocityAsync(
+                                    found.Id, found.Version,
+                                    new PredictedVelocity(predicted!, source, barrel!) { Note = note }, revision,
+                                    cancellationToken).ConfigureAwait(false);
+                        },
+                        (found, _) => $"Predicted velocity {found.NextVelocityNumber} added to revision " +
+                                      $"{revision ?? found.CurrentRevision.Number} of recipe '{found.Name}'.",
+                        cancellationToken);
+
+        /// <summary>
+        ///     Record a velocity that was measured at the range. This links the firearm to the recipe if it isn't linked yet.
+        /// </summary>
+        /// <param name="recipe">The ID of the recipe, or its name if you also give the cartridge.</param>
+        /// <param name="velocity">The average muzzle velocity.</param>
+        /// <param name="firearm">The name or ID of the firearm.</param>
+        /// <param name="cartridge">The ID, name, or alias of the cartridge.</param>
+        /// <param name="revision">The revision it belongs to. Leave it out to use the current one.</param>
+        /// <param name="date">When the shots were fired. Leave it out to use the date of the range session, or today.</param>
+        /// <param name="rangeSession">The ID of the range session, which must be for the same firearm.</param>
+        /// <param name="velocityUnit">ft/s or m/s, which also applies to the standard deviation and extreme spread.</param>
+        /// <param name="shots">The number of shots.</param>
+        /// <param name="standardDeviation">The standard deviation.</param>
+        /// <param name="extremeSpread">The difference between the fastest and slowest shots.</param>
+        /// <param name="barrelLength">The length of the barrel.</param>
+        /// <param name="barrelLengthUnit">in or mm.</param>
+        /// <param name="altitude">The height above sea level.</param>
+        /// <param name="altitudeUnit">ft or m.</param>
+        /// <param name="temperature">The air temperature.</param>
+        /// <param name="temperatureUnit">F or C.</param>
+        /// <param name="humidity">The relative humidity, as a percentage.</param>
+        /// <param name="note">A note about the velocity.</param>
+        [Command("velocity-add-actual")]
+        [UsedImplicitly]
+        public Task<int> AddActualVelocity(
+            string recipe,
+            decimal velocity,
+            string firearm,
+            string? cartridge = null,
+            int? revision = null,
+            DateOnly? date = null,
+            Guid? rangeSession = null,
+            string? velocityUnit = null,
+            int? shots = null,
+            decimal? standardDeviation = null,
+            decimal? extremeSpread = null,
+            decimal? barrelLength = null,
+            string? barrelLengthUnit = null,
+            decimal? altitude = null,
+            string? altitudeUnit = null,
+            decimal? temperature = null,
+            string? temperatureUnit = null,
+            decimal? humidity = null,
+            string? note = null,
+            CancellationToken cancellationToken = default)
+        {
+            Firearm? usedFirearm = null;
+            return ChangeAsync("velocity-add-actual", recipe, cartridge,
+                               async found =>
+                               {
+                                   Result<Firearm> foundFirearm =
+                                       await _reader.FindFirearmAsync(firearm, cancellationToken).ConfigureAwait(false);
+                                   if (foundFirearm.IsFailed)
+                                   {
+                                       return foundFirearm.ToResult();
+                                   }
+
+                                   usedFirearm = foundFirearm.Value;
+                                   List<string> errors = [];
+                                   Measurement<VelocityUnit>? average = RecipeOptions.Measure<VelocityUnit>(
+                                       "velocity", velocity, velocityUnit, null, errors);
+                                   ActualVelocity actual = new(average!, usedFirearm.Id)
+                                   {
+                                       ShotDate          = date,
+                                       ShotCount         = shots,
+                                       StandardDeviation = standardDeviation,
+                                       ExtremeSpread     = extremeSpread,
+                                       BarrelLength = RecipeOptions.Measure<LengthUnit>(
+                                           "barrel-length", barrelLength, barrelLengthUnit, null, errors),
+                                       Altitude = RecipeOptions.Measure<AltitudeUnit>(
+                                           "altitude", altitude, altitudeUnit, null, errors),
+                                       Temperature = RecipeOptions.Measure<TemperatureUnit>(
+                                           "temperature", temperature, temperatureUnit, null, errors),
+                                       Humidity       = humidity,
+                                       RangeSessionId = rangeSession,
+                                       Note           = note
+                                   };
+                                   return errors.Count > 0
+                                       ? Result.Fail<RecipeChange>(errors)
+                                       : await _writer.AddActualVelocityAsync(found.Id, found.Version, actual, revision,
+                                                                              cancellationToken).ConfigureAwait(false);
+                               },
+                               (found, _) => $"Actual velocity {found.NextVelocityNumber} added to revision " +
+                                             $"{revision ?? found.CurrentRevision.Number} of recipe '{found.Name}'." +
+                                             (found.FirearmIds.Contains(usedFirearm!.Id)
+                                                 ? string.Empty
+                                                 : $" Firearm '{usedFirearm.Name}' is now linked to the recipe."),
+                               cancellationToken);
+        }
+
+        /// <summary>
+        ///     Remove a predicted or actual velocity from a recipe. To fix a mistake, remove the velocity and add it again.
+        /// </summary>
+        /// <param name="recipe">The ID of the recipe, or its name if you also give the cartridge.</param>
+        /// <param name="number">The number of the velocity, as shown by velocity-list.</param>
+        /// <param name="cartridge">The ID, name, or alias of the cartridge.</param>
+        [Command("velocity-remove")]
+        [UsedImplicitly]
+        public Task<int> RemoveVelocity(string recipe, int number, string? cartridge = null,
+                                        CancellationToken cancellationToken = default) =>
+            ChangeAsync("velocity-remove", recipe, cartridge,
+                        found => _writer.RemoveVelocityAsync(found.Id, found.Version, number, cancellationToken),
+                        (found, _) => $"Velocity {number} removed from recipe '{found.Name}'.",
+                        cancellationToken);
+
+        /// <summary>
+        ///     List the predicted and actual velocities of every revision of a recipe.
+        /// </summary>
+        /// <param name="recipe">The ID of the recipe, or its name if you also give the cartridge.</param>
+        /// <param name="cartridge">The ID, name, or alias of the cartridge.</param>
+        [Command("velocity-list")]
+        [UsedImplicitly]
+        public Task<int> ListVelocities(string recipe, string? cartridge = null,
+                                        CancellationToken cancellationToken = default) =>
+            RunAsync("velocity-list", async () =>
+            {
+                Result<RecipeWithCartridge> found =
+                    await _reader.FindAsync(recipe, cartridge, cancellationToken).ConfigureAwait(false);
+                if (found.IsFailed)
+                {
+                    return found.ToResult();
+                }
+
+                Result<IReadOnlyList<VelocityDetails>> velocities =
+                    await _reader.FindVelocitiesAsync(found.Value.Recipe, cancellationToken: cancellationToken)
+                                 .ConfigureAwait(false);
+                if (velocities.IsFailed)
+                {
+                    return velocities.ToResult();
+                }
+
+                if (velocities.Value.Count == 0)
+                {
+                    CliDisplay.PrintInfo($"Recipe '{found.Value.Recipe.Name}' has no velocities to list.");
+                }
+                else
+                {
+                    RecipePrinter.PrintVelocities(CliDisplay.Console, velocities.Value);
+                }
+
+                return Result.Ok();
+            });
 
         /// <summary>
         ///     Take a recipe out of use. It can't be changed until it is restored.
@@ -656,7 +847,8 @@ namespace MyLittleRangeBook.Recipes
                                     string?                                                 cartridge,
                                     RecipeOptions                                           options,
                                     Func<Recipe, RecipeValues, Task<Result<RecipeChange>>> change,
-                                    CancellationToken                                       cancellationToken) =>
+                                    CancellationToken                                       cancellationToken,
+                                    Action<Recipe>?                                         afterChange = null) =>
             ChangeAsync(verb, recipe, cartridge,
                         async found =>
                         {
@@ -666,14 +858,29 @@ namespace MyLittleRangeBook.Recipes
                                 : await change(found, values.Value).ConfigureAwait(false);
                         },
                         (found, changed) => $"Recipe '{found.Name}' is saved at revision {changed.RevisionNumber}.",
-                        cancellationToken);
+                        cancellationToken, afterChange);
+
+        void WarnAboutPredictedVelocities(Recipe recipe)
+        {
+            int[] numbers = recipe.Velocities
+                                  .Where(velocity => velocity.Predicted is not null &&
+                                                     velocity.RevisionNumber == recipe.CurrentRevision.Number)
+                                  .Select(velocity => velocity.Number)
+                                  .ToArray();
+            if (numbers.Length > 0)
+            {
+                CliDisplay.PrintWarning($"Recheck the predicted velocities of this revision: {string.Join(", ", numbers)}. " +
+                                        "They may have been calculated from the values you corrected.");
+            }
+        }
 
         Task<int> ChangeAsync(string                                   verb,
                               string                                   recipe,
                               string?                                  cartridge,
                               Func<Recipe, Task<Result<RecipeChange>>> change,
                               Func<Recipe, RecipeChange, string>       describe,
-                              CancellationToken                        cancellationToken) =>
+                              CancellationToken                        cancellationToken,
+                              Action<Recipe>?                          afterChange = null) =>
             RunAsync(verb, async () =>
             {
                 Result<RecipeWithCartridge> found =
@@ -689,6 +896,10 @@ namespace MyLittleRangeBook.Recipes
                     CliDisplay.PrintSuccess(changed.Value.Changed
                                                 ? describe(found.Value.Recipe, changed.Value)
                                                 : "There was nothing to change, so nothing was saved.");
+                    if (changed.Value.Changed)
+                    {
+                        afterChange?.Invoke(found.Value.Recipe);
+                    }
                 }
 
                 return changed.ToResult();

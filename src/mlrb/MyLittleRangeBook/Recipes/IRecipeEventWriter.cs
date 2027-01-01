@@ -79,6 +79,35 @@ namespace MyLittleRangeBook.Recipes
                                                       CancellationToken cancellationToken = default);
 
         /// <summary>
+        ///     Record a velocity that reloading software calculated.
+        /// </summary>
+        /// <param name="revisionNumber">The revision it belongs to, or null for the current one.</param>
+        Task<Result<RecipeChange>> AddPredictedVelocityAsync(MlrbId            recipeId,
+                                                             int               expectedVersion,
+                                                             PredictedVelocity velocity,
+                                                             int?              revisionNumber    = null,
+                                                             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        ///     Record a velocity that was measured at the range. This also links the firearm if it isn't linked yet,
+        ///     under the same rule as <see cref="LinkFirearmAsync" />. A range session must be for the same firearm.
+        /// </summary>
+        /// <param name="revisionNumber">The revision it belongs to, or null for the current one.</param>
+        Task<Result<RecipeChange>> AddActualVelocityAsync(MlrbId            recipeId,
+                                                          int               expectedVersion,
+                                                          ActualVelocity    velocity,
+                                                          int?              revisionNumber    = null,
+                                                          CancellationToken cancellationToken = default);
+
+        /// <summary>
+        ///     Remove a predicted or actual velocity. Refused if the recipe has no velocity with that number.
+        /// </summary>
+        Task<Result<RecipeChange>> RemoveVelocityAsync(MlrbId            recipeId,
+                                                       int               expectedVersion,
+                                                       int               velocityNumber,
+                                                       CancellationToken cancellationToken = default);
+
+        /// <summary>
         ///     Take a recipe out of use. It refuses every other change until it is restored.
         /// </summary>
         Task<Result<RecipeChange>> ArchiveAsync(MlrbId            recipeId,

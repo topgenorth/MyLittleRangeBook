@@ -50,6 +50,16 @@ namespace MyLittleRangeBook.Recipes
         /// </summary>
         public List<Guid> FirearmIds { get; set; } = [];
 
+        /// <summary>
+        ///     The predicted and actual velocities of every revision, in the order they were recorded.
+        /// </summary>
+        public List<RecipeVelocity> Velocities { get; set; } = [];
+
+        /// <summary>
+        ///     The highest velocity number so far, including velocities that were removed.
+        /// </summary>
+        public int LastVelocityNumber { get; set; }
+
         public List<Note> Notes { get; set; } = [];
         public DateTimeOffset Created { get; set; }
         public DateTimeOffset Modified { get; set; }
@@ -58,6 +68,12 @@ namespace MyLittleRangeBook.Recipes
 
         [JsonIgnore]
         public RecipeRevision CurrentRevision => Revisions[^1];
+
+        /// <summary>
+        ///     The number that the next velocity will get.
+        /// </summary>
+        [JsonIgnore]
+        public int NextVelocityNumber => LastVelocityNumber + 1;
 
         public static string CreateNameKey(MlrbId cartridgeId, string name) =>
             $"{cartridgeId}/{name.Trim().ToLowerInvariant()}";
@@ -140,6 +156,24 @@ namespace MyLittleRangeBook.Recipes
             ApplyMetadata(e.CorrelationId, e.CausationId, e.OccurredUtc);
         }
 
+        public void Apply(RecipePredictedVelocityAdded e)
+        {
+            AddVelocity(new RecipeVelocity(NextVelocityNumber, e.RevisionNumber, e.OccurredUtc, e.Velocity, null));
+            ApplyMetadata(e.CorrelationId, e.CausationId, e.OccurredUtc);
+        }
+
+        public void Apply(RecipeActualVelocityAdded e)
+        {
+            AddVelocity(new RecipeVelocity(NextVelocityNumber, e.RevisionNumber, e.OccurredUtc, null, e.Velocity));
+            ApplyMetadata(e.CorrelationId, e.CausationId, e.OccurredUtc);
+        }
+
+        public void Apply(RecipeVelocityRemoved e)
+        {
+            Velocities.RemoveAll(velocity => velocity.Number == e.VelocityNumber);
+            ApplyMetadata(e.CorrelationId, e.CausationId, e.OccurredUtc);
+        }
+
         public void Apply(RecipeArchived e)
         {
             IsArchived = true;
@@ -150,6 +184,12 @@ namespace MyLittleRangeBook.Recipes
         {
             IsArchived = false;
             ApplyMetadata(e.CorrelationId, e.CausationId, e.OccurredUtc);
+        }
+
+        void AddVelocity(RecipeVelocity velocity)
+        {
+            Velocities.Add(velocity);
+            LastVelocityNumber = velocity.Number;
         }
 
         void ApplyMetadata(Guid correlationId, Guid causationId, DateTimeOffset occurredUtc)

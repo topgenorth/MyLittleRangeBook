@@ -226,6 +226,128 @@ namespace MyLittleRangeBook.Tests.CLI.Recipes
             _display.Received(1).PrintFailure("Cartridge '9mm' was not found.");
         }
 
+        [Fact]
+        public async Task Velocities_can_be_added_listed_shown_and_removed()
+        {
+            string id = (await _database.CreateAsync("Varmint")).Id.ToString();
+            await _database.CreateFirearmAsync("Tikka [T3x]");
+
+            (await RunAsync(commands => commands.AddPredictedVelocity(id, 2750m, "QuickLOAD", 24m, note: "Lot [12]",
+                                                                      cancellationToken: CancellationToken)))
+               .ShouldBe(ReturnCodes.SUCCESS);
+            _display.Received(1).PrintSuccess("Predicted velocity 1 added to revision 1 of recipe 'Varmint'.");
+            await RunAsync(commands => commands.Revise(id, chargeWeight: 24.6m, cancellationToken: CancellationToken));
+            (await RunAsync(commands => commands.AddActualVelocity(
+                id, 838.5m, "tikka [t3x]", date: new DateOnly(2026, 6, 1), velocityUnit: "m/s", shots: 5,
+                standardDeviation: 3.1m, extremeSpread: 8m, altitude: 2150m, temperature: -5m, temperatureUnit: "C",
+                humidity: 40m, cancellationToken: CancellationToken))).ShouldBe(ReturnCodes.SUCCESS);
+            _display.Received(1).PrintSuccess("Actual velocity 2 added to revision 2 of recipe 'Varmint'. " +
+                                              "Firearm 'Tikka [T3x]' is now linked to the recipe.");
+
+            await RunAsync(commands => commands.Show(id, cancellationToken: CancellationToken));
+            foreach (string text in new[]
+                     {
+                         "838.5 m/s", "2026-06-01", "Shots: 5", "Standard deviation: 3.1 m/s", "Extreme spread: 8 m/s",
+                         "Altitude: 2150 ft", "Temperature: -5 °C", "Humidity: 40%", "Tikka [T3x]"
+                     })
+            {
+                _console.Output.ShouldContain(text);
+            }
+
+            _console.Output.ShouldNotContain("2750 ft/s");
+
+            await RunAsync(commands => commands.ListVelocities(id, cancellationToken: CancellationToken));
+            _console.Output.ShouldContain("2750 ft/s");
+            _console.Output.ShouldContain("QuickLOAD");
+            _console.Output.ShouldContain("Lot [12]");
+
+            (await RunAsync(commands => commands.RemoveVelocity(id, 1, cancellationToken: CancellationToken)))
+               .ShouldBe(ReturnCodes.SUCCESS);
+            (await RunAsync(commands => commands.RemoveVelocity(id, 1, cancellationToken: CancellationToken)))
+               .ShouldBe(ReturnCodes.RECIPE_FAILURE);
+            _display.Received(1).PrintFailure("Recipe 'Varmint' has no velocity 1.");
+        }
+
+        [Fact]
+        public async Task A_deleted_or_changed_range_session_is_marked()
+        {
+            string id = (await _database.CreateAsync()).Id.ToString();
+            await _database.CreateFirearmAsync();
+            DateOnly date    = new(2026, 6, 1);
+            Guid     deleted = await _database.CreateRangeSessionAsync(date);
+            Guid     changed = await _database.CreateRangeSessionAsync(date);
+            foreach (Guid session in new[] { deleted, changed })
+            {
+                (await RunAsync(commands => commands.AddActualVelocity(id, 2700m, "Tikka", rangeSession: session,
+                                                                       cancellationToken: CancellationToken)))
+                   .ShouldBe(ReturnCodes.SUCCESS);
+            }
+
+            await RunAsync(commands => commands.Show(id, cancellationToken: CancellationToken));
+            _console.Output.ShouldContain(deleted.ToString());
+            _console.Output.ShouldNotContain("DELETED");
+            _console.Output.ShouldNotContain("MISMATCHED");
+
+            await _database.WriteRangeSessionAsync(writer => writer.DeleteAsync(deleted, CancellationToken));
+            await _database.WriteRangeSessionAsync(writer => writer.UpdateAsync(
+                new SimpleRangeSessionModifiedFromGui(changed, changed, changed, date.AddDays(1), "Tikka", "", 5, "Tikka",
+                                                      "", 5, null, null, DateTimeOffset.UtcNow), CancellationToken));
+
+            await RunAsync(commands => commands.Show(id, cancellationToken: CancellationToken));
+            _console.Output.ShouldContain("DELETED");
+            _console.Output.ShouldContain("MISMATCHED");
+        }
+
+        [Fact]
+        public async Task Correcting_a_revision_warns_about_its_predicted_velocities_only()
+        {
+            string id = (await _database.CreateAsync()).Id.ToString();
+            await _database.CreateFirearmAsync();
+            await AddPredictedAsync(id);
+            await RunAsync(commands => commands.Revise(id, chargeWeight: 24.6m, cancellationToken: CancellationToken));
+            await RunAsync(commands => commands.AddActualVelocity(id, 2700m, "Tikka", cancellationToken: CancellationToken));
+
+            await RunAsync(commands => commands.Correct(id, chargeWeight: 24.5m, cancellationToken: CancellationToken));
+            _display.DidNotReceive().PrintWarning(Arg.Any<string>());
+
+            await AddPredictedAsync(id);
+            await RunAsync(commands => commands.Correct(id, chargeWeight: 24.5m, cancellationToken: CancellationToken));
+            _display.DidNotReceive().PrintWarning(Arg.Any<string>());
+
+            await RunAsync(commands => commands.Correct(id, chargeWeight: 24.4m, cancellationToken: CancellationToken));
+            _display.Received(1).PrintWarning("Recheck the predicted velocities of this revision: 3. " +
+                                              "They may have been calculated from the values you corrected.");
+            (await _database.LoadAsync(MlrbId.FromString(id))).Velocities.Count.ShouldBe(3);
+        }
+
+        [Fact]
+        public async Task A_refused_velocity_is_shown_and_nothing_is_saved()
+        {
+            Recipe recipe = await _database.CreateAsync();
+            string id     = recipe.Id.ToString();
+            await _database.CreateFirearmAsync();
+
+            (await RunAsync(commands => commands.AddPredictedVelocity(id, 2750m, "GRT", 24m, velocityUnit: "mph",
+                                                                      cancellationToken: CancellationToken)))
+               .ShouldBe(ReturnCodes.RECIPE_FAILURE);
+            _display.Received(1).PrintFailure("'mph' is not a unit for --velocity. Choose from: ft/s, m/s.");
+            (await RunAsync(commands => commands.AddActualVelocity(id, 2750m, "Tikka", altitudeUnit: "m",
+                                                                   cancellationToken: CancellationToken)))
+               .ShouldBe(ReturnCodes.RECIPE_FAILURE);
+            _display.Received(1).PrintFailure("--altitude-unit needs a value: also give --altitude.");
+            (await RunAsync(commands => commands.AddActualVelocity(id, 2750m, "Unknown",
+                                                                   cancellationToken: CancellationToken)))
+               .ShouldBe(ReturnCodes.RECIPE_FAILURE);
+            _display.Received(1).PrintFailure("Firearm 'Unknown' was not found.");
+
+            (await _database.LoadAsync(recipe.Id)).Version.ShouldBe(recipe.Version);
+            await RunAsync(commands => commands.ListVelocities(id, cancellationToken: CancellationToken));
+            _display.Received(1).PrintInfo("Recipe '75gr V-MAX' has no velocities to list.");
+        }
+
+        Task<int> AddPredictedAsync(string id) =>
+            RunAsync(commands => commands.AddPredictedVelocity(id, 2750m, "GRT", 24m, cancellationToken: CancellationToken));
+
         Task<int> AddAsync(string name, string cartridge = "6x45mm") =>
             RunAsync(commands => commands.Add(name, cartridge, "Hornady", "V-MAX", 75m, "IMR", "8208 XBR", 24.3m, "CCI",
                                               "BR-4", coal: 2.260m, cancellationToken: CancellationToken));

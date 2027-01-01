@@ -24,6 +24,27 @@ namespace MyLittleRangeBook.Recipes
         CubicCentimeter
     }
 
+    [JsonConverter(typeof(JsonStringEnumConverter<VelocityUnit>))]
+    public enum VelocityUnit
+    {
+        FeetPerSecond,
+        MetersPerSecond
+    }
+
+    [JsonConverter(typeof(JsonStringEnumConverter<AltitudeUnit>))]
+    public enum AltitudeUnit
+    {
+        Foot,
+        Meter
+    }
+
+    [JsonConverter(typeof(JsonStringEnumConverter<TemperatureUnit>))]
+    public enum TemperatureUnit
+    {
+        Fahrenheit,
+        Celsius
+    }
+
     /// <summary>
     ///     A value and its unit, exactly as they were entered. Nothing converts a stored measurement.
     /// </summary>
@@ -72,6 +93,12 @@ namespace MyLittleRangeBook.Recipes
             WeightUnit.Gram                  => ["g"],
             CaseCapacityUnit.GrainsOfWater   => ["grH2O", "gr H2O", "gr"],
             CaseCapacityUnit.CubicCentimeter => ["cm³", "cm3", "cc"],
+            VelocityUnit.FeetPerSecond       => ["ft/s", "fps"],
+            VelocityUnit.MetersPerSecond     => ["m/s", "mps"],
+            AltitudeUnit.Foot                => ["ft"],
+            AltitudeUnit.Meter               => ["m"],
+            TemperatureUnit.Fahrenheit       => ["°F", "F"],
+            TemperatureUnit.Celsius          => ["°C", "C"],
             _                                => [unit.ToString()]
         };
     }

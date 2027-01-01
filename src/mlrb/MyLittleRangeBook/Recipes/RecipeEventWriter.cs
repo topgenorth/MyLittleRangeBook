@@ -5,6 +5,7 @@ using JasperFx.Events;
 using MyLittleRangeBook.Cartridges;
 using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.Models;
+using MyLittleRangeBook.RangeSessions;
 
 namespace MyLittleRangeBook.Recipes
 {
@@ -125,14 +126,14 @@ namespace MyLittleRangeBook.Recipes
                 string trimmedName = name!.Trim();
                 if (trimmedName == recipe.Name)
                 {
-                    return Result.Ok<object?>(null);
+                    return NothingRecorded;
                 }
 
                 Result uniqueName = await ValidateNameIsFreeAsync(recipe.Id, recipe.CartridgeId, trimmedName,
                                                                   cancellationToken).ConfigureAwait(false);
                 return uniqueName.IsFailed
                     ? uniqueName
-                    : Result.Ok<object?>(new RecipeRenamed(trimmedName, commandId, commandId, occurredUtc));
+                    : Recorded(new RecipeRenamed(trimmedName, commandId, commandId, occurredUtc));
             }, cancellationToken);
 
         public Task<Result<RecipeChange>> AddNoteAsync(MlrbId            recipeId,
@@ -153,14 +154,14 @@ namespace MyLittleRangeBook.Recipes
             {
                 if (recipe.FirearmIds.Contains(firearmId))
                 {
-                    return Result.Ok<object?>(null);
+                    return NothingRecorded;
                 }
 
                 Result firearm = await ValidateFirearmAsync(firearmId, recipe.CartridgeId, cancellationToken)
                                     .ConfigureAwait(false);
                 return firearm.IsFailed
                     ? firearm
-                    : Result.Ok<object?>(new RecipeLinkedToFirearm(firearmId, commandId, commandId, occurredUtc));
+                    : Recorded(new RecipeLinkedToFirearm(firearmId, commandId, commandId, occurredUtc));
             }, cancellationToken);
 
         public Task<Result<RecipeChange>> UnlinkFirearmAsync(MlrbId            recipeId,
@@ -171,6 +172,80 @@ namespace MyLittleRangeBook.Recipes
                             recipe.FirearmIds.Contains(firearmId)
                                 ? Record(new RecipeUnlinkedFromFirearm(firearmId, commandId, commandId, occurredUtc))
                                 : NothingToRecord(),
+                        cancellationToken);
+
+        public Task<Result<RecipeChange>> AddPredictedVelocityAsync(MlrbId            recipeId,
+                                                                    int               expectedVersion,
+                                                                    PredictedVelocity velocity,
+                                                                    int?              revisionNumber    = null,
+                                                                    CancellationToken cancellationToken = default)
+        {
+            PredictedVelocity normalized = velocity.Normalize();
+            return ChangeAsync(recipeId, expectedVersion, (recipe, commandId, occurredUtc) =>
+            {
+                Result<RecipeRevision> revision   = recipe.FindRevision(revisionNumber);
+                Result                 validation = Result.Merge(revision.ToResult(), RecipeValidator.Validate(normalized));
+                return validation.IsFailed
+                    ? Fail(validation)
+                    : Record(new RecipePredictedVelocityAdded(revision.Value.Number, normalized, commandId, commandId,
+                                                              occurredUtc));
+            }, cancellationToken);
+        }
+
+        public Task<Result<RecipeChange>> AddActualVelocityAsync(MlrbId            recipeId,
+                                                                 int               expectedVersion,
+                                                                 ActualVelocity    velocity,
+                                                                 int?              revisionNumber    = null,
+                                                                 CancellationToken cancellationToken = default) =>
+            ChangeAsync(recipeId, expectedVersion, async (recipe, commandId, occurredUtc) =>
+            {
+                Result<RecipeRevision> revision = recipe.FindRevision(revisionNumber);
+                if (revision.IsFailed)
+                {
+                    return revision.ToResult();
+                }
+
+                // A linked firearm is accepted even if its cartridge has changed since.
+                bool isLinked = recipe.FirearmIds.Contains(velocity.FirearmId);
+                if (!isLinked)
+                {
+                    Result firearm = await ValidateFirearmAsync(velocity.FirearmId, recipe.CartridgeId,
+                                                                cancellationToken).ConfigureAwait(false);
+                    if (firearm.IsFailed)
+                    {
+                        return firearm;
+                    }
+                }
+
+                DateOnly         today    = DateOnly.FromDateTime(DateTime.Now);
+                Result<DateOnly> shotDate = await FindShotDateAsync(velocity, today, cancellationToken)
+                                               .ConfigureAwait(false);
+                if (shotDate.IsFailed)
+                {
+                    return shotDate.ToResult();
+                }
+
+                ActualVelocity dated      = velocity.Normalize() with { ShotDate = shotDate.Value };
+                Result         validation = RecipeValidator.Validate(dated, today);
+                if (validation.IsFailed)
+                {
+                    return validation;
+                }
+
+                RecipeActualVelocityAdded added = new(revision.Value.Number, dated, commandId, commandId, occurredUtc);
+                return isLinked
+                    ? Recorded(added)
+                    : Recorded(new RecipeLinkedToFirearm(velocity.FirearmId, commandId, commandId, occurredUtc), added);
+            }, cancellationToken);
+
+        public Task<Result<RecipeChange>> RemoveVelocityAsync(MlrbId            recipeId,
+                                                              int               expectedVersion,
+                                                              int               velocityNumber,
+                                                              CancellationToken cancellationToken = default) =>
+            ChangeAsync(recipeId, expectedVersion, (recipe, commandId, occurredUtc) =>
+                            recipe.Velocities.Any(velocity => velocity.Number == velocityNumber)
+                                ? Record(new RecipeVelocityRemoved(velocityNumber, commandId, commandId, occurredUtc))
+                                : Fail($"Recipe '{recipe.Name}' has no velocity {velocityNumber}."),
                         cancellationToken);
 
         public Task<Result<RecipeChange>> ArchiveAsync(MlrbId            recipeId,
@@ -291,14 +366,14 @@ namespace MyLittleRangeBook.Recipes
         }
 
         /// <summary>
-        ///     Appends the event that <paramref name="decide" /> returns, or nothing if it returns null.
+        ///     Appends the events that <paramref name="decide" /> returns, in one save.
         /// </summary>
         async Task<Result<RecipeChange>> ChangeAsync(
-            MlrbId                                                    recipeId,
-            int                                                       expectedVersion,
-            Func<Recipe, Guid, DateTimeOffset, Task<Result<object?>>> decide,
-            CancellationToken                                         cancellationToken,
-            bool                                                      allowArchived = false)
+            MlrbId                                                     recipeId,
+            int                                                        expectedVersion,
+            Func<Recipe, Guid, DateTimeOffset, Task<Result<object[]>>> decide,
+            CancellationToken                                          cancellationToken,
+            bool                                                       allowArchived = false)
         {
             try
             {
@@ -323,21 +398,24 @@ namespace MyLittleRangeBook.Recipes
                 }
 
                 int revisionNumber = recipe.CurrentRevision.Number;
-                Result<object?> decision = await decide(recipe, Guid.CreateVersion7(), DateTimeOffset.UtcNow)
-                                              .ConfigureAwait(false);
+                Result<object[]> decision = await decide(recipe, Guid.CreateVersion7(), DateTimeOffset.UtcNow)
+                                               .ConfigureAwait(false);
                 if (decision.IsFailed)
                 {
                     return decision.ToResult<RecipeChange>();
                 }
 
-                if (decision.Value is not { } recipeEvent)
+                object[] recipeEvents = decision.Value;
+                if (recipeEvents.Length == 0)
                 {
                     return new RecipeChange(false, revisionNumber);
                 }
 
-                stream.AppendOne(recipeEvent);
+                stream.AppendMany(recipeEvents);
                 await _session.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-                return new RecipeChange(true, recipeEvent is RecipeRevised ? revisionNumber + 1 : revisionNumber);
+                return new RecipeChange(true, recipeEvents.Any(recipeEvent => recipeEvent is RecipeRevised)
+                                            ? revisionNumber + 1
+                                            : revisionNumber);
             }
             catch (OperationCanceledException)
             {
@@ -392,6 +470,42 @@ namespace MyLittleRangeBook.Recipes
                                $"Firearm '{firearm.Name}' is not chambered in exactly the same cartridge as the recipe.");
         }
 
+        /// <summary>
+        ///     Returns the date to record for a velocity: the one of its range session, the one that was given, or today.
+        /// </summary>
+        async Task<Result<DateOnly>> FindShotDateAsync(ActualVelocity    velocity,
+                                                       DateOnly          today,
+                                                       CancellationToken cancellationToken)
+        {
+            if (velocity.RangeSessionId is not { } rangeSessionId)
+            {
+                return velocity.ShotDate ?? today;
+            }
+
+            SimpleRangeSession? rangeSession =
+                await _session.LoadAsync<SimpleRangeSession>(rangeSessionId, cancellationToken).ConfigureAwait(false);
+            if (rangeSession is not { IsActive: true })
+            {
+                return Result.Fail<DateOnly>($"Range session {rangeSessionId} was not found.");
+            }
+
+            // Range sessions refer to their firearm by name.
+            Firearm? firearm =
+                await _session.LoadAsync<Firearm>(velocity.FirearmId, cancellationToken).ConfigureAwait(false);
+            if (firearm is null || !rangeSession.IsFor(firearm))
+            {
+                return Result.Fail<DateOnly>(
+                    $"Range session {rangeSessionId} is for firearm '{rangeSession.FirearmName}', " +
+                    $"not '{firearm?.Name ?? velocity.FirearmId.ToString()}'.");
+            }
+
+            DateOnly sessionDate = DateOnly.FromDateTime(rangeSession.EventDate);
+            return velocity.ShotDate is { } shotDate && shotDate != sessionDate
+                ? Result.Fail<DateOnly>($"The date {shotDate:yyyy-MM-dd} is not the date of the range session, which " +
+                                        $"is {sessionDate:yyyy-MM-dd}.")
+                : sessionDate;
+        }
+
         async Task<Result> ValidateNameIsFreeAsync(MlrbId            recipeId,
                                                    MlrbId            cartridgeId,
                                                    string            name,
@@ -417,12 +531,16 @@ namespace MyLittleRangeBook.Recipes
         static Result ValidateName(string? name) =>
             Result.FailIf(string.IsNullOrWhiteSpace(name), "A recipe name is required.");
 
-        static Task<Result<object?>> Record(object recipeEvent) => Task.FromResult(Result.Ok<object?>(recipeEvent));
+        static Result<object[]> NothingRecorded => Recorded();
 
-        static Task<Result<object?>> NothingToRecord() => Task.FromResult(Result.Ok<object?>(null));
+        static Result<object[]> Recorded(params object[] recipeEvents) => Result.Ok(recipeEvents);
 
-        static Task<Result<object?>> Fail(string message) => Task.FromResult(Result.Fail<object?>(message));
+        static Task<Result<object[]>> Record(object recipeEvent) => Task.FromResult(Recorded(recipeEvent));
 
-        static Task<Result<object?>> Fail(Result failure) => Task.FromResult(failure.ToResult<object?>());
+        static Task<Result<object[]>> NothingToRecord() => Task.FromResult(NothingRecorded);
+
+        static Task<Result<object[]>> Fail(string message) => Task.FromResult(Result.Fail<object[]>(message));
+
+        static Task<Result<object[]>> Fail(Result failure) => Task.FromResult(failure.ToResult<object[]>());
     }
 }

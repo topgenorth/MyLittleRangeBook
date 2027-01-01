@@ -27,6 +27,36 @@ namespace MyLittleRangeBook.Recipes
                                 CbtoIsShorterThanCoal(details));
         }
 
+        public static Result Validate(PredictedVelocity velocity) =>
+            Result.Merge(Positive(velocity.Velocity, "velocity"),
+                         Required(velocity.Source, "source"),
+                         Positive(velocity.BarrelLength, "barrel length"));
+
+        /// <param name="velocity">The velocity, with its date filled in.</param>
+        /// <param name="today">The latest date that is allowed.</param>
+        public static Result Validate(ActualVelocity velocity, DateOnly today) =>
+            Result.Merge(Positive(velocity.Average, "velocity"),
+                         Result.FailIf(velocity.ShotDate > today, "The date of an actual velocity can't be in the future."),
+                         Result.FailIf(velocity.ShotCount < 1, "The shot count must be at least 1."),
+                         Result.FailIf(velocity.StandardDeviation < 0, "The standard deviation can't be negative."),
+                         Result.FailIf(velocity.ExtremeSpread < 0, "The extreme spread can't be negative."),
+                         Result.FailIf(velocity.ShotCount == 1 &&
+                                       (velocity.StandardDeviation is not null || velocity.ExtremeSpread is not null),
+                                       "One shot has no standard deviation or extreme spread."),
+                         Positive(velocity.BarrelLength, "barrel length"),
+                         KnownUnit(velocity.Altitude, "altitude"),
+                         KnownUnit(velocity.Temperature, "temperature"),
+                         Result.FailIf(velocity.Temperature is { } temperature && temperature.Value < AbsoluteZero(temperature.Unit),
+                                       "The temperature can't be below absolute zero."),
+                         Result.FailIf(velocity.Humidity is < 0 or > 100, "The humidity must be from 0 to 100%."));
+
+        static decimal AbsoluteZero(TemperatureUnit unit) =>
+            unit == TemperatureUnit.Celsius ? -273.15m : -459.67m;
+
+        static Result KnownUnit<TUnit>(Measurement<TUnit>? measurement, string name) where TUnit : struct, Enum =>
+            Result.FailIf(measurement is not null && !Enum.IsDefined(measurement.Unit),
+                          $"The {name} has an unknown unit.");
+
         static Result Required(string text, string name) =>
             Result.FailIf(string.IsNullOrWhiteSpace(text), $"A {name} is required.");
 
