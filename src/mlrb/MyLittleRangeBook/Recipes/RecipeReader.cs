@@ -3,6 +3,7 @@ using Fisher.Linq;
 using MyLittleRangeBook.Cartridges;
 using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.Models;
+using MyLittleRangeBook.RangeSessions;
 
 namespace MyLittleRangeBook.Recipes
 {
@@ -24,6 +25,30 @@ namespace MyLittleRangeBook.Recipes
     /// <param name="CartridgeName">The cartridge that the firearm is chambered in now.</param>
     /// <param name="IsMismatched">True if that is no longer the recipe's cartridge.</param>
     public sealed record FirearmLink(Firearm Firearm, string CartridgeName, bool IsMismatched);
+
+    /// <summary>
+    ///     How the range session of a velocity compares with the velocity, which stays as it was recorded.
+    /// </summary>
+    public enum RangeSessionMatch
+    {
+        /// <summary>
+        ///     The velocity was recorded without a range session.
+        /// </summary>
+        None,
+        Matches,
+
+        /// <summary>
+        ///     The session now has another firearm or date.
+        /// </summary>
+        Mismatched,
+        Deleted
+    }
+
+    /// <summary>
+    ///     A velocity with what it refers to.
+    /// </summary>
+    /// <param name="FirearmName">The firearm of an actual velocity, or null for a predicted one.</param>
+    public sealed record VelocityDetails(RecipeVelocity Velocity, string? FirearmName, RangeSessionMatch RangeSession);
 
     public interface IRecipeReader
     {
@@ -51,6 +76,14 @@ namespace MyLittleRangeBook.Recipes
         /// </summary>
         Task<Result<IReadOnlyList<FirearmLink>>> FindFirearmLinksAsync(Recipe            recipe,
                                                                        CancellationToken cancellationToken = default);
+
+        /// <summary>
+        ///     The velocities of a recipe, predicted and actual together, sorted by revision and then by number.
+        /// </summary>
+        /// <param name="revisionNumber">Only the velocities of this revision, or null for all of them.</param>
+        Task<Result<IReadOnlyList<VelocityDetails>>> FindVelocitiesAsync(Recipe            recipe,
+                                                                         int?              revisionNumber    = null,
+                                                                         CancellationToken cancellationToken = default);
 
         /// <summary>
         ///     Finds one firearm, active or not, by its ID or name. An ID wins over another firearm's name.
@@ -230,6 +263,73 @@ namespace MyLittleRangeBook.Recipes
                 _logger.Error(exception, "Failed to find the firearms linked to recipe {RecipeId}.", recipe.Id);
                 return Result.Fail<IReadOnlyList<FirearmLink>>(exception.ToError());
             }
+        }
+
+        public async Task<Result<IReadOnlyList<VelocityDetails>>> FindVelocitiesAsync(
+            Recipe            recipe,
+            int?              revisionNumber    = null,
+            CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                List<VelocityDetails> velocities = [];
+                foreach (RecipeVelocity velocity in recipe.Velocities
+                                                          .Where(velocity => revisionNumber is null ||
+                                                                             velocity.RevisionNumber == revisionNumber)
+                                                          .OrderBy(velocity => velocity.RevisionNumber)
+                                                          .ThenBy(velocity => velocity.Number))
+                {
+                    if (velocity.Actual is not { } actual)
+                    {
+                        velocities.Add(new VelocityDetails(velocity, null, RangeSessionMatch.None));
+                        continue;
+                    }
+
+                    Firearm? firearm = await _session.LoadAsync<Firearm>(actual.FirearmId, cancellationToken)
+                                                     .ConfigureAwait(false);
+                    if (firearm is null)
+                    {
+                        return Result.Fail<IReadOnlyList<VelocityDetails>>(
+                            $"Firearm {actual.FirearmId} of velocity {velocity.Number} was not found.");
+                    }
+
+                    velocities.Add(new VelocityDetails(velocity, firearm.Name,
+                                                       await MatchRangeSessionAsync(actual, firearm, cancellationToken)
+                                                          .ConfigureAwait(false)));
+                }
+
+                return velocities;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                _logger.Error(exception, "Failed to find the velocities of recipe {RecipeId}.", recipe.Id);
+                return Result.Fail<IReadOnlyList<VelocityDetails>>(exception.ToError());
+            }
+        }
+
+        async Task<RangeSessionMatch> MatchRangeSessionAsync(ActualVelocity    velocity,
+                                                             Firearm           firearm,
+                                                             CancellationToken cancellationToken)
+        {
+            if (velocity.RangeSessionId is not { } rangeSessionId)
+            {
+                return RangeSessionMatch.None;
+            }
+
+            SimpleRangeSession? rangeSession =
+                await _session.LoadAsync<SimpleRangeSession>(rangeSessionId, cancellationToken).ConfigureAwait(false);
+            if (rangeSession is not { IsActive: true })
+            {
+                return RangeSessionMatch.Deleted;
+            }
+
+            return rangeSession.IsFor(firearm) && DateOnly.FromDateTime(rangeSession.EventDate) == velocity.ShotDate
+                ? RangeSessionMatch.Matches
+                : RangeSessionMatch.Mismatched;
         }
 
         public async Task<Result<Firearm>> FindFirearmAsync(string?           firearm,

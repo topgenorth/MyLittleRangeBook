@@ -152,11 +152,15 @@ namespace MyLittleRangeBook.Recipes
             _                   => false
         };
 
-        static Measurement<TUnit>? Measure<TUnit>(string              option,
-                                                  decimal?            value,
-                                                  string?             unit,
-                                                  Measurement<TUnit>? current,
-                                                  List<string>        errors) where TUnit : struct, Enum
+        /// <summary>
+        ///     Combines the value and unit of an option, or adds an error if they don't make a measurement.
+        /// </summary>
+        /// <param name="current">What is already recorded. It supplies the value or the unit if that wasn't given.</param>
+        internal static Measurement<TUnit>? Measure<TUnit>(string              option,
+                                                           decimal?            value,
+                                                           string?             unit,
+                                                           Measurement<TUnit>? current,
+                                                           List<string>        errors) where TUnit : struct, Enum
         {
             if (value is null)
             {

@@ -27,10 +27,11 @@ namespace MyLittleRangeBook.Recipes
             console.Write(table);
         }
 
-        public static void PrintDetails(IAnsiConsole               console,
-                                        RecipeWithCartridge        item,
-                                        RelatedRecipes             related,
-                                        IReadOnlyList<FirearmLink> firearmLinks)
+        public static void PrintDetails(IAnsiConsole                   console,
+                                        RecipeWithCartridge            item,
+                                        RelatedRecipes                 related,
+                                        IReadOnlyList<FirearmLink>     firearmLinks,
+                                        IReadOnlyList<VelocityDetails> velocities)
         {
             Recipe         recipe   = item.Recipe;
             RecipeRevision revision = recipe.CurrentRevision;
@@ -67,10 +68,106 @@ namespace MyLittleRangeBook.Recipes
 
             AddRow(table, "Id", recipe.Id.ToString());
             console.Write(table);
+            if (velocities.Count > 0)
+            {
+                PrintVelocities(console, velocities);
+            }
 
             foreach (Note note in recipe.Notes)
             {
                 console.MarkupLineInterpolated($"[grey]{Date(note.CreatedUtc)}[/] {note.Content}");
+            }
+        }
+
+        public static void PrintVelocities(IAnsiConsole console, IEnumerable<VelocityDetails> velocities)
+        {
+            Table table = CreateTable("No.", "Rev.", "Kind", "Velocity", "Date", "Details");
+            foreach (TableColumn column in table.Columns.SkipLast(1))
+            {
+                column.NoWrap();
+            }
+
+            foreach ((RecipeVelocity velocity, string? firearmName, RangeSessionMatch rangeSession) in velocities)
+            {
+                string number   = velocity.Number.ToString(CultureInfo.InvariantCulture);
+                string revision = velocity.RevisionNumber.ToString(CultureInfo.InvariantCulture);
+                if (velocity.Predicted is { } predicted)
+                {
+                    AddRow(table, number, revision, "Predicted", predicted.Velocity.ToString(), Date(velocity.RecordedUtc),
+                           string.Join(Environment.NewLine, Describe(predicted)));
+                }
+                else if (velocity.Actual is { } actual)
+                {
+                    AddRow(table, number, revision, "Actual", actual.Average.ToString(),
+                           actual.ShotDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty,
+                           string.Join(Environment.NewLine, Describe(actual, firearmName, rangeSession)));
+                }
+            }
+
+            console.Write(table);
+        }
+
+        static IEnumerable<string> Describe(PredictedVelocity velocity)
+        {
+            yield return $"Source: {velocity.Source}";
+            yield return $"Barrel length: {velocity.BarrelLength}";
+            if (velocity.Note is { } note)
+            {
+                yield return $"Note: {note}";
+            }
+        }
+
+        static IEnumerable<string> Describe(ActualVelocity velocity, string? firearmName, RangeSessionMatch rangeSession)
+        {
+            yield return $"Firearm: {firearmName}";
+            if (velocity.BarrelLength is { } barrelLength)
+            {
+                yield return $"Barrel length: {barrelLength}";
+            }
+
+            if (velocity.ShotCount is { } shotCount)
+            {
+                yield return $"Shots: {shotCount}";
+            }
+
+            if (velocity.StandardDeviation is { } standardDeviation)
+            {
+                yield return $"Standard deviation: {velocity.Average with { Value = standardDeviation }}";
+            }
+
+            if (velocity.ExtremeSpread is { } extremeSpread)
+            {
+                yield return $"Extreme spread: {velocity.Average with { Value = extremeSpread }}";
+            }
+
+            if (velocity.Altitude is { } altitude)
+            {
+                yield return $"Altitude: {altitude}";
+            }
+
+            if (velocity.Temperature is { } temperature)
+            {
+                yield return $"Temperature: {temperature}";
+            }
+
+            if (velocity.Humidity is { } humidity)
+            {
+                yield return $"Humidity: {humidity.ToString(CultureInfo.InvariantCulture)}%";
+            }
+
+            if (velocity.RangeSessionId is { } rangeSessionId)
+            {
+                yield return $"Range session: {rangeSessionId}" + rangeSession switch
+                {
+                    RangeSessionMatch.Deleted    => " - DELETED",
+                    RangeSessionMatch.Mismatched => " - MISMATCHED: now has another firearm or date",
+                    _                            => string.Empty
+                };
+            }
+
+            if (velocity.Note is { } note)
+            {
+                yield return $"Note: {note}";
             }
         }
 

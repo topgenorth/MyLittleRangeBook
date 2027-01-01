@@ -79,6 +79,35 @@ namespace MyLittleRangeBook
         Guid           CausationId,
         DateTimeOffset OccurredUtc);
 
+    /// <summary>
+    ///     A velocity that reloading software calculated was recorded for a revision, which doesn't have to be the
+    ///     current one.
+    /// </summary>
+    public readonly record struct RecipePredictedVelocityAdded(
+        int               RevisionNumber,
+        PredictedVelocity Velocity,
+        Guid              CorrelationId,
+        Guid              CausationId,
+        DateTimeOffset    OccurredUtc);
+
+    /// <summary>
+    ///     A velocity that was measured at the range was recorded for a revision, which doesn't have to be the current
+    ///     one.
+    /// </summary>
+    public readonly record struct RecipeActualVelocityAdded(
+        int            RevisionNumber,
+        ActualVelocity Velocity,
+        Guid           CorrelationId,
+        Guid           CausationId,
+        DateTimeOffset OccurredUtc);
+
+    /// <param name="VelocityNumber">The number of the predicted or actual velocity, which is not used again.</param>
+    public readonly record struct RecipeVelocityRemoved(
+        int            VelocityNumber,
+        Guid           CorrelationId,
+        Guid           CausationId,
+        DateTimeOffset OccurredUtc);
+
     public readonly record struct RecipeArchived(
         Guid           CorrelationId,
         Guid           CausationId,

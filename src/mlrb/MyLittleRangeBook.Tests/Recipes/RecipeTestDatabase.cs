@@ -1,3 +1,4 @@
+using Dapper;
 using FluentResults;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
@@ -5,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MyLittleRangeBook.Cartridges;
 using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.Models;
+using MyLittleRangeBook.RangeSessions;
 using MyLittleRangeBook.Recipes;
 using MyLittleRangeBook.Sqlite;
 
@@ -87,6 +89,32 @@ namespace MyLittleRangeBook.Tests.Recipes
                 name, cartridgeId ?? SixByFortyFive.Id, FirearmType.Rifle, TestContext.Current.CancellationToken));
             created.IsSuccess.ShouldBeTrue(string.Join("; ", created.Errors));
             return created.Value;
+        }
+
+        /// <summary>
+        ///     Adds a range session for a firearm that already exists.
+        /// </summary>
+        public async Task<Guid> CreateRangeSessionAsync(DateOnly date, string firearmName = "Tikka")
+        {
+            await using (SqliteConnection connection = new(ConnectionString))
+            {
+                // A migration creates this table, and these tests don't run the migrations.
+                await connection.ExecuteAsync(
+                    "CREATE TABLE IF NOT EXISTS firearm_round_counts (firearm_name TEXT PRIMARY KEY NOT NULL, round_count INTEGER DEFAULT 0 NOT NULL);");
+            }
+
+            Guid id = Guid.CreateVersion7();
+            Result created = await WriteRangeSessionAsync(writer => writer.CreateAsync(
+                new SimpleRangeSessionCreatedFromCli(id, id, id, date, firearmName, "North Range", 5, null, null,
+                                                     DateTimeOffset.UtcNow), TestContext.Current.CancellationToken));
+            created.IsSuccess.ShouldBeTrue(string.Join("; ", created.Errors));
+            return id;
+        }
+
+        public async Task<Result> WriteRangeSessionAsync(Func<IRangeSessionEventWriter, Task<Result>> action)
+        {
+            await using AsyncServiceScope scope = _services.CreateAsyncScope();
+            return await action(scope.ServiceProvider.GetRequiredService<IRangeSessionEventWriter>());
         }
 
         public async Task ChangeCartridgeAsync(Guid firearmId, MlrbId cartridgeId)

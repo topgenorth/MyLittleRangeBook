@@ -60,6 +60,18 @@ _Avoid_: Association, assignment
 **Mismatched link**:
 A firearm link whose firearm is no longer chambered in the recipe's cartridge.
 
+**Predicted velocity**:
+A muzzle velocity that reloading software calculated for one revision of a recipe and a given barrel length.
+_Avoid_: Theoretical velocity, estimated velocity
+
+**Actual velocity**:
+The average muzzle velocity measured when one revision of a recipe was shot in a firearm, with the conditions at the time if they are known.
+_Avoid_: Real velocity, measured velocity
+
+**Extreme spread**:
+The difference between the fastest and slowest shots behind an actual velocity.
+_Avoid_: Spread, ES
+
 **Charge weight**:
 The amount of powder in one round. Changing it produces a revision, not a variant.
 _Avoid_: Powder weight, load

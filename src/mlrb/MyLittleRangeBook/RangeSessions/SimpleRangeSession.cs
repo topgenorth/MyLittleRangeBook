@@ -1,5 +1,6 @@
 ﻿using JasperFx.Events;
 using JetBrains.Annotations;
+using MyLittleRangeBook.Firearms;
 
 namespace MyLittleRangeBook.RangeSessions
 {
@@ -128,6 +129,11 @@ namespace MyLittleRangeBook.RangeSessions
         public bool IsActive { get; set; } = true;
 
         public List<SimpleRangeSessionImage> Images { get; set; } = [];
+
+        /// <summary>
+        ///     True if this session was shot with the firearm. Sessions refer to their firearm by name.
+        /// </summary>
+        public bool IsFor(Firearm firearm) => Firearm.NormalizeName(FirearmName) == firearm.NameKey;
 
         public SimpleRangeSession Apply(IEvent<SimpleRangeSessionCreatedFromGui> @event)
         {
