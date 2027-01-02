@@ -238,7 +238,7 @@ namespace MyLittleRangeBook.Tests.CLI.Recipes
             _display.Received(1).PrintSuccess("Predicted velocity 1 added to revision 1 of recipe 'Varmint'.");
             await RunAsync(commands => commands.Revise(id, chargeWeight: 24.6m, cancellationToken: CancellationToken));
             (await RunAsync(commands => commands.AddActualVelocity(
-                id, 838.5m, "tikka [t3x]", date: new DateOnly(2026, 6, 1), velocityUnit: "m/s", shots: 5,
+                id, "tikka [t3x]", 838.5m, date: new DateOnly(2026, 6, 1), velocityUnit: "m/s", shots: 5,
                 standardDeviation: 3.1m, extremeSpread: 8m, altitude: 2150m, temperature: -5m, temperatureUnit: "C",
                 humidity: 40m, cancellationToken: CancellationToken))).ShouldBe(ReturnCodes.SUCCESS);
             _display.Received(1).PrintSuccess("Actual velocity 2 added to revision 2 of recipe 'Varmint'. " +
@@ -278,7 +278,7 @@ namespace MyLittleRangeBook.Tests.CLI.Recipes
             Guid     changed = await _database.CreateRangeSessionAsync(date);
             foreach (Guid session in new[] { deleted, changed })
             {
-                (await RunAsync(commands => commands.AddActualVelocity(id, 2700m, "Tikka", rangeSession: session,
+                (await RunAsync(commands => commands.AddActualVelocity(id, "Tikka", 2700m, rangeSession: session,
                                                                        cancellationToken: CancellationToken)))
                    .ShouldBe(ReturnCodes.SUCCESS);
             }
@@ -305,7 +305,7 @@ namespace MyLittleRangeBook.Tests.CLI.Recipes
             await _database.CreateFirearmAsync();
             await AddPredictedAsync(id);
             await RunAsync(commands => commands.Revise(id, chargeWeight: 24.6m, cancellationToken: CancellationToken));
-            await RunAsync(commands => commands.AddActualVelocity(id, 2700m, "Tikka", cancellationToken: CancellationToken));
+            await RunAsync(commands => commands.AddActualVelocity(id, "Tikka", 2700m, cancellationToken: CancellationToken));
 
             await RunAsync(commands => commands.Correct(id, chargeWeight: 24.5m, cancellationToken: CancellationToken));
             _display.DidNotReceive().PrintWarning(Arg.Any<string>());
@@ -331,11 +331,11 @@ namespace MyLittleRangeBook.Tests.CLI.Recipes
                                                                       cancellationToken: CancellationToken)))
                .ShouldBe(ReturnCodes.RECIPE_FAILURE);
             _display.Received(1).PrintFailure("'mph' is not a unit for --velocity. Choose from: ft/s, m/s.");
-            (await RunAsync(commands => commands.AddActualVelocity(id, 2750m, "Tikka", altitudeUnit: "m",
+            (await RunAsync(commands => commands.AddActualVelocity(id, "Tikka", 2750m, altitudeUnit: "m",
                                                                    cancellationToken: CancellationToken)))
                .ShouldBe(ReturnCodes.RECIPE_FAILURE);
             _display.Received(1).PrintFailure("--altitude-unit needs a value: also give --altitude.");
-            (await RunAsync(commands => commands.AddActualVelocity(id, 2750m, "Unknown",
+            (await RunAsync(commands => commands.AddActualVelocity(id, "Unknown", 2750m,
                                                                    cancellationToken: CancellationToken)))
                .ShouldBe(ReturnCodes.RECIPE_FAILURE);
             _display.Received(1).PrintFailure("Firearm 'Unknown' was not found.");
@@ -343,6 +343,113 @@ namespace MyLittleRangeBook.Tests.CLI.Recipes
             (await _database.LoadAsync(recipe.Id)).Version.ShouldBe(recipe.Version);
             await RunAsync(commands => commands.ListVelocities(id, cancellationToken: CancellationToken));
             _display.Received(1).PrintInfo("Recipe '75gr V-MAX' has no velocities to list.");
+        }
+
+        [Fact]
+        public async Task A_predicted_velocity_is_read_from_an_attachment_and_saved_only_on_request()
+        {
+            Recipe recipe = await CreateWithAttachmentAsync(SampleFiles.QuickLoadReport);
+            string id     = recipe.Id.ToString();
+
+            (await RunAsync(commands => commands.AddPredictedVelocity(id, attachment: 1, cancellationToken: CancellationToken)))
+               .ShouldBe(ReturnCodes.SUCCESS);
+            _console.Output.ShouldContain("2819 ft/s");
+            _console.Output.ShouldContain("25.5 gr");
+            _console.Output.ShouldContain("24.3 gr");
+            _display.Received(1).PrintWarning("The file doesn't match revision 1 of the recipe. Check that it is the right " +
+                                              "file and revision.");
+            _display.Received(1).PrintInfo("Nothing was saved. Check the values, and then add --yes to save the velocity.");
+            (await _database.LoadAsync(recipe.Id)).Version.ShouldBe(recipe.Version);
+
+            // The attachment belongs to revision 1, so the velocity does too.
+            await RunAsync(commands => commands.Revise(id, chargeWeight: 24.6m, cancellationToken: CancellationToken));
+            (await RunAsync(commands => commands.AddPredictedVelocity(id, barrelLength: 22m, attachment: 1, yes: true,
+                                                                      cancellationToken: CancellationToken)))
+               .ShouldBe(ReturnCodes.SUCCESS);
+            _display.Received(1).PrintSuccess("Predicted velocity 1 added to revision 1 of recipe '75gr V-MAX'.");
+            (await _database.LoadAsync(recipe.Id)).Velocities.ShouldHaveSingleItem().Predicted.ShouldBe(
+                new PredictedVelocity(new(2819m, VelocityUnit.FeetPerSecond), "QuickLOAD", new(22m, LengthUnit.Inch))
+                {
+                    AttachmentNumber = 1
+                });
+
+            await RunAsync(commands => commands.AddPredictedVelocity(id, attachment: 1, cancellationToken: CancellationToken));
+            _display.Received(1).PrintWarning("This attachment was already used for these velocities: 1.");
+            await RunAsync(commands => commands.ListVelocities(id, cancellationToken: CancellationToken));
+            _console.Output.ShouldContain("Read from: attachment 1 (6x45-75Hornady-8208XBR.lod)");
+        }
+
+        [Fact]
+        public async Task An_actual_velocity_is_read_from_an_attachment()
+        {
+            Recipe recipe = await CreateWithAttachmentAsync(SampleFiles.ShotView);
+            string id     = recipe.Id.ToString();
+            Guid firearm  = await _database.CreateFirearmAsync();
+
+            (await RunAsync(commands => commands.AddActualVelocity(id, "Tikka", attachment: 1, yes: true,
+                                                                   cancellationToken: CancellationToken)))
+               .ShouldBe(ReturnCodes.SUCCESS);
+
+            (await _database.LoadAsync(recipe.Id)).Velocities.ShouldHaveSingleItem().Actual.ShouldBe(
+                new ActualVelocity(new(1370.6m, VelocityUnit.FeetPerSecond), firearm)
+                {
+                    ShotDate = new DateOnly(2026, 7, 5), ShotCount = 9, StandardDeviation = 18.6m, ExtremeSpread = 69.8m,
+                    Note = "CZ457 - Patched on MQT with a 218. Had mag problems and only fired 38 / 40 rounds",
+                    AttachmentNumber = 1
+                });
+            _console.Output.ShouldContain("36 gr");
+            _console.Output.ShouldContain("18.6 ft/s");
+
+            await RunAsync(commands => commands.RemoveAttachment(id, 1, cancellationToken: CancellationToken));
+            await RunAsync(commands => commands.ListVelocities(id, cancellationToken: CancellationToken));
+            _console.Output.ShouldContain("Read from: attachment 1, which was removed");
+        }
+
+        [Fact]
+        public async Task A_velocity_that_an_attachment_does_not_have_must_be_given()
+        {
+            Recipe recipe = await CreateWithAttachmentAsync(SampleFiles.GrtLoad, SampleFiles.ShotView, "notes.txt");
+            string id     = recipe.Id.ToString();
+            await _database.CreateFirearmAsync();
+
+            await RefuseAsync(commands => commands.AddPredictedVelocity(id, attachment: 1, yes: true,
+                                                                        cancellationToken: CancellationToken),
+                              "The file has no value for --velocity, so give it yourself.");
+            await RefuseAsync(commands => commands.AddPredictedVelocity(id, attachment: 2, yes: true,
+                                                                        cancellationToken: CancellationToken),
+                              "Attachment 2 has measured velocities. Use velocity-add-actual.");
+            await RefuseAsync(commands => commands.AddActualVelocity(id, "Tikka", attachment: 1, yes: true,
+                                                                     cancellationToken: CancellationToken),
+                              "Attachment 1 has no measured velocities. Use velocity-add-predicted.");
+            await RefuseAsync(commands => commands.AddActualVelocity(id, "Tikka", 838m, velocityUnit: "m/s", attachment: 2,
+                                                                     yes: true, cancellationToken: CancellationToken),
+                              "The file uses another --velocity-unit. Also give --standard-deviation and --extreme-spread in " +
+                              "the new unit.");
+            await RefuseAsync(commands => commands.AddPredictedVelocity(id, attachment: 3, yes: true,
+                                                                        cancellationToken: CancellationToken),
+                              "'notes.txt' is not a QuickLOAD, Gordon's Reloading Tool, or ShotView file.");
+            await RefuseAsync(commands => commands.AddPredictedVelocity(id, attachment: 9, yes: true,
+                                                                        cancellationToken: CancellationToken),
+                              "Recipe '75gr V-MAX' has no attachment 9.");
+            await RefuseAsync(commands => commands.AddPredictedVelocity(id, source: "GRT", barrelLength: 24m,
+                                                                        cancellationToken: CancellationToken),
+                              "--velocity is required, unless you give an --attachment that has it.");
+            (await _database.LoadAsync(recipe.Id)).Version.ShouldBe(recipe.Version);
+
+            (await RunAsync(commands => commands.AddPredictedVelocity(id, 2700m, attachment: 1, yes: true,
+                                                                      cancellationToken: CancellationToken)))
+               .ShouldBe(ReturnCodes.SUCCESS);
+            (await _database.LoadAsync(recipe.Id)).Velocities.ShouldHaveSingleItem().Predicted.ShouldBe(
+                new PredictedVelocity(new(2700m, VelocityUnit.FeetPerSecond), "Gordon's Reloading Tool",
+                                      new(20m, LengthUnit.Inch)) { AttachmentNumber = 1 });
+
+            async Task RefuseAsync(Func<RecipeCommands, Task<int>> run, string message)
+            {
+                _display.ClearReceivedCalls();
+                (await RunAsync(run)).ShouldBe(ReturnCodes.RECIPE_FAILURE);
+                _display.Received(1).PrintFailure(message);
+                _display.Received(1).PrintFailure(Arg.Any<string>());
+            }
         }
 
         [Fact]
@@ -424,6 +531,23 @@ namespace MyLittleRangeBook.Tests.CLI.Recipes
             }
         }
 
+        /// <summary>
+        ///     Creates a recipe with sample files attached to its revision. A file that isn't a sample has only some text.
+        /// </summary>
+        async Task<Recipe> CreateWithAttachmentAsync(params string[] fileNames)
+        {
+            await _database.CreateMediaAssetsTableAsync();
+            Recipe recipe = await _database.CreateAsync();
+            NewRecipeAttachment[] files = fileNames.Select(fileName => new NewRecipeAttachment(
+                                                               fileName, RecipeAttachmentKind.Other,
+                                                               fileName == "notes.txt"
+                                                                   ? "text"u8.ToArray()
+                                                                   : SampleFiles.Read(fileName))).ToArray();
+            (await _database.WriteAsync(writer => writer.AddAttachmentsAsync(recipe.Id, recipe.Version, files, 1,
+                                                                             CancellationToken))).IsSuccess.ShouldBeTrue();
+            return await _database.LoadAsync(recipe.Id);
+        }
+
         Task<int> AddPredictedAsync(string id) =>
             RunAsync(commands => commands.AddPredictedVelocity(id, 2750m, "GRT", 24m, cancellationToken: CancellationToken));
 
@@ -433,6 +557,7 @@ namespace MyLittleRangeBook.Tests.CLI.Recipes
 
         Task<int> RunAsync(Func<RecipeCommands, Task<int>> run) =>
             _database.ReadAsync(reader => _database.WriteAsync(
-                writer => run(new RecipeCommands(Substitute.For<ILogger>(), _display, reader, writer))));
+                writer => run(new RecipeCommands(Substitute.For<ILogger>(), _display, reader, writer,
+                                                 RecipeTestDatabase.LoadDataReader))));
     }
 }

@@ -45,6 +45,9 @@ namespace MyLittleRangeBook.Tests.Recipes
 
         public IServiceScopeFactory Scopes => _services.GetRequiredService<IServiceScopeFactory>();
 
+        public static ILoadDataFileReader LoadDataReader { get; } =
+            new LoadDataFileReader(new MyLittleRangeBook.FIT.XeroCsvShotSessionParser(Substitute.For<ILogger>()));
+
         public static CartridgeCatalogItem SixByFortyFive { get; } = Cartridge("6x45mm");
         public static CartridgeCatalogItem TwoTwoThree { get; } = Cartridge("223 Remington");
         public static CartridgeCatalogItem Retired { get; } = Cartridge("Retired cartridge", false);

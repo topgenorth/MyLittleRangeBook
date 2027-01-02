@@ -6,6 +6,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using MyLittleRangeBook.Cartridges;
+using MyLittleRangeBook.FIT;
 using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.ImageAssets;
 using MyLittleRangeBook.Models;
@@ -208,6 +209,8 @@ namespace MyLittleRangeBook.Sqlite
             services.TryAddScoped<ICartridgeCatalogService, CartridgeCatalogService>();
             services.TryAddScoped<IRecipeEventWriter, RecipeEventWriter>();
             services.TryAddScoped<IRecipeReader, RecipeReader>();
+            services.TryAddTransient<IXeroCsvShotSessionParser, XeroCsvShotSessionParser>();
+            services.TryAddTransient<ILoadDataFileReader, LoadDataFileReader>();
             services.TryAddScoped<IImageAssetStore, SqliteImageAssetStore>();
             return services;
         }

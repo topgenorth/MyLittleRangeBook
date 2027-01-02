@@ -40,6 +40,11 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Content Include="..\..\..\data\*.lod;..\..\..\data\*.dat;..\..\..\data\*.grtload;..\..\..\data\sample-shotview-csv-files\*.csv"
+                 Link="SampleFiles\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
+    </ItemGroup>
+
+    <ItemGroup>
       <Folder Include="Firearms\" />
     </ItemGroup>
 

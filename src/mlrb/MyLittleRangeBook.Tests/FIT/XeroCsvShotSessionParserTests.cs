@@ -48,12 +48,12 @@ Session Note,This is a test session,,,,,
                 ShotSession? session = result.Value;
                 Guid.Parse(session.Id).ToString("D")[14].ShouldBe('7');
                 session.ProjectileType.ShouldBe("Rifle Bullet");
-                session.ProjectileWeight.ShouldBe(36);
+                session.ProjectileWeight.ShouldBe(36m);
                 session.ProjectileUnits.ShouldBe("gr");
                 session.ShotCount.ShouldBe(9);
-                session.AverageSpeed.ShouldBe(1370);
-                session.ExtremeSpread.ShouldBe(69);
-                session.StandardDeviation.ShouldBe(18.6);
+                session.AverageSpeed.ShouldBe(1370.6m);
+                session.ExtremeSpread.ShouldBe(69.8m);
+                session.StandardDeviation.ShouldBe(18.6m);
                 session.Notes.ShouldBe("This is a test session");
                 session.VelocityUnits.ShouldBe("fps");
 

@@ -124,6 +124,30 @@ namespace MyLittleRangeBook.Recipes
             console.Write(table);
         }
 
+        public static void PrintLoadData(IAnsiConsole console, string fileName, LoadDataFile file)
+        {
+            Table table = CreateTable($"Read from {fileName}", "Value");
+            foreach ((string label, string value) in RecipeText.Describe(file))
+            {
+                AddRow(table, label, value);
+            }
+
+            console.Write(table);
+        }
+
+        public static void PrintDifferences(IAnsiConsole                    console,
+                                            int                             revisionNumber,
+                                            IEnumerable<LoadDataDifference> differences)
+        {
+            Table table = CreateTable("Different", "File", $"Revision {revisionNumber}");
+            foreach ((string label, string inFile, string inRecipe) in differences)
+            {
+                AddRow(table, label, inFile, inRecipe);
+            }
+
+            console.Write(table);
+        }
+
         public static void PrintHistory(IAnsiConsole console, Recipe recipe)
         {
             Table           table    = CreateTable("Revision", "Date", "Values", "Reason");

@@ -26,14 +26,32 @@ namespace MyLittleRangeBook.FIT.Model
 
         public DateTimeOffset DateTimeUtc      { get; set; }
         public int            ShotCount        => Shots.ActiveShots.Count();
-        public int            ProjectileWeight { get; set; }
+        public decimal?       ProjectileWeight { get; set; }
         public string         ProjectileType   { get; set; }
 
-        public int AverageSpeed { get; set; }
+        /// <summary>
+        ///     The first line of a ShotView file, which is the name that the user gave the session.
+        /// </summary>
+        public string? Title { get; set; }
 
-        public int ExtremeSpread { get; set; }
+        /// <summary>
+        ///     The local date, if the file has one.
+        /// </summary>
+        public DateOnly? LocalDate { get; set; }
 
-        public double StandardDeviation { get; set; }
+        /// <summary>
+        ///     True if the average and the other statistics are known to cover every shot in the file.
+        /// </summary>
+        public bool AllShotsIncluded { get; set; }
+
+        /// <summary>
+        ///     Null if the file has no average that can be read. The same applies to the other statistics.
+        /// </summary>
+        public decimal? AverageSpeed { get; set; }
+
+        public decimal? ExtremeSpread { get; set; }
+
+        public decimal? StandardDeviation { get; set; }
 
         public ShotCollection Shots { get; } = [];
 

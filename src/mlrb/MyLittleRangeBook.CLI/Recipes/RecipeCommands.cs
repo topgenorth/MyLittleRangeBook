@@ -11,16 +11,22 @@ namespace MyLittleRangeBook.Recipes
     [RegisterCommands("recipes")]
     public sealed class RecipeCommands : MlrbCommandBase
     {
-        readonly IRecipeReader      _reader;
-        readonly IRecipeEventWriter _writer;
+        const string NotSavedMessage =
+            "Nothing was saved. Check the values, and then add --yes to save the velocity.";
 
-        public RecipeCommands(ILogger            logger,
-                              ICliDisplay        cliDisplay,
-                              IRecipeReader      reader,
-                              IRecipeEventWriter writer) : base(logger, cliDisplay)
+        readonly ILoadDataFileReader _loadDataReader;
+        readonly IRecipeReader       _reader;
+        readonly IRecipeEventWriter  _writer;
+
+        public RecipeCommands(ILogger             logger,
+                              ICliDisplay         cliDisplay,
+                              IRecipeReader       reader,
+                              IRecipeEventWriter  writer,
+                              ILoadDataFileReader loadDataReader) : base(logger, cliDisplay)
         {
-            _reader = reader;
-            _writer = writer;
+            _reader         = reader;
+            _writer         = writer;
+            _loadDataReader = loadDataReader;
         }
 
         /// <summary>
@@ -601,58 +607,96 @@ namespace MyLittleRangeBook.Recipes
                                    _writer.UnlinkFirearmAsync, cancellationToken);
 
         /// <summary>
-        ///     Record a velocity that reloading software calculated. It is in ft/s, and the barrel length in inches, unless you give a unit.
+        ///     Record a velocity that reloading software calculated. It can be read from an attached QuickLOAD or Gordon's
+        ///     Reloading Tool file, and options that you give replace what is in the file.
         /// </summary>
         /// <param name="recipe">The ID of the recipe, or its name if you also give the cartridge.</param>
-        /// <param name="velocity">The muzzle velocity.</param>
-        /// <param name="source">What calculated it, such as QuickLOAD.</param>
-        /// <param name="barrelLength">The barrel length it was calculated for.</param>
+        /// <param name="velocity">The muzzle velocity. Required unless the attachment has it.</param>
+        /// <param name="source">What calculated it, such as QuickLOAD. Required without an attachment.</param>
+        /// <param name="barrelLength">The barrel length it was calculated for. Required unless the attachment has it.</param>
         /// <param name="cartridge">The ID, name, or alias of the cartridge.</param>
-        /// <param name="revision">The revision it belongs to. Leave it out to use the current one.</param>
+        /// <param name="revision">The revision it belongs to. Leave it out to use the one of the attachment, or the current one.</param>
         /// <param name="velocityUnit">ft/s or m/s.</param>
         /// <param name="barrelLengthUnit">in or mm.</param>
         /// <param name="note">A note about the velocity.</param>
+        /// <param name="attachment">The number of the attachment to read, as shown by attachment-list.</param>
+        /// <param name="yes">Save what was read from the attachment. Without this, it is only shown.</param>
         [Command("velocity-add-predicted")]
         [UsedImplicitly]
         public Task<int> AddPredictedVelocity(
             string recipe,
-            decimal velocity,
-            string source,
-            decimal barrelLength,
+            decimal? velocity = null,
+            string? source = null,
+            decimal? barrelLength = null,
             string? cartridge = null,
             int? revision = null,
             string? velocityUnit = null,
             string? barrelLengthUnit = null,
             string? note = null,
-            CancellationToken cancellationToken = default) =>
-            ChangeAsync("velocity-add-predicted", recipe, cartridge,
-                        async found =>
-                        {
-                            List<string> errors = [];
-                            Measurement<VelocityUnit>? predicted = RecipeOptions.Measure<VelocityUnit>(
-                                "velocity", velocity, velocityUnit, null, errors);
-                            Measurement<LengthUnit>? barrel = RecipeOptions.Measure<LengthUnit>(
-                                "barrel-length", barrelLength, barrelLengthUnit, null, errors);
-                            return errors.Count > 0
-                                ? Result.Fail<RecipeChange>(errors)
-                                : await _writer.AddPredictedVelocityAsync(
-                                    found.Id, found.Version,
-                                    new PredictedVelocity(predicted!, source, barrel!) { Note = note }, revision,
-                                    cancellationToken).ConfigureAwait(false);
-                        },
-                        (found, _) => $"Predicted velocity {found.NextVelocityNumber} added to revision " +
-                                      $"{revision ?? found.CurrentRevision.Number} of recipe '{found.Name}'.",
-                        cancellationToken);
+            int? attachment = null,
+            bool yes = false,
+            CancellationToken cancellationToken = default)
+        {
+            int revisionNumber = 0;
+            return ChangeAsync("velocity-add-predicted", recipe, cartridge,
+                               async found =>
+                               {
+                                   Result<AttachedLoadData?> read =
+                                       await ReadLoadDataAsync(found, attachment, cancellationToken).ConfigureAwait(false);
+                                   if (read.IsFailed)
+                                   {
+                                       return read.ToResult();
+                                   }
+
+                                   LoadDataFile? file = read.Value?.Data;
+                                   if (file?.Measured is not null)
+                                   {
+                                       return Result.Fail($"Attachment {attachment} has measured velocities. Use " +
+                                                          "velocity-add-actual.");
+                                   }
+
+                                   List<string> errors = [];
+                                   Measurement<VelocityUnit>? predicted = RecipeOptions.Measure(
+                                       "velocity", velocity, velocityUnit, file?.PredictedVelocity, errors);
+                                   Measurement<LengthUnit>? barrel = RecipeOptions.Measure(
+                                       "barrel-length", barrelLength, barrelLengthUnit, file?.BarrelLength, errors);
+                                   string? usedSource = source ?? file?.Source;
+                                   RequireOption("velocity", velocity ?? predicted?.Value, file, errors);
+                                   RequireOption("source", usedSource, file, errors);
+                                   RequireOption("barrel-length", barrelLength ?? barrel?.Value, file, errors);
+                                   revisionNumber = revision ?? read.Value?.Attachment.RevisionNumber ??
+                                                    found.CurrentRevision.Number;
+                                   PredictedVelocity? added = predicted is null || usedSource is null || barrel is null
+                                       ? null
+                                       : new PredictedVelocity(predicted, usedSource, barrel)
+                                       {
+                                           Note = note, AttachmentNumber = attachment
+                                       };
+                                   Result review = Review(found, read.Value, revisionNumber,
+                                                          errors.Count > 0
+                                                              ? Result.Fail(errors)
+                                                              : RecipeValidator.Validate(added!));
+                                   return review.IsFailed          ? review
+                                       : attachment is null || yes ? await _writer.AddPredictedVelocityAsync(
+                                                                         found.Id, found.Version, added!, revisionNumber,
+                                                                         cancellationToken).ConfigureAwait(false)
+                                                                     : NotSaved(found);
+                               },
+                               (found, _) => $"Predicted velocity {found.NextVelocityNumber} added to revision " +
+                                             $"{revisionNumber} of recipe '{found.Name}'.",
+                               cancellationToken, unchanged: NotSavedMessage);
+        }
 
         /// <summary>
         ///     Record a velocity that was measured at the range. This links the firearm to the recipe if it isn't linked yet.
+        ///     The velocity can be read from an attached ShotView file, and options that you give replace what is in the file.
         /// </summary>
         /// <param name="recipe">The ID of the recipe, or its name if you also give the cartridge.</param>
-        /// <param name="velocity">The average muzzle velocity.</param>
         /// <param name="firearm">The name or ID of the firearm.</param>
+        /// <param name="velocity">The average muzzle velocity. Required unless the attachment has it.</param>
         /// <param name="cartridge">The ID, name, or alias of the cartridge.</param>
-        /// <param name="revision">The revision it belongs to. Leave it out to use the current one.</param>
-        /// <param name="date">When the shots were fired. Leave it out to use the date of the range session, or today.</param>
+        /// <param name="revision">The revision it belongs to. Leave it out to use the one of the attachment, or the current one.</param>
+        /// <param name="date">When the shots were fired. Leave it out to use the date of the attachment or range session, or today.</param>
         /// <param name="rangeSession">The ID of the range session, which must be for the same firearm.</param>
         /// <param name="velocityUnit">ft/s or m/s, which also applies to the standard deviation and extreme spread.</param>
         /// <param name="shots">The number of shots.</param>
@@ -665,13 +709,15 @@ namespace MyLittleRangeBook.Recipes
         /// <param name="temperature">The air temperature.</param>
         /// <param name="temperatureUnit">F or C.</param>
         /// <param name="humidity">The relative humidity, as a percentage.</param>
-        /// <param name="note">A note about the velocity.</param>
+        /// <param name="note">A note about the velocity. This replaces the title and note of the attachment.</param>
+        /// <param name="attachment">The number of the attachment to read, as shown by attachment-list.</param>
+        /// <param name="yes">Save what was read from the attachment. Without this, it is only shown.</param>
         [Command("velocity-add-actual")]
         [UsedImplicitly]
         public Task<int> AddActualVelocity(
             string recipe,
-            decimal velocity,
             string firearm,
+            decimal? velocity = null,
             string? cartridge = null,
             int? revision = null,
             DateOnly? date = null,
@@ -688,50 +734,87 @@ namespace MyLittleRangeBook.Recipes
             string? temperatureUnit = null,
             decimal? humidity = null,
             string? note = null,
+            int? attachment = null,
+            bool yes = false,
             CancellationToken cancellationToken = default)
         {
-            Firearm? usedFirearm = null;
+            Firearm? usedFirearm    = null;
+            int      revisionNumber = 0;
             return ChangeAsync("velocity-add-actual", recipe, cartridge,
                                async found =>
                                {
                                    Result<Firearm> foundFirearm =
                                        await _reader.FindFirearmAsync(firearm, cancellationToken).ConfigureAwait(false);
-                                   if (foundFirearm.IsFailed)
+                                   Result<AttachedLoadData?> read =
+                                       await ReadLoadDataAsync(found, attachment, cancellationToken).ConfigureAwait(false);
+                                   Result sources = Result.Merge(foundFirearm.ToResult(), read.ToResult());
+                                   if (sources.IsFailed)
                                    {
-                                       return foundFirearm.ToResult();
+                                       return sources;
                                    }
 
                                    usedFirearm = foundFirearm.Value;
-                                   List<string> errors = [];
-                                   Measurement<VelocityUnit>? average = RecipeOptions.Measure<VelocityUnit>(
-                                       "velocity", velocity, velocityUnit, null, errors);
-                                   ActualVelocity actual = new(average!, usedFirearm.Id)
+                                   LoadDataFile?  file     = read.Value?.Data;
+                                   MeasuredShots? measured = file?.Measured;
+                                   if (file is not null && measured is null)
                                    {
-                                       ShotDate          = date,
-                                       ShotCount         = shots,
-                                       StandardDeviation = standardDeviation,
-                                       ExtremeSpread     = extremeSpread,
+                                       return Result.Fail($"Attachment {attachment} has no measured velocities. Use " +
+                                                          "velocity-add-predicted.");
+                                   }
+
+                                   List<string> errors = [];
+                                   Measurement<VelocityUnit>? average = RecipeOptions.Measure(
+                                       "velocity", velocity, velocityUnit, measured?.Average, errors);
+                                   RequireOption("velocity", velocity ?? average?.Value, file, errors);
+
+                                   // The unit of the file also applies to its other statistics.
+                                   if (measured?.Average is { } inFile && average is not null && average.Unit != inFile.Unit &&
+                                       ((standardDeviation is null && measured.StandardDeviation is not null) ||
+                                        (extremeSpread is null && measured.ExtremeSpread is not null)))
+                                   {
+                                       errors.Add("The file uses another --velocity-unit. Also give --standard-deviation " +
+                                                  "and --extreme-spread in the new unit.");
+                                   }
+
+                                   ActualVelocity added = new(average ?? new Measurement<VelocityUnit>(0, default),
+                                                              usedFirearm.Id)
+                                   {
+                                       ShotDate          = date ?? measured?.Date,
+                                       ShotCount         = shots ?? measured?.ShotCount,
+                                       StandardDeviation = standardDeviation ?? measured?.StandardDeviation,
+                                       ExtremeSpread     = extremeSpread ?? measured?.ExtremeSpread,
                                        BarrelLength = RecipeOptions.Measure<LengthUnit>(
                                            "barrel-length", barrelLength, barrelLengthUnit, null, errors),
                                        Altitude = RecipeOptions.Measure<AltitudeUnit>(
                                            "altitude", altitude, altitudeUnit, null, errors),
                                        Temperature = RecipeOptions.Measure<TemperatureUnit>(
                                            "temperature", temperature, temperatureUnit, null, errors),
-                                       Humidity       = humidity,
-                                       RangeSessionId = rangeSession,
-                                       Note           = note
+                                       Humidity         = humidity,
+                                       RangeSessionId   = rangeSession,
+                                       Note             = note ?? measured?.Note,
+                                       AttachmentNumber = attachment
                                    };
-                                   return errors.Count > 0
-                                       ? Result.Fail<RecipeChange>(errors)
-                                       : await _writer.AddActualVelocityAsync(found.Id, found.Version, actual, revision,
-                                                                              cancellationToken).ConfigureAwait(false);
+                                   Result rules = errors.Count > 0
+                                       ? Result.Fail(errors)
+                                       : Result.Merge(RecipeValidator.Validate(added, DateOnly.FromDateTime(DateTime.Now)),
+                                                      found.FirearmIds.Contains(usedFirearm.Id)
+                                                          ? Result.Ok()
+                                                          : RecipeValidator.ValidateFirearm(usedFirearm, found.CartridgeId));
+                                   revisionNumber = revision ?? read.Value?.Attachment.RevisionNumber ??
+                                                    found.CurrentRevision.Number;
+                                   Result review = Review(found, read.Value, revisionNumber, rules);
+                                   return review.IsFailed          ? review
+                                       : attachment is null || yes ? await _writer.AddActualVelocityAsync(
+                                                                         found.Id, found.Version, added, revisionNumber,
+                                                                         cancellationToken).ConfigureAwait(false)
+                                                                     : NotSaved(found);
                                },
                                (found, _) => $"Actual velocity {found.NextVelocityNumber} added to revision " +
-                                             $"{revision ?? found.CurrentRevision.Number} of recipe '{found.Name}'." +
+                                             $"{revisionNumber} of recipe '{found.Name}'." +
                                              (found.FirearmIds.Contains(usedFirearm!.Id)
                                                  ? string.Empty
                                                  : $" Firearm '{usedFirearm.Name}' is now linked to the recipe."),
-                               cancellationToken);
+                               cancellationToken, unchanged: NotSavedMessage);
         }
 
         /// <summary>
@@ -943,6 +1026,85 @@ namespace MyLittleRangeBook.Recipes
                         (found, _) => $"Recipe '{found.Name}' is restored.",
                         cancellationToken);
 
+        /// <summary>
+        ///     Reads the values in an attached file, or returns null if no attachment was given.
+        /// </summary>
+        async Task<Result<AttachedLoadData?>> ReadLoadDataAsync(Recipe            recipe,
+                                                                int?              attachmentNumber,
+                                                                CancellationToken cancellationToken)
+        {
+            if (attachmentNumber is not { } number)
+            {
+                return Result.Ok<AttachedLoadData?>(null);
+            }
+
+            Result<RecipeAttachmentFile> attached =
+                await _reader.FindAttachmentFileAsync(recipe, number, cancellationToken).ConfigureAwait(false);
+            if (attached.IsFailed)
+            {
+                return attached.ToResult();
+            }
+
+            RecipeAttachment attachment = attached.Value.Attachment;
+            Result<LoadDataFile> data =
+                await _loadDataReader.ReadAsync(attachment.FileName, attached.Value.Bytes, cancellationToken)
+                                     .ConfigureAwait(false);
+            return data.IsFailed ? data.ToResult() : Result.Ok<AttachedLoadData?>(new(attachment, data.Value));
+        }
+
+        /// <summary>
+        ///     Shows what was read from an attachment, and what to check before it is saved.
+        /// </summary>
+        /// <param name="rules">Whether the velocity can be saved.</param>
+        /// <returns>The errors that prevent saving.</returns>
+        Result Review(Recipe recipe, AttachedLoadData? read, int revisionNumber, Result rules)
+        {
+            Result<RecipeRevision> revision = recipe.FindRevision(revisionNumber);
+            if (read is not null)
+            {
+                RecipePrinter.PrintLoadData(CliDisplay.Console, read.Attachment.FileName, read.Data);
+                if (read.Data.Unread.Count > 0)
+                {
+                    CliDisplay.PrintWarning($"These values can't be read from the file: {string.Join(", ", read.Data.Unread)}.");
+                }
+
+                IReadOnlyList<LoadDataDifference> differences =
+                    revision.IsSuccess ? read.Data.FindDifferences(revision.Value.Values) : [];
+                if (differences.Count > 0)
+                {
+                    CliDisplay.PrintWarning($"The file doesn't match revision {revisionNumber} of the recipe. Check that it " +
+                                            "is the right file and revision.");
+                    RecipePrinter.PrintDifferences(CliDisplay.Console, revisionNumber, differences);
+                }
+
+                int[] earlier = recipe.Velocities
+                                      .Where(velocity => velocity.AttachmentNumber == read.Attachment.Number)
+                                      .Select(velocity => velocity.Number)
+                                      .ToArray();
+                if (earlier.Length > 0)
+                {
+                    CliDisplay.PrintWarning("This attachment was already used for these velocities: " +
+                                            $"{string.Join(", ", earlier)}.");
+                }
+            }
+
+            return Result.Merge(rules, revision.ToResult());
+        }
+
+        static Result<RecipeChange> NotSaved(Recipe recipe) => new RecipeChange(false, recipe.CurrentRevision.Number);
+
+        static void RequireOption(string option, object? value, LoadDataFile? file, List<string> errors)
+        {
+            if (value is null)
+            {
+                errors.Add(file is null
+                               ? $"--{option} is required, unless you give an --attachment that has it."
+                               : $"The file has no value for --{option}, so give it yourself.");
+            }
+        }
+
+        sealed record AttachedLoadData(RecipeAttachment Attachment, LoadDataFile Data);
+
         static async Task<Result<NewRecipeAttachment>> ReadAttachmentAsync(string            file,
                                                                            string?           kind,
                                                                            CancellationToken cancellationToken)
@@ -1043,7 +1205,8 @@ namespace MyLittleRangeBook.Recipes
                               Func<Recipe, Task<Result<RecipeChange>>> change,
                               Func<Recipe, RecipeChange, string>       describe,
                               CancellationToken                        cancellationToken,
-                              Action<Recipe>?                          afterChange = null) =>
+                              Action<Recipe>?                          afterChange = null,
+                              string?                                  unchanged   = null) =>
             RunAsync(verb, async () =>
             {
                 Result<RecipeWithCartridge> found =
@@ -1056,12 +1219,18 @@ namespace MyLittleRangeBook.Recipes
                 Result<RecipeChange> changed = await change(found.Value.Recipe).ConfigureAwait(false);
                 if (changed.IsSuccess)
                 {
-                    CliDisplay.PrintSuccess(changed.Value.Changed
-                                                ? describe(found.Value.Recipe, changed.Value)
-                                                : "There was nothing to change, so nothing was saved.");
                     if (changed.Value.Changed)
                     {
+                        CliDisplay.PrintSuccess(describe(found.Value.Recipe, changed.Value));
                         afterChange?.Invoke(found.Value.Recipe);
+                    }
+                    else if (unchanged is not null)
+                    {
+                        CliDisplay.PrintInfo(unchanged);
+                    }
+                    else
+                    {
+                        CliDisplay.PrintSuccess("There was nothing to change, so nothing was saved.");
                     }
                 }
 

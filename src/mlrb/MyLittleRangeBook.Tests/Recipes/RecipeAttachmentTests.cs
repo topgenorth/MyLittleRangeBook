@@ -120,6 +120,28 @@ namespace MyLittleRangeBook.Tests.Recipes
         }
 
         [Fact]
+        public async Task A_velocity_can_only_refer_to_an_attachment_of_the_recipe()
+        {
+            Recipe recipe = await _database.CreateAsync();
+            PredictedVelocity predicted = new(new(2750m, VelocityUnit.FeetPerSecond), "GRT", new(24m, LengthUnit.Inch))
+            {
+                AttachmentNumber = 1
+            };
+            ActualVelocity actual = new(new(2700m, VelocityUnit.FeetPerSecond), await _database.CreateFirearmAsync())
+            {
+                AttachmentNumber = 1
+            };
+
+            (await _database.WriteAsync(writer => writer.AddPredictedVelocityAsync(
+                recipe.Id, recipe.Version, predicted, cancellationToken: CancellationToken)))
+               .Errors.ShouldHaveSingleItem().Message.ShouldBe("Recipe '75gr V-MAX' has no attachment 1.");
+            (await _database.WriteAsync(writer => writer.AddActualVelocityAsync(
+                recipe.Id, recipe.Version, actual, cancellationToken: CancellationToken)))
+               .Errors.ShouldHaveSingleItem().Message.ShouldBe("Recipe '75gr V-MAX' has no attachment 1.");
+            (await _database.LoadAsync(recipe.Id)).Version.ShouldBe(recipe.Version);
+        }
+
+        [Fact]
         public async Task Nothing_is_recorded_when_the_file_cannot_be_stored()
         {
             Recipe recipe = await _database.CreateAsync();

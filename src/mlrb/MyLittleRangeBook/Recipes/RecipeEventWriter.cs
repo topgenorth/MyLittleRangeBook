@@ -179,7 +179,8 @@ namespace MyLittleRangeBook.Recipes
             return ChangeAsync(recipeId, expectedVersion, (recipe, commandId, occurredUtc) =>
             {
                 Result<RecipeRevision> revision   = recipe.FindRevision(revisionNumber);
-                Result                 validation = Result.Merge(revision.ToResult(), RecipeValidator.Validate(normalized));
+                Result                 validation = Result.Merge(revision.ToResult(), RecipeValidator.Validate(normalized),
+                                                                 FindSource(recipe, normalized.AttachmentNumber));
                 return validation.IsFailed
                     ? Fail(validation)
                     : Record(new RecipePredictedVelocityAdded(revision.Value.Number, normalized, commandId, commandId,
@@ -195,9 +196,10 @@ namespace MyLittleRangeBook.Recipes
             ChangeAsync(recipeId, expectedVersion, async (recipe, commandId, occurredUtc) =>
             {
                 Result<RecipeRevision> revision = recipe.FindRevision(revisionNumber);
-                if (revision.IsFailed)
+                Result                 found = Result.Merge(revision.ToResult(), FindSource(recipe, velocity.AttachmentNumber));
+                if (found.IsFailed)
                 {
-                    return revision.ToResult();
+                    return found;
                 }
 
                 // A linked firearm is accepted even if its cartridge has changed since.
@@ -574,6 +576,12 @@ namespace MyLittleRangeBook.Recipes
                                      "Restore it, or choose another name."
                                    : $"A recipe for this cartridge is already named '{existing.Name}'.");
         }
+
+        /// <summary>
+        ///     Checks that the recipe has the attachment that a velocity was read from, if it was.
+        /// </summary>
+        static Result FindSource(Recipe recipe, int? attachmentNumber) =>
+            attachmentNumber is { } number ? recipe.FindAttachment(number).ToResult() : Result.Ok();
 
         static Result<object[]> NothingRecorded => Recorded();
 
