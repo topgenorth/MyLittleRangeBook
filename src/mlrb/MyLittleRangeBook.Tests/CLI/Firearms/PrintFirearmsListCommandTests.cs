@@ -42,10 +42,13 @@ namespace MyLittleRangeBook.Tests.CLI.Firearms
                     .Returns(Result.Ok<IReadOnlyList<CartridgeCatalogItem>>([]));
                 StringWriter output = new();
                 ICliDisplay display = Substitute.For<ICliDisplay>();
-                display.Console.Returns(AnsiConsole.Create(new AnsiConsoleSettings
+                IAnsiConsole console = AnsiConsole.Create(new AnsiConsoleSettings
                 {
                     Out = new AnsiConsoleOutput(output)
-                }));
+                });
+                // The default width depends on the terminal, and a narrow table cuts off the names.
+                console.Profile.Width = 200;
+                display.Console.Returns(console);
                 await using IQuerySession session = store.QuerySession();
                 PrintFirearmsListCommand command = new(Substitute.For<ILogger>(), display, roundCounts, session,
                                                        catalog);

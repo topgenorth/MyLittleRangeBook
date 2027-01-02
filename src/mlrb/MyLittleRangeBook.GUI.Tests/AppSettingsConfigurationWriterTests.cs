@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
@@ -70,7 +71,7 @@ namespace MyLittleRangeBook.GUI.Tests
             }
         }
 
-        static string CreateSettingsJson() => """
+        static string CreateSettingsJson() => $$"""
             {
               "ConnectionStrings": {
                 "SqliteConnection": "Data Source=original.db;Mode=ReadWriteCreate;Cache=Shared"
@@ -84,7 +85,7 @@ namespace MyLittleRangeBook.GUI.Tests
                 "WriteTo": [
                   { "Name": "Console" },
                   { "Name": "Debug" },
-                  { "Name": "File", "Args": { "path": "C:\\OldLogs\\mlrb-.log" } }
+                  { "Name": "File", "Args": { "path": {{JsonSerializer.Serialize(Path.Combine("OldLogs", "mlrb-.log"))}} } }
                 ]
               }
             }

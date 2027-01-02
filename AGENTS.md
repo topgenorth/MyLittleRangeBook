@@ -4,15 +4,16 @@ This is the canonical repository guidance. `CLAUDE.md` and
 `.github/copilot-instructions.md` defer to this file. If a skill disagrees with
 it, follow this file.
 
-Skills for coding agents are under `src/mlrb/`, one folder per skill, each with a
-`SKILL.md`: YAML frontmatter with a `name` and a `description` (when to use it),
-then the instructions.
+Skills for coding agents are in `src/mlrb/.agents/skills/`, one folder per skill,
+each with a `SKILL.md`: YAML frontmatter with a `name` and a `description` (when
+to use it), then the instructions. This is the only full copy, both of the skills
+for this project, such as `add-cli-command`, and of the general-purpose ones. If
+you also have a personal skill with the same name, follow the one in this folder.
 
-- Skills for this project, such as `add-cli-command`, are in `.github/skills/`
-  and `.junie/skills/`.
-- General-purpose skills are only in `.agents/skills/`. Don't copy them to
-  `.claude/skills/` or `.junie/skills/`. If you also have a personal skill with
-  the same name, follow the one in `.agents/skills/`.
+Claude Code doesn't read that folder, so `.claude/skills/` at the repository root
+holds a short pointer to each skill that suits this project. Don't put
+instructions in a pointer. When you add, rename, or remove a skill, or change its
+frontmatter, update its pointer too.
 
 Before any work, read the `description` of each skill, and read the whole
 `SKILL.md` whenever it applies to your task.
@@ -37,11 +38,23 @@ Before any work, read the `description` of each skill, and read the whole
     failed. For now, accept this as a pass: if one test is missing and none
     failed, don't run the GUI tests again. A test that is reported as failed is
     still a failure.
-- Target a test with:
-  `dotnet test --filter "FullyQualifiedName~SqliteHelperTests"`
+- Target a test class with:
+  `dotnet test --project MyLittleRangeBook.Tests/MyLittleRangeBook.Tests.csproj --filter-class '*SqliteHelperTests'`.
+  The test runner is Microsoft.Testing.Platform, which doesn't accept `--filter`.
 
 When a source generator or trimming reports stale generated state, run
 `./purge-clean.ps1` on Windows or `./purge-clean.sh` on Linux/macOS.
+
+## Branches, issues, and domain docs
+
+- The primary branch is `master`. Use it in branch-specific guidance, examples,
+  and commands.
+- Issues and specs are in GitHub Issues. Use the `gh` CLI; see
+  `src/mlrb/docs/agents/issue-tracker.md`.
+- Triage labels: `needs-triage`, `needs-info`, `ready-for-agent`,
+  `ready-for-human`, and `wontfix`. See `src/mlrb/docs/agents/triage-labels.md`.
+- Domain docs: `GLOSSARY.md` at the repository root and the ADRs in
+  `src/mlrb/docs/adr/`. See `src/mlrb/docs/agents/domain.md`.
 
 ## Change workflow
 
@@ -75,6 +88,8 @@ when it is available.
 ## Code rules
 
 - Use block-scoped namespaces.
+- Related classes, structs, and records may share a file when they form a coherent
+  group and co-location is convenient. Keep unrelated types separate.
 - Use `async`/`await` for I/O; never introduce async void.
 - Service methods should return `Result<T>` or `Result`.
 - Preserve nullable reference types and cancellation tokens.
@@ -148,6 +163,19 @@ When changing aggregate behavior, follow the existing Firearm pattern:
 There is no service layer over Fisher. Callers use `IDocumentSession` directly.
 Put reusable stream rules in a static helper beside the aggregate.
 
+Event streams are the authoritative history. Rebuild snapshots, projections, and
+Fisher documents derived from events by replaying those streams. Events are
+immutable and streams are append-only: change state by appending events, and keep
+existing events except for explicitly authorized maintenance.
+
+`CorrelationId` groups events that belong to the same workflow. `CausationId`
+identifies the immediate command or event that caused an event. They may be equal
+when one identifier appropriately represents both roles.
+
+Firearm, simple range-session, and recipe models are event-sourced. `Cartridge` is
+work in progress and is still stored directly. Work on that migration only when a
+task explicitly requests it.
+
 Keep aggregate state transitions in domain events and keep read-model updates in
 projectors. Do not update a projection's table directly to skip appending an
 event.
@@ -155,7 +183,7 @@ event.
 ## CLI work
 
 Before adding or changing a CLI command, read the project guidance at
-`src/mlrb/.github/skills/add-cli-command/SKILL.md`. Follow ConsoleAppFramework
+`src/mlrb/.agents/skills/add-cli-command/SKILL.md`. Follow ConsoleAppFramework
 attribute routing and Spectre.Console output conventions rather than introducing
 a separate command mechanism.
 
