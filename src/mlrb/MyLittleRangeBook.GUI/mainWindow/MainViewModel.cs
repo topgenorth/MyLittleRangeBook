@@ -17,6 +17,7 @@ namespace MyLittleRangeBook.GUI
     public class MainViewModel(
         ListSimpleRangeSessionsViewModel listSimpleRangeSessionsVm,
         ManageFirearmsViewModel manageFirearmsVm,
+        RecipesViewModel recipesVm,
         SettingsViewModel settingsVm,
         Func<IDialogParticipant, IDialogService> dialogServiceFactory)
         : ViewModelBase, IDialogParticipant
@@ -27,6 +28,8 @@ namespace MyLittleRangeBook.GUI
         public ListSimpleRangeSessionsViewModel ListSimpleRangeSessionsVm { get; set; } = listSimpleRangeSessionsVm;
 
         public ManageFirearmsViewModel ManageFirearmsVM { get; set; } = manageFirearmsVm;
+
+        public RecipesViewModel RecipesVM { get; } = recipesVm;
 
         /// <summary>
         ///     The ViewModel that manages application settings and configuration.

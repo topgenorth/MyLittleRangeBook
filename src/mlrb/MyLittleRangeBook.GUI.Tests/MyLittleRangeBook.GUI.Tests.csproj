@@ -25,6 +25,7 @@
 
     <ItemGroup>
         <Compile Include="..\MyLittleRangeBook.Tests\Sqlite\SqliteTestDatabase.cs" Link="Sqlite\SqliteTestDatabase.cs" />
+        <Compile Include="..\MyLittleRangeBook.Tests\Recipes\RecipeTestDatabase.cs" Link="Recipes\RecipeTestDatabase.cs" />
     </ItemGroup>
 
     <ItemGroup>

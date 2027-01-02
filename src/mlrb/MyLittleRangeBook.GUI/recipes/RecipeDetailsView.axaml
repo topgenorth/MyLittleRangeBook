@@ -1,0 +1,115 @@
+<UserControl x:Class="MyLittleRangeBook.GUI.RecipeDetailsView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:gui="clr-namespace:MyLittleRangeBook.GUI"
+             xmlns:recipes="clr-namespace:MyLittleRangeBook.Recipes;assembly=MyLittleRangeBook"
+             d:DesignHeight="600"
+             d:DesignWidth="600"
+             x:DataType="gui:RecipeDetailsViewModel"
+             mc:Ignorable="d">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.changed">
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+        <Style Selector="TextBlock.h2">
+            <Setter Property="Margin" Value="0,15,0,5" />
+        </Style>
+    </UserControl.Styles>
+
+    <ScrollViewer>
+        <StackPanel Margin="15,5,15,15" Spacing="4">
+            <TextBlock FontSize="20" FontWeight="SemiBold" Text="{Binding Name}" />
+            <TextBlock Text="{Binding CartridgeName}" />
+            <TextBlock FontStyle="Italic" IsVisible="{Binding IsArchived}" Text="Archived" />
+            <TextBlock IsVisible="{Binding Parent, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       Text="{Binding Parent, StringFormat='Variant of {0}'}" />
+
+            <ComboBox x:Name="RevisionBox"
+                      Margin="0,10,0,0"
+                      ItemsSource="{Binding Revisions}"
+                      SelectedItem="{Binding SelectedRevision}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="gui:RecipeRevisionViewModel">
+                        <TextBlock Text="{Binding Title}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+
+            <StackPanel DataContext="{Binding SelectedRevision}" x:DataType="gui:RecipeRevisionViewModel" Spacing="4">
+                <TextBlock IsVisible="{Binding Reason, Converter={x:Static ObjectConverters.IsNotNull}}"
+                           Text="{Binding Reason, StringFormat='Reason: {0}'}" />
+                <ItemsControl Margin="0,8,0,0" ItemsSource="{Binding Values}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="gui:RecipeValueViewModel">
+                            <Grid ColumnDefinitions="140,*" Margin="0,2">
+                                <TextBlock Text="{Binding Label}" />
+                                <WrapPanel Grid.Column="1" ItemSpacing="10">
+                                    <TextBlock Classes.changed="{Binding IsChanged}" Text="{Binding Value}" />
+                                    <TextBlock Foreground="{DynamicResource SystemControlHighlightAccentBrush}"
+                                               IsVisible="{Binding IsChanged}"
+                                               Text="{Binding Change}" />
+                                </WrapPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock Classes="h2" Text="Velocities" />
+                <TextBlock IsVisible="{Binding !Velocities.Count}"
+                           Text="This revision has no velocities." />
+                <ItemsControl ItemsSource="{Binding Velocities}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="recipes:VelocityText">
+                            <StackPanel Margin="0,0,0,8">
+                                <WrapPanel ItemSpacing="10">
+                                    <TextBlock Text="{Binding Number, StringFormat='No. {0}'}" />
+                                    <TextBlock Text="{Binding Kind}" />
+                                    <TextBlock FontWeight="SemiBold" Text="{Binding Velocity}" />
+                                    <TextBlock Text="{Binding Date}" />
+                                </WrapPanel>
+                                <ItemsControl Margin="15,0,0,0" ItemsSource="{Binding Details}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <TextBlock FontSize="12" Text="{Binding}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
+            <StackPanel IsVisible="{Binding !!Firearms.Count}">
+                <TextBlock Classes="h2" Text="Firearms" />
+                <ItemsControl ItemsSource="{Binding Firearms}" />
+            </StackPanel>
+
+            <StackPanel IsVisible="{Binding !!Variants.Count}">
+                <TextBlock Classes="h2" Text="Variants" />
+                <ItemsControl ItemsSource="{Binding Variants}" />
+            </StackPanel>
+
+            <StackPanel IsVisible="{Binding !!Notes.Count}">
+                <TextBlock Classes="h2" Text="Notes" />
+                <ItemsControl ItemsSource="{Binding Notes}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="gui:RecipeNoteViewModel">
+                            <StackPanel Margin="0,0,0,6">
+                                <TextBlock FontSize="11" Text="{Binding Date}" />
+                                <TextBlock Text="{Binding Content}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
+            <!-- The command line finds a recipe by its ID. -->
+            <SelectableTextBlock Margin="0,15,0,0"
+                                 FontSize="11"
+                                 Text="{Binding Id, StringFormat='ID: {0}'}" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

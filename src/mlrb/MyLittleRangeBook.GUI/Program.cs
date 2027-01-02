@@ -93,6 +93,7 @@ namespace MyLittleRangeBook.GUI
             services.AddTransient<MainViewModel>();
             services.AddTransient<ListSimpleRangeSessionsViewModel>();
             services.AddTransient<ManageFirearmsViewModel>();
+            services.AddTransient<RecipesViewModel>();
             services.AddTransient<SettingsViewModel>();
             services.AddGoogleSheetsSync();
             services.RegisterMyLittleRangeBookSqlite(configuration);

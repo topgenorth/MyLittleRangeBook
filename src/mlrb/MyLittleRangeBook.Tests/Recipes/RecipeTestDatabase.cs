@@ -1,4 +1,3 @@
-using Dapper;
 using FluentResults;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
@@ -9,6 +8,9 @@ using MyLittleRangeBook.Models;
 using MyLittleRangeBook.RangeSessions;
 using MyLittleRangeBook.Recipes;
 using MyLittleRangeBook.Sqlite;
+using NSubstitute;
+using Serilog;
+using Shouldly;
 
 namespace MyLittleRangeBook.Tests.Recipes
 {
@@ -40,6 +42,8 @@ namespace MyLittleRangeBook.Tests.Recipes
         }
 
         public string ConnectionString { get; }
+
+        public IServiceScopeFactory Scopes => _services.GetRequiredService<IServiceScopeFactory>();
 
         public static CartridgeCatalogItem SixByFortyFive { get; } = Cartridge("6x45mm");
         public static CartridgeCatalogItem TwoTwoThree { get; } = Cartridge("223 Remington");
@@ -99,8 +103,11 @@ namespace MyLittleRangeBook.Tests.Recipes
             await using (SqliteConnection connection = new(ConnectionString))
             {
                 // A migration creates this table, and these tests don't run the migrations.
-                await connection.ExecuteAsync(
-                    "CREATE TABLE IF NOT EXISTS firearm_round_counts (firearm_name TEXT PRIMARY KEY NOT NULL, round_count INTEGER DEFAULT 0 NOT NULL);");
+                await connection.OpenAsync(TestContext.Current.CancellationToken);
+                await using SqliteCommand command = connection.CreateCommand();
+                command.CommandText =
+                    "CREATE TABLE IF NOT EXISTS firearm_round_counts (firearm_name TEXT PRIMARY KEY NOT NULL, round_count INTEGER DEFAULT 0 NOT NULL);";
+                await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
             }
 
             Guid id = Guid.CreateVersion7();
