@@ -88,6 +88,12 @@ namespace MyLittleRangeBook.Recipes
                                    [.. Describe(velocity.Predicted), .. DescribeAttachment(details)]);
         }
 
+        /// <summary>
+        ///     A predicted velocity in one line, without its note.
+        /// </summary>
+        public static string Summarize(PredictedVelocity velocity) =>
+            $"{velocity.Velocity} ({velocity.Source}, {velocity.BarrelLength} barrel)";
+
         public static AttachmentText Describe(RecipeAttachment attachment) =>
             new(attachment.Number,
                 attachment.RevisionNumber?.ToString(CultureInfo.InvariantCulture) ?? "Whole recipe",

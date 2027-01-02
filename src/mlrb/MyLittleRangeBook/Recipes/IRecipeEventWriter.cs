@@ -18,6 +18,20 @@ namespace MyLittleRangeBook.Recipes
                                          CancellationToken cancellationToken = default);
 
         /// <summary>
+        ///     Create a recipe together with the file that it was read from and a predicted velocity, which both belong
+        ///     to revision 1. Everything is saved, or nothing is.
+        /// </summary>
+        /// <param name="velocity">The velocity, or null for none. If there is a file, it is recorded as the source.</param>
+        /// <param name="file">The file to attach, or null for none.</param>
+        Task<Result<MlrbId>> CreateAsync(string?              name,
+                                         MlrbId               cartridgeId,
+                                         RecipeValues         values,
+                                         string?              note,
+                                         PredictedVelocity?   velocity,
+                                         NewRecipeAttachment? file,
+                                         CancellationToken    cancellationToken = default);
+
+        /// <summary>
         ///     Create a recipe from a revision of another one, for the same cartridge. Refused unless a component product
         ///     differs from that revision. The parent can be archived, and is not changed.
         /// </summary>
@@ -45,6 +59,18 @@ namespace MyLittleRangeBook.Recipes
                                                RecipeValues      values,
                                                string?           reason            = null,
                                                CancellationToken cancellationToken = default);
+
+        /// <summary>
+        ///     Record a new revision together with its predicted velocity. Refused if there is a velocity but the load is
+        ///     unchanged, because there is no new revision for it.
+        /// </summary>
+        /// <param name="velocity">The velocity, or null for none.</param>
+        Task<Result<RecipeChange>> ReviseAsync(MlrbId             recipeId,
+                                               int                expectedVersion,
+                                               RecipeValues       values,
+                                               string?            reason,
+                                               PredictedVelocity? velocity,
+                                               CancellationToken  cancellationToken = default);
 
         /// <summary>
         ///     Fix values that were recorded wrongly in the current revision.

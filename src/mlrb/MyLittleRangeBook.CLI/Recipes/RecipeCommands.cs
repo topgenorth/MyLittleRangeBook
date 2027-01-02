@@ -11,9 +11,6 @@ namespace MyLittleRangeBook.Recipes
     [RegisterCommands("recipes")]
     public sealed class RecipeCommands : MlrbCommandBase
     {
-        const string NotSavedMessage =
-            "Nothing was saved. Check the values, and then add --yes to save the velocity.";
-
         readonly ILoadDataFileReader _loadDataReader;
         readonly IRecipeReader       _reader;
         readonly IRecipeEventWriter  _writer;
@@ -30,7 +27,9 @@ namespace MyLittleRangeBook.Recipes
         }
 
         /// <summary>
-        ///     Add a recipe. Lengths are in inches and weights in grains unless you give a unit.
+        ///     Add a recipe. Lengths are in inches and weights in grains unless you give a unit. The values can be read from
+        ///     a QuickLOAD or Gordon's Reloading Tool file, and options that you give replace what is in the file.
+        ///     The cartridge, projectile, powder, charge weight, and primer are required unless the file has them.
         /// </summary>
         /// <param name="name">The name of the recipe, which must be unique for its cartridge.</param>
         /// <param name="cartridge">The ID, name, or alias of the cartridge.</param>
@@ -58,19 +57,27 @@ namespace MyLittleRangeBook.Recipes
         /// <param name="caseLength">The length of the case.</param>
         /// <param name="caseLengthUnit">in or mm.</param>
         /// <param name="note">A note about the recipe.</param>
+        /// <param name="predictedVelocity">The muzzle velocity that reloading software calculated for this load.</param>
+        /// <param name="predictedVelocityUnit">ft/s or m/s.</param>
+        /// <param name="velocitySource">What calculated the velocity, such as QuickLOAD.</param>
+        /// <param name="barrelLength">The barrel length that the velocity was calculated for.</param>
+        /// <param name="barrelLengthUnit">in or mm.</param>
+        /// <param name="noVelocity">Leave out the predicted velocity of the file.</param>
+        /// <param name="file">The path of the file to read, which is also attached to the recipe.</param>
+        /// <param name="yes">Save what was read from the file. Without this, it is only shown.</param>
         [Command("add")]
         [UsedImplicitly]
         public Task<int> Add(
             string name,
-            string cartridge,
-            string projectileMake,
-            string projectileModel,
-            decimal projectileWeight,
-            string powderMake,
-            string powderType,
-            decimal chargeWeight,
-            string primerMake,
-            string primerType,
+            string? cartridge = null,
+            string? projectileMake = null,
+            string? projectileModel = null,
+            decimal? projectileWeight = null,
+            string? powderMake = null,
+            string? powderType = null,
+            decimal? chargeWeight = null,
+            string? primerMake = null,
+            string? primerType = null,
             string? projectileWeightUnit = null,
             string? chargeWeightUnit = null,
             int? uniquetek = null,
@@ -87,58 +94,128 @@ namespace MyLittleRangeBook.Recipes
             decimal? caseLength = null,
             string? caseLengthUnit = null,
             string? note = null,
-            CancellationToken cancellationToken = default) =>
-            RunAsync("add", async () =>
+            decimal? predictedVelocity = null,
+            string? predictedVelocityUnit = null,
+            string? velocitySource = null,
+            decimal? barrelLength = null,
+            string? barrelLengthUnit = null,
+            bool noVelocity = false,
+            string? file = null,
+            bool yes = false,
+            CancellationToken cancellationToken = default)
+        {
+            RecipeOptions options = new()
             {
-                RecipeOptions options = new RecipeOptions
+                ProjectileMake = projectileMake,
+                ProjectileModel = projectileModel,
+                ProjectileWeight = projectileWeight,
+                PowderMake = powderMake,
+                PowderType = powderType,
+                ChargeWeight = chargeWeight,
+                PrimerMake = primerMake,
+                PrimerType = primerType,
+                ProjectileWeightUnit = projectileWeightUnit,
+                ChargeWeightUnit = chargeWeightUnit,
+                UniqueTek = uniquetek,
+                Coal = coal,
+                CoalUnit = coalUnit,
+                Cbto = cbto,
+                CbtoUnit = cbtoUnit,
+                ProjectileLength = projectileLength,
+                ProjectileLengthUnit = projectileLengthUnit,
+                CaseMake = caseMake,
+                Headstamp = headstamp,
+                CaseCapacity = caseCapacity,
+                CaseCapacityUnit = caseCapacityUnit,
+                CaseLength = caseLength,
+                CaseLengthUnit = caseLengthUnit
+            };
+            PredictedVelocityOptions velocityOptions = new()
+            {
+                Velocity = predictedVelocity,
+                VelocityUnit = predictedVelocityUnit,
+                Source = velocitySource,
+                BarrelLength = barrelLength,
+                BarrelLengthUnit = barrelLengthUnit,
+                NoVelocity = noVelocity
+            };
+            return RunAsync("add", async () =>
+            {
+                NewRecipeAttachment? attachment = null;
+                LoadDataMatch?       match      = null;
+                if (file is not null)
                 {
-                    ProjectileMake = projectileMake,
-                    ProjectileModel = projectileModel,
-                    ProjectileWeight = projectileWeight,
-                    PowderMake = powderMake,
-                    PowderType = powderType,
-                    ChargeWeight = chargeWeight,
-                    PrimerMake = primerMake,
-                    PrimerType = primerType,
-                    ProjectileWeightUnit = projectileWeightUnit,
-                    ChargeWeightUnit = chargeWeightUnit,
-                    UniqueTek = uniquetek,
-                    Coal = coal,
-                    CoalUnit = coalUnit,
-                    Cbto = cbto,
-                    CbtoUnit = cbtoUnit,
-                    ProjectileLength = projectileLength,
-                    ProjectileLengthUnit = projectileLengthUnit,
-                    CaseMake = caseMake,
-                    Headstamp = headstamp,
-                    CaseCapacity = caseCapacity,
-                    CaseCapacityUnit = caseCapacityUnit,
-                    CaseLength = caseLength,
-                    CaseLengthUnit = caseLengthUnit
-                };
-                Result<RecipeValues> values = options.ApplyTo(RecipeOptions.Blank);
-                if (values.IsFailed)
-                {
-                    return values.ToResult();
+                    Result<NewRecipeAttachment> read =
+                        await ReadAttachmentAsync(file, null, cancellationToken).ConfigureAwait(false);
+                    if (read.IsFailed)
+                    {
+                        return read.ToResult();
+                    }
+
+                    Result<LoadDataMatch> matched =
+                        await ReadLoadDataAsync(read.Value.FileName, read.Value.Bytes, cancellationToken).ConfigureAwait(false);
+                    Result hasLoad = matched.IsFailed ? matched.ToResult() : RequireLoad(read.Value.FileName, matched.Value);
+                    if (hasLoad.IsFailed)
+                    {
+                        return hasLoad;
+                    }
+
+                    match      = matched.Value;
+                    attachment = read.Value with { Kind = match.File.Kind };
+                    PrintFile(attachment.FileName, match);
                 }
 
-                Result<CartridgeCatalogItem> found =
-                    await _reader.FindCartridgeAsync(cartridge, cancellationToken).ConfigureAwait(false);
-                if (found.IsFailed)
+                Result<CartridgeCatalogItem> usedCartridge =
+                    cartridge is null && match?.Cartridge is { } cartridgeInFile
+                        ? cartridgeInFile
+                        : await _reader.FindCartridgeAsync(cartridge, cancellationToken).ConfigureAwait(false);
+                Result<RecipeValues> values =
+                    options.ApplyTo(match?.ToValues() ?? RecipeOptions.Blank, RecipeOptions.Blank);
+                Result<PredictedVelocity?> velocity = velocityOptions.ApplyTo(match?.File);
+                Result given = Result.Merge(usedCartridge.ToResult(), values.ToResult(), velocity.ToResult());
+                if (given.IsFailed)
                 {
-                    return found.ToResult();
+                    return given;
                 }
 
-                Result<MlrbId> created = await _writer.CreateAsync(name, found.Value.Id, values.Value, note,
-                                                                   cancellationToken).ConfigureAwait(false);
+                if (match is not null)
+                {
+                    RecipePrinter.PrintNewValues(CliDisplay.Console, $"Recipe '{name.Trim()}'", usedCartridge.Value.Name, null,
+                                                 values.Value, velocity.Value);
+                    IReadOnlyList<LoadDataDifference> differences =
+                        match.FindDifferences(usedCartridge.Value.Id, usedCartridge.Value.Name, values.Value);
+                    WarnAboutDifferences(differences, "Recipe", "The recipe won't have the same values as the file.",
+                                         predictedVelocity is null && velocity.Value is not null);
+                    WarnAboutChargeWeight(differences, chargeWeight is null ? match.File : null);
+                    WarnAboutMissingVelocity(velocity.Value, noVelocity);
+                    Result rules = Result.Merge(
+                        RecipeValidator.ValidateNew(name, usedCartridge.Value.Id, values.Value.Normalize()),
+                        RecipeValidator.ValidateCartridge(usedCartridge.Value));
+                    if (rules.IsFailed)
+                    {
+                        return rules;
+                    }
+
+                    if (!yes)
+                    {
+                        CliDisplay.PrintInfo(NotSavedMessage("recipe"));
+                        return Result.Ok();
+                    }
+                }
+
+                Result<MlrbId> created = await _writer.CreateAsync(name, usedCartridge.Value.Id, values.Value, note,
+                                                                   velocity.Value, attachment, cancellationToken)
+                                                      .ConfigureAwait(false);
                 if (created.IsSuccess)
                 {
                     CliDisplay.PrintSuccess(
-                        $"Recipe '{name.Trim()}' for {found.Value.Name} added with ID {created.Value}.");
+                        $"Recipe '{name.Trim()}' for {usedCartridge.Value.Name} added with ID {created.Value}." +
+                        (attachment is null ? string.Empty : $" {attachment.FileName} is attached to it."));
                 }
 
                 return created.ToResult();
             });
+        }
 
         /// <summary>
         ///     Create a variant: a new recipe with a different projectile, powder, or primer. Values left out are copied from the parent.
@@ -362,6 +439,8 @@ namespace MyLittleRangeBook.Recipes
 
         /// <summary>
         ///     Record a change to the load as a new revision. A value given without a unit keeps the unit that is already recorded.
+        ///     The values can be read from an attached QuickLOAD or Gordon's Reloading Tool file, and options that you give
+        ///     replace what is in the file. The cartridge, projectile, powder, and primer stay the same.
         /// </summary>
         /// <param name="recipe">The ID of the recipe, or its name if you also give the cartridge.</param>
         /// <param name="cartridge">The ID, name, or alias of the cartridge.</param>
@@ -390,6 +469,14 @@ namespace MyLittleRangeBook.Recipes
         /// <param name="caseLength">The length of the case.</param>
         /// <param name="caseLengthUnit">in or mm.</param>
         /// <param name="clear">Optional values to remove, separated by commas, such as coal,headstamp.</param>
+        /// <param name="predictedVelocity">The muzzle velocity that reloading software calculated for this load.</param>
+        /// <param name="predictedVelocityUnit">ft/s or m/s.</param>
+        /// <param name="velocitySource">What calculated the velocity, such as QuickLOAD.</param>
+        /// <param name="barrelLength">The barrel length that the velocity was calculated for.</param>
+        /// <param name="barrelLengthUnit">in or mm.</param>
+        /// <param name="noVelocity">Leave out the predicted velocity of the file.</param>
+        /// <param name="attachment">The number of the attachment to read, as shown by attachment-list.</param>
+        /// <param name="yes">Save what was read from the attachment. Without this, it is only shown.</param>
         [Command("revise")]
         [UsedImplicitly]
         public Task<int> Revise(
@@ -420,6 +507,14 @@ namespace MyLittleRangeBook.Recipes
             decimal? caseLength = null,
             string? caseLengthUnit = null,
             string[]? clear = null,
+            decimal? predictedVelocity = null,
+            string? predictedVelocityUnit = null,
+            string? velocitySource = null,
+            decimal? barrelLength = null,
+            string? barrelLengthUnit = null,
+            bool noVelocity = false,
+            int? attachment = null,
+            bool yes = false,
             CancellationToken cancellationToken = default)
         {
             RecipeOptions options =
@@ -450,10 +545,88 @@ namespace MyLittleRangeBook.Recipes
                     CaseLengthUnit = caseLengthUnit,
                     Clear = clear ?? []
                 };
-            return ChangeValuesAsync("revise", recipe, cartridge, options,
-                                     (found, values) => _writer.ReviseAsync(found.Id, found.Version, values,
-                                         reason, cancellationToken),
-                                     cancellationToken);
+            PredictedVelocityOptions velocityOptions = new()
+            {
+                Velocity = predictedVelocity,
+                VelocityUnit = predictedVelocityUnit,
+                Source = velocitySource,
+                BarrelLength = barrelLength,
+                BarrelLengthUnit = barrelLengthUnit,
+                NoVelocity = noVelocity
+            };
+            bool isUnchanged = false;
+            return ChangeAsync("revise", recipe, cartridge,
+                               async found =>
+                               {
+                                   Result<AttachedLoadData?> read =
+                                       await ReadLoadDataAsync(found, attachment, cancellationToken).ConfigureAwait(false);
+                                   Result hasLoad = read is { IsSuccess: true, Value: { } data }
+                                       ? RequireLoad(data.Attachment.FileName, data.Match)
+                                       : read.ToResult();
+                                   if (hasLoad.IsFailed)
+                                   {
+                                       return hasLoad;
+                                   }
+
+                                   RecipeRevision revision = found.CurrentRevision;
+                                   LoadDataFile?  file     = read.Value?.Match.File;
+                                   Result<RecipeValues> values = options.ApplyTo(
+                                       file is null
+                                           ? revision.Values
+                                           : revision.Values with { Details = file.UpdateDetails(revision.Values.Details) },
+                                       revision.Values);
+                                   Result<PredictedVelocity?> velocity = velocityOptions.ApplyTo(file, attachment);
+                                   if (read.Value is not null)
+                                   {
+                                       PrintFile(read.Value.Attachment.FileName, read.Value.Match);
+                                   }
+
+                                   Result given = Result.Merge(values.ToResult(), velocity.ToResult());
+                                   if (given.IsFailed)
+                                   {
+                                       return given;
+                                   }
+
+                                   if (read.Value is not null)
+                                   {
+                                       RecipeValues normalized = values.Value.Normalize();
+                                       isUnchanged = normalized == revision.Values;
+                                       if (!isUnchanged)
+                                       {
+                                           RecipePrinter.PrintNewValues(CliDisplay.Console, $"Revision {revision.Number + 1}",
+                                                                        null, revision.Values, normalized, velocity.Value);
+                                       }
+
+                                       IReadOnlyList<LoadDataDifference> differences = read.Value.Match.FindDifferences(
+                                           found.CartridgeId, read.Value.CartridgeName, normalized);
+                                       WarnAboutDifferences(
+                                           differences, "Recipe",
+                                           "The revision won't have the same values as the file. If the load uses another " +
+                                           "projectile, powder, or primer, create a variant instead.",
+                                           predictedVelocity is null && velocity.Value is not null);
+                                       WarnAboutChargeWeight(differences, chargeWeight is null ? file : null);
+                                       WarnAboutMissingVelocity(velocity.Value, noVelocity);
+                                       Result rules = Result.Merge(
+                                           RecipeValidator.ValidateRevision(revision.Values, normalized),
+                                           RecipeValidator.ValidateRevisionVelocity(revision, normalized, velocity.Value));
+                                       if (rules.IsFailed)
+                                       {
+                                           return rules;
+                                       }
+
+                                       if (!yes)
+                                       {
+                                           return NotSaved(found);
+                                       }
+                                   }
+
+                                   return await _writer.ReviseAsync(found.Id, found.Version, values.Value, reason,
+                                                                    velocity.Value, cancellationToken).ConfigureAwait(false);
+                               },
+                               DescribeSavedRevision, cancellationToken,
+                               unchanged: () => attachment is null || yes || isUnchanged
+                                   ? null
+                                   : NotSavedMessage("revision"));
         }
 
         /// <summary>
@@ -544,10 +717,16 @@ namespace MyLittleRangeBook.Recipes
                     CaseLengthUnit = caseLengthUnit,
                     Clear = clear ?? []
                 };
-            return ChangeValuesAsync("correct", recipe, cartridge, options,
-                                     (found, values) => _writer.CorrectAsync(found.Id, found.Version, values,
-                                         cancellationToken),
-                                     cancellationToken, WarnAboutPredictedVelocities);
+            return ChangeAsync("correct", recipe, cartridge,
+                               async found =>
+                               {
+                                   Result<RecipeValues> values = options.ApplyTo(found.CurrentRevision.Values);
+                                   return values.IsFailed
+                                       ? values.ToResult()
+                                       : await _writer.CorrectAsync(found.Id, found.Version, values.Value, cancellationToken)
+                                                      .ConfigureAwait(false);
+                               },
+                               DescribeSavedRevision, cancellationToken, WarnAboutPredictedVelocities);
         }
 
         /// <summary>
@@ -648,7 +827,7 @@ namespace MyLittleRangeBook.Recipes
                                        return read.ToResult();
                                    }
 
-                                   LoadDataFile? file = read.Value?.Data;
+                                   LoadDataFile? file = read.Value?.Match.File;
                                    if (file?.Measured is not null)
                                    {
                                        return Result.Fail($"Attachment {attachment} has measured velocities. Use " +
@@ -684,7 +863,7 @@ namespace MyLittleRangeBook.Recipes
                                },
                                (found, _) => $"Predicted velocity {found.NextVelocityNumber} added to revision " +
                                              $"{revisionNumber} of recipe '{found.Name}'.",
-                               cancellationToken, unchanged: NotSavedMessage);
+                               cancellationToken, unchanged: () => NotSavedMessage("velocity"));
         }
 
         /// <summary>
@@ -754,7 +933,7 @@ namespace MyLittleRangeBook.Recipes
                                    }
 
                                    usedFirearm = foundFirearm.Value;
-                                   LoadDataFile?  file     = read.Value?.Data;
+                                   LoadDataFile?  file     = read.Value?.Match.File;
                                    MeasuredShots? measured = file?.Measured;
                                    if (file is not null && measured is null)
                                    {
@@ -814,7 +993,7 @@ namespace MyLittleRangeBook.Recipes
                                              (found.FirearmIds.Contains(usedFirearm!.Id)
                                                  ? string.Empty
                                                  : $" Firearm '{usedFirearm.Name}' is now linked to the recipe."),
-                               cancellationToken, unchanged: NotSavedMessage);
+                               cancellationToken, unchanged: () => NotSavedMessage("velocity"));
         }
 
         /// <summary>
@@ -1046,10 +1225,89 @@ namespace MyLittleRangeBook.Recipes
             }
 
             RecipeAttachment attachment = attached.Value.Attachment;
-            Result<LoadDataFile> data =
-                await _loadDataReader.ReadAsync(attachment.FileName, attached.Value.Bytes, cancellationToken)
-                                     .ConfigureAwait(false);
-            return data.IsFailed ? data.ToResult() : Result.Ok<AttachedLoadData?>(new(attachment, data.Value));
+            Result<LoadDataMatch> match =
+                await ReadLoadDataAsync(attachment.FileName, attached.Value.Bytes, cancellationToken).ConfigureAwait(false);
+            Result<CartridgeCatalogItem> cartridge =
+                await _reader.FindCartridgeAsync(recipe.CartridgeId.ToString(), cancellationToken).ConfigureAwait(false);
+            Result read = Result.Merge(match.ToResult(), cartridge.ToResult());
+            return read.IsFailed ? read : Result.Ok<AttachedLoadData?>(new(attachment, match.Value, cartridge.Value.Name));
+        }
+
+        async Task<Result<LoadDataMatch>> ReadLoadDataAsync(string            fileName,
+                                                            byte[]            bytes,
+                                                            CancellationToken cancellationToken)
+        {
+            Result<LoadDataFile> file =
+                await _loadDataReader.ReadAsync(fileName, bytes, cancellationToken).ConfigureAwait(false);
+            return file.IsFailed
+                ? file.ToResult()
+                : await _reader.MatchAsync(file.Value, cancellationToken).ConfigureAwait(false);
+        }
+
+        static Result RequireLoad(string fileName, LoadDataMatch match) =>
+            Result.FailIf(match.File.Measured is not null,
+                          $"'{fileName}' has measured velocities, not a load. Attach it to a recipe, and then use " +
+                          "velocity-add-actual.");
+
+        /// <summary>
+        ///     Shows what was read from a file, and what couldn't be.
+        /// </summary>
+        void PrintFile(string fileName, LoadDataMatch match)
+        {
+            RecipePrinter.PrintLoadData(CliDisplay.Console, fileName, match.File);
+            if (match.File.Unread.Count > 0)
+            {
+                CliDisplay.PrintWarning($"These values can't be read from the file: {string.Join(", ", match.File.Unread)}.");
+            }
+
+            if (match.File.Cartridge is { } cartridge && match.Cartridge is null)
+            {
+                CliDisplay.PrintWarning($"The file's cartridge, '{cartridge}', doesn't match exactly one cartridge in the " +
+                                        "catalog. Check it yourself.");
+            }
+        }
+
+        /// <param name="usesVelocityOfFile">True if the predicted velocity was read from the file.</param>
+        void WarnAboutDifferences(IReadOnlyList<LoadDataDifference> differences,
+                                  string                            recipeColumn,
+                                  string                            warning,
+                                  bool                              usesVelocityOfFile = false)
+        {
+            if (differences.Count > 0)
+            {
+                CliDisplay.PrintWarning(warning);
+                RecipePrinter.PrintDifferences(CliDisplay.Console, recipeColumn, differences);
+                if (usesVelocityOfFile)
+                {
+                    CliDisplay.PrintWarning("The predicted velocity was calculated for the values in the file. To leave it " +
+                                            "out, add --no-velocity.");
+                }
+            }
+        }
+
+        /// <summary>
+        ///     Warns that a charge weight was worked out for something else than the recipe, so it may be unsafe.
+        /// </summary>
+        /// <param name="file">The file that the charge weight was read from, or null if it was typed.</param>
+        void WarnAboutChargeWeight(IReadOnlyList<LoadDataDifference> differences, LoadDataFile? file)
+        {
+            string[] others = differences.Where(difference => difference.Label is "Cartridge" or "Projectile" or
+                                                    "Projectile weight" or "Powder" or "Primer")
+                                         .Select(difference => difference.Label.ToLowerInvariant())
+                                         .ToArray();
+            if (file?.ChargeWeight is { } chargeWeight && others.Length > 0)
+            {
+                CliDisplay.PrintWarning($"The charge weight of {chargeWeight} is for a different {string.Join(", ", others)}. " +
+                                        "It may be unsafe for this recipe.");
+            }
+        }
+
+        void WarnAboutMissingVelocity(PredictedVelocity? velocity, bool noVelocity)
+        {
+            if (velocity is null && !noVelocity)
+            {
+                CliDisplay.PrintInfo("The file has no predicted velocity. To record one, add --predicted-velocity.");
+            }
         }
 
         /// <summary>
@@ -1062,19 +1320,14 @@ namespace MyLittleRangeBook.Recipes
             Result<RecipeRevision> revision = recipe.FindRevision(revisionNumber);
             if (read is not null)
             {
-                RecipePrinter.PrintLoadData(CliDisplay.Console, read.Attachment.FileName, read.Data);
-                if (read.Data.Unread.Count > 0)
+                PrintFile(read.Attachment.FileName, read.Match);
+                if (revision.IsSuccess)
                 {
-                    CliDisplay.PrintWarning($"These values can't be read from the file: {string.Join(", ", read.Data.Unread)}.");
-                }
-
-                IReadOnlyList<LoadDataDifference> differences =
-                    revision.IsSuccess ? read.Data.FindDifferences(revision.Value.Values) : [];
-                if (differences.Count > 0)
-                {
-                    CliDisplay.PrintWarning($"The file doesn't match revision {revisionNumber} of the recipe. Check that it " +
-                                            "is the right file and revision.");
-                    RecipePrinter.PrintDifferences(CliDisplay.Console, revisionNumber, differences);
+                    WarnAboutDifferences(
+                        read.Match.FindDifferences(recipe.CartridgeId, read.CartridgeName, revision.Value.Values),
+                        $"Revision {revisionNumber}",
+                        $"The file doesn't match revision {revisionNumber} of the recipe. Check that it is the right file " +
+                        "and revision.");
                 }
 
                 int[] earlier = recipe.Velocities
@@ -1103,7 +1356,11 @@ namespace MyLittleRangeBook.Recipes
             }
         }
 
-        sealed record AttachedLoadData(RecipeAttachment Attachment, LoadDataFile Data);
+        static string NotSavedMessage(string what) =>
+            $"Nothing was saved. Check the values, and then add --yes to save the {what}.";
+
+        /// <param name="CartridgeName">The cartridge of the recipe.</param>
+        sealed record AttachedLoadData(RecipeAttachment Attachment, LoadDataMatch Match, string CartridgeName);
 
         static async Task<Result<NewRecipeAttachment>> ReadAttachmentAsync(string            file,
                                                                            string?           kind,
@@ -1167,23 +1424,8 @@ namespace MyLittleRangeBook.Recipes
                                cancellationToken);
         }
 
-        Task<int> ChangeValuesAsync(string                                                  verb,
-                                    string                                                  recipe,
-                                    string?                                                 cartridge,
-                                    RecipeOptions                                           options,
-                                    Func<Recipe, RecipeValues, Task<Result<RecipeChange>>> change,
-                                    CancellationToken                                       cancellationToken,
-                                    Action<Recipe>?                                         afterChange = null) =>
-            ChangeAsync(verb, recipe, cartridge,
-                        async found =>
-                        {
-                            Result<RecipeValues> values = options.ApplyTo(found.CurrentRevision.Values);
-                            return values.IsFailed
-                                ? values.ToResult()
-                                : await change(found, values.Value).ConfigureAwait(false);
-                        },
-                        (found, changed) => $"Recipe '{found.Name}' is saved at revision {changed.RevisionNumber}.",
-                        cancellationToken, afterChange);
+        static string DescribeSavedRevision(Recipe recipe, RecipeChange changed) =>
+            $"Recipe '{recipe.Name}' is saved at revision {changed.RevisionNumber}.";
 
         void WarnAboutPredictedVelocities(Recipe recipe)
         {
@@ -1206,7 +1448,7 @@ namespace MyLittleRangeBook.Recipes
                               Func<Recipe, RecipeChange, string>       describe,
                               CancellationToken                        cancellationToken,
                               Action<Recipe>?                          afterChange = null,
-                              string?                                  unchanged   = null) =>
+                              Func<string?>?                           unchanged   = null) =>
             RunAsync(verb, async () =>
             {
                 Result<RecipeWithCartridge> found =
@@ -1224,9 +1466,9 @@ namespace MyLittleRangeBook.Recipes
                         CliDisplay.PrintSuccess(describe(found.Value.Recipe, changed.Value));
                         afterChange?.Invoke(found.Value.Recipe);
                     }
-                    else if (unchanged is not null)
+                    else if (unchanged?.Invoke() is { } message)
                     {
-                        CliDisplay.PrintInfo(unchanged);
+                        CliDisplay.PrintInfo(message);
                     }
                     else
                     {

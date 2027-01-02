@@ -64,8 +64,14 @@ namespace MyLittleRangeBook.Recipes
         ///     Replaces the values that were given, and keeps the rest. A value given without a unit keeps the unit that
         ///     is already recorded, or uses the default unit if there is none.
         /// </summary>
-        public Result<RecipeValues> ApplyTo(RecipeValues current)
+        /// <param name="current">The values to replace.</param>
+        /// <param name="recorded">
+        ///     The values whose units are kept, if <paramref name="current" /> has values from a file, which can have other
+        ///     units.
+        /// </param>
+        public Result<RecipeValues> ApplyTo(RecipeValues current, RecipeValues? recorded = null)
         {
+            recorded ??= current;
             List<string>  errors  = [];
             RecipeDetails details = current.Details;
             foreach (string name in Clear.Select(name => name.Trim()))
@@ -89,23 +95,25 @@ namespace MyLittleRangeBook.Recipes
                 new ProjectileProduct(ProjectileMake ?? projectile.Make,
                                       ProjectileModel ?? projectile.Model,
                                       Measure("projectile-weight", ProjectileWeight, ProjectileWeightUnit,
-                                              projectile.Weight, errors)!),
+                                              projectile.Weight, errors, recorded.Components.Projectile.Weight)!),
                 new PowderProduct(PowderMake ?? current.Components.Powder.Make,
                                   PowderType ?? current.Components.Powder.Type),
                 new PrimerProduct(PrimerMake ?? current.Components.Primer.Make,
                                   PrimerType ?? current.Components.Primer.Type));
+            RecipeDetails units = recorded.Details;
             details = new RecipeDetails(Measure("charge-weight", ChargeWeight, ChargeWeightUnit, details.ChargeWeight,
-                                                errors)!)
+                                                errors, units.ChargeWeight)!)
             {
                 UniqueTekSetting = UniqueTek ?? details.UniqueTekSetting,
-                Coal             = Measure("coal", Coal, CoalUnit, details.Coal, errors),
-                Cbto             = Measure("cbto", Cbto, CbtoUnit, details.Cbto, errors),
+                Coal             = Measure("coal", Coal, CoalUnit, details.Coal, errors, units.Coal),
+                Cbto             = Measure("cbto", Cbto, CbtoUnit, details.Cbto, errors, units.Cbto),
                 ProjectileLength = Measure("projectile-length", ProjectileLength, ProjectileLengthUnit,
-                                           details.ProjectileLength, errors),
+                                           details.ProjectileLength, errors, units.ProjectileLength),
                 CaseMake         = CaseMake ?? details.CaseMake,
                 Headstamp        = Headstamp ?? details.Headstamp,
-                CaseCapacity     = Measure("case-capacity", CaseCapacity, CaseCapacityUnit, details.CaseCapacity, errors),
-                CaseLength       = Measure("case-length", CaseLength, CaseLengthUnit, details.CaseLength, errors)
+                CaseCapacity = Measure("case-capacity", CaseCapacity, CaseCapacityUnit, details.CaseCapacity, errors,
+                                       units.CaseCapacity),
+                CaseLength = Measure("case-length", CaseLength, CaseLengthUnit, details.CaseLength, errors, units.CaseLength)
             };
 
             return errors.Count > 0
@@ -156,12 +164,14 @@ namespace MyLittleRangeBook.Recipes
         /// <summary>
         ///     Combines the value and unit of an option, or adds an error if they don't make a measurement.
         /// </summary>
-        /// <param name="current">What is already recorded. It supplies the value or the unit if that wasn't given.</param>
+        /// <param name="current">The measurement to use if no value was given.</param>
+        /// <param name="recorded">What supplies the unit if only the value was given.</param>
         internal static Measurement<TUnit>? Measure<TUnit>(string              option,
                                                            decimal?            value,
                                                            string?             unit,
                                                            Measurement<TUnit>? current,
-                                                           List<string>        errors) where TUnit : struct, Enum
+                                                           List<string>        errors,
+                                                           Measurement<TUnit>? recorded) where TUnit : struct, Enum
         {
             if (value is null)
             {
@@ -175,7 +185,7 @@ namespace MyLittleRangeBook.Recipes
 
             if (unit is null)
             {
-                return new Measurement<TUnit>(value.Value, current?.Unit ?? default);
+                return new Measurement<TUnit>(value.Value, recorded?.Unit ?? default);
             }
 
             if (MeasurementUnits.TryParse(unit, out TUnit parsedUnit))
@@ -186,6 +196,85 @@ namespace MyLittleRangeBook.Recipes
             errors.Add($"'{unit}' is not a unit for --{option}. Choose from: " +
                        string.Join(", ", Enum.GetValues<TUnit>().Select(MeasurementUnits.Symbol)) + ".");
             return current;
+        }
+
+        /// <summary>
+        ///     Does the same for a measurement whose value and unit both come from <paramref name="current" />.
+        /// </summary>
+        internal static Measurement<TUnit>? Measure<TUnit>(string              option,
+                                                           decimal?            value,
+                                                           string?             unit,
+                                                           Measurement<TUnit>? current,
+                                                           List<string>        errors) where TUnit : struct, Enum =>
+            Measure(option, value, unit, current, errors, current);
+    }
+
+    /// <summary>
+    ///     The predicted velocity that was given with a new recipe or revision. Null means that the option was left out.
+    /// </summary>
+    public sealed record PredictedVelocityOptions
+    {
+        public decimal? Velocity { get; init; }
+        public string? VelocityUnit { get; init; }
+        public string? Source { get; init; }
+        public decimal? BarrelLength { get; init; }
+        public string? BarrelLengthUnit { get; init; }
+
+        /// <summary>
+        ///     True to leave out the velocity of the file.
+        /// </summary>
+        public bool NoVelocity { get; init; }
+
+        /// <summary>
+        ///     Combines the options with what is in the file. There is no velocity to record if neither has one.
+        /// </summary>
+        /// <param name="attachmentNumber">The attachment that the file is, if it is attached already.</param>
+        public Result<PredictedVelocity?> ApplyTo(LoadDataFile? file, int? attachmentNumber = null)
+        {
+            bool isGiven = Velocity is not null || VelocityUnit is not null || Source is not null ||
+                           BarrelLength is not null || BarrelLengthUnit is not null;
+            if (NoVelocity)
+            {
+                return isGiven
+                    ? Result.Fail<PredictedVelocity?>("--no-velocity can't be used with options that describe a velocity.")
+                    : Result.Ok<PredictedVelocity?>(null);
+            }
+
+            // Without a unit, a typed value is in ft/s or inches, whatever the file uses.
+            List<string> errors = [];
+            Measurement<VelocityUnit>? velocity = RecipeOptions.Measure(
+                "predicted-velocity", Velocity, VelocityUnit, file?.PredictedVelocity, errors, null);
+            Measurement<LengthUnit>? barrelLength = RecipeOptions.Measure(
+                "barrel-length", BarrelLength, BarrelLengthUnit, file?.BarrelLength, errors, null);
+            string? source = Source ?? file?.Source;
+            if (velocity is null)
+            {
+                if (isGiven && errors.Count == 0)
+                {
+                    errors.Add("--predicted-velocity is required if you give its source or barrel length.");
+                }
+
+                return errors.Count > 0 ? Result.Fail<PredictedVelocity?>(errors) : Result.Ok<PredictedVelocity?>(null);
+            }
+
+            if (source is null)
+            {
+                errors.Add("--velocity-source is required for a predicted velocity.");
+            }
+
+            if (barrelLength is null && BarrelLengthUnit is null)
+            {
+                errors.Add("--barrel-length is required for a predicted velocity.");
+            }
+
+            if (errors.Count > 0)
+            {
+                return Result.Fail<PredictedVelocity?>(errors);
+            }
+
+            PredictedVelocity predicted = new(velocity, source!, barrelLength!) { AttachmentNumber = attachmentNumber };
+            Result            rules     = RecipeValidator.Validate(predicted);
+            return rules.IsFailed ? rules : Result.Ok<PredictedVelocity?>(predicted);
         }
     }
 }

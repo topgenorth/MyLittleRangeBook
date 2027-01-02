@@ -24,9 +24,16 @@ namespace MyLittleRangeBook.Recipes
         /// </summary>
         public string? Projectile { get; init; }
 
+        /// <summary>
+        ///     The start of <see cref="Projectile" /> that is the make, if the file tells them apart. The same applies to
+        ///     the powder.
+        /// </summary>
+        public string? ProjectileMake { get; init; }
+
         public Measurement<WeightUnit>? ProjectileWeight { get; init; }
         public Measurement<LengthUnit>? ProjectileLength { get; init; }
         public string? Powder { get; init; }
+        public string? PowderMake { get; init; }
         public Measurement<WeightUnit>? ChargeWeight { get; init; }
         public string? Primer { get; init; }
         public Measurement<LengthUnit>? Coal { get; init; }
@@ -81,8 +88,7 @@ namespace MyLittleRangeBook.Recipes
                                 TUnit               unit,
                                 decimal             tolerance) where TUnit : struct, Enum
             {
-                if (inFile is not null && inRecipe is not null &&
-                    Math.Abs(inFile.ConvertTo(unit).Value - inRecipe.ConvertTo(unit).Value) > tolerance)
+                if (inFile is not null && inRecipe is not null && IsDifferent(inFile, inRecipe, unit, tolerance))
                 {
                     differences.Add(new LoadDataDifference(label, inFile.ToString(), inRecipe.ToString()));
                 }
@@ -98,10 +104,48 @@ namespace MyLittleRangeBook.Recipes
         }
 
         /// <summary>
-        ///     Keeps only letters and digits, so that "BL-C(2)" is the same as "BLC2".
+        ///     Replaces the details that the file has. A detail that is the same, apart from rounding, stays as it was
+        ///     recorded.
         /// </summary>
-        static string Simplify(string text) =>
-            string.Concat(text.Where(char.IsLetterOrDigit)).ToLowerInvariant();
+        public RecipeDetails UpdateDetails(RecipeDetails details)
+        {
+            return details with
+            {
+                ChargeWeight     = Update(ChargeWeight, details.ChargeWeight, WeightUnit.Grain, WeightTolerance)!,
+                Coal             = Update(Coal, details.Coal, LengthUnit.Inch, LengthTolerance),
+                ProjectileLength = Update(ProjectileLength, details.ProjectileLength, LengthUnit.Inch, LengthTolerance),
+                CaseMake = CaseMake is null || (details.CaseMake is { } make && Simplify(CaseMake).Contains(Simplify(make)))
+                    ? details.CaseMake
+                    : CaseMake,
+                CaseCapacity = Update(CaseCapacity, details.CaseCapacity, CaseCapacityUnit.GrainsOfWater, WeightTolerance),
+                CaseLength   = Update(CaseLength, details.CaseLength, LengthUnit.Inch, LengthTolerance)
+            };
+
+            static Measurement<TUnit>? Update<TUnit>(Measurement<TUnit>? inFile,
+                                                     Measurement<TUnit>? recorded,
+                                                     TUnit               unit,
+                                                     decimal             tolerance) where TUnit : struct, Enum =>
+                inFile is not null && (recorded is null || IsDifferent(inFile, recorded, unit, tolerance)) ? inFile : recorded;
+        }
+
+        /// <summary>
+        ///     True if the projectile has the weight in the file.
+        /// </summary>
+        internal bool HasWeightOf(ProjectileProduct projectile) =>
+            ProjectileWeight is not null &&
+            !IsDifferent(ProjectileWeight, projectile.Weight, WeightUnit.Grain, WeightTolerance);
+
+        static bool IsDifferent<TUnit>(Measurement<TUnit> first,
+                                       Measurement<TUnit> second,
+                                       TUnit              unit,
+                                       decimal            tolerance) where TUnit : struct, Enum =>
+            Math.Abs(first.ConvertTo(unit).Value - second.ConvertTo(unit).Value) > tolerance;
+
+        /// <summary>
+        ///     Keeps only letters and digits, so that "BL-C(2)" is the same as "BLC2", and "8×57 IS" the same as "8 x 57 IS".
+        /// </summary>
+        internal static string Simplify(string text) =>
+            string.Concat(text.Replace('×', 'x').Where(char.IsLetterOrDigit)).ToLowerInvariant();
     }
 
     /// <summary>
