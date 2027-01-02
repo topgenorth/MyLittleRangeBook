@@ -4,6 +4,7 @@ using JetBrains.Annotations;
 using MyLittleRangeBook.Cartridges;
 using MyLittleRangeBook.Console;
 using MyLittleRangeBook.Firearms;
+using MyLittleRangeBook.Models;
 
 namespace MyLittleRangeBook.Recipes
 {

@@ -11,9 +11,6 @@ namespace MyLittleRangeBook.Recipes
 {
     public sealed class RecipeEventWriter : IRecipeEventWriter
     {
-        const string StaleMessage =
-            "The recipe was changed after you opened it, so nothing was saved. Open it again and repeat your change.";
-
         readonly ICartridgeCatalogService _cartridgeCatalogService;
         readonly ILogger                  _logger;
         readonly IDocumentSession         _session;
@@ -34,7 +31,7 @@ namespace MyLittleRangeBook.Recipes
                                                 CancellationToken cancellationToken = default)
         {
             RecipeValues normalized = values.Normalize();
-            return StartAsync(name, normalized, note,
+            return StartAsync(name, note, RecipeValidator.ValidateNew(name, cartridgeId, normalized),
                               _ => Task.FromResult(Result.Ok(cartridgeId)),
                               (trimmedName, _, commandId, occurredUtc) =>
                                   new RecipeCreated(trimmedName, cartridgeId, normalized, commandId, commandId,
@@ -51,7 +48,8 @@ namespace MyLittleRangeBook.Recipes
                                                        CancellationToken cancellationToken = default)
         {
             RecipeValues normalized = values.Normalize();
-            return StartAsync(name, normalized, note,
+            return StartAsync(name, note,
+                              Result.Merge(RecipeValidator.ValidateName(name), RecipeValidator.Validate(normalized)),
                               token => ValidateParentAsync(parentId, expectedParentVersion, parentRevisionNumber,
                                                            normalized.Components, token),
                               (trimmedName, cartridgeId, commandId, occurredUtc) =>
@@ -69,15 +67,8 @@ namespace MyLittleRangeBook.Recipes
             RecipeValues normalized = values.Normalize();
             return ChangeAsync(recipeId, expectedVersion, (recipe, commandId, occurredUtc) =>
             {
-                RecipeValues current = recipe.CurrentRevision.Values;
-                if (normalized.Components != current.Components)
-                {
-                    return Fail("A revision can't change the projectile, powder, or primer. If the load uses a " +
-                                "different product, create a variant. If the product was recorded wrongly, correct " +
-                                "the recipe.");
-                }
-
-                Result validation = RecipeValidator.Validate(normalized);
+                RecipeValues current    = recipe.CurrentRevision.Values;
+                Result       validation = RecipeValidator.ValidateRevision(current, normalized);
                 if (validation.IsFailed)
                 {
                     return Fail(validation);
@@ -117,7 +108,7 @@ namespace MyLittleRangeBook.Recipes
                                                       CancellationToken cancellationToken = default) =>
             ChangeAsync(recipeId, expectedVersion, async (recipe, commandId, occurredUtc) =>
             {
-                Result validation = ValidateName(name);
+                Result validation = RecipeValidator.ValidateName(name);
                 if (validation.IsFailed)
                 {
                     return validation;
@@ -141,10 +132,12 @@ namespace MyLittleRangeBook.Recipes
                                                        string?           text,
                                                        CancellationToken cancellationToken = default) =>
             ChangeAsync(recipeId, expectedVersion, (_, commandId, occurredUtc) =>
-                            string.IsNullOrWhiteSpace(text)
-                                ? Fail("The text of the note is required.")
-                                : Record(new RecipeNoteAdded(text.Trim(), commandId, commandId, occurredUtc)),
-                        cancellationToken);
+            {
+                Result validation = RecipeValidator.ValidateNote(text);
+                return validation.IsFailed
+                    ? Fail(validation)
+                    : Record(new RecipeNoteAdded(text!.Trim(), commandId, commandId, occurredUtc));
+            }, cancellationToken);
 
         public Task<Result<RecipeChange>> LinkFirearmAsync(MlrbId            recipeId,
                                                            int               expectedVersion,
@@ -269,14 +262,14 @@ namespace MyLittleRangeBook.Recipes
         /// <summary>
         ///     Starts a recipe's stream with the event that <paramref name="createEvent" /> returns.
         /// </summary>
+        /// <param name="validation">The result of the rules that need nothing from the database.</param>
         async Task<Result<MlrbId>> StartAsync(string?                                            name,
-                                              RecipeValues                                       values,
                                               string?                                            note,
+                                              Result                                             validation,
                                               Func<CancellationToken, Task<Result<MlrbId>>>      findCartridgeId,
                                               Func<string, MlrbId, Guid, DateTimeOffset, object> createEvent,
                                               CancellationToken                                  cancellationToken)
         {
-            Result validation = Result.Merge(ValidateName(name), RecipeValidator.Validate(values));
             if (validation.IsFailed)
             {
                 return validation;
@@ -350,7 +343,7 @@ namespace MyLittleRangeBook.Recipes
             Recipe parent = parents[0];
             if (parent.Version != expectedVersion)
             {
-                return Result.Fail<MlrbId>(StaleMessage);
+                return Result.Fail<MlrbId>(new StaleRecipeError());
             }
 
             Result<RecipeRevision> revision = parent.FindRevision(revisionNumber);
@@ -359,10 +352,8 @@ namespace MyLittleRangeBook.Recipes
                 return revision.ToResult();
             }
 
-            return components.IsSameAs(revision.Value.Values.Components)
-                ? Result.Fail<MlrbId>($"A variant needs a different projectile, powder, or primer than revision " +
-                                      $"{revisionNumber} of '{parent.Name}'. To change anything else, revise the recipe.")
-                : parent.CartridgeId;
+            Result products = RecipeValidator.ValidateVariantProducts(parent, revision.Value, components);
+            return products.IsFailed ? products : parent.CartridgeId;
         }
 
         /// <summary>
@@ -388,7 +379,7 @@ namespace MyLittleRangeBook.Recipes
 
                 if (stream.CurrentVersion != expectedVersion)
                 {
-                    return Result.Fail<RecipeChange>(StaleMessage);
+                    return Result.Fail<RecipeChange>(new StaleRecipeError());
                 }
 
                 if (recipe.IsArchived && !allowArchived)
@@ -423,7 +414,7 @@ namespace MyLittleRangeBook.Recipes
             }
             catch (ConcurrencyException)
             {
-                return Result.Fail<RecipeChange>(StaleMessage);
+                return Result.Fail<RecipeChange>(new StaleRecipeError());
             }
             catch (Exception exception)
             {
@@ -442,13 +433,9 @@ namespace MyLittleRangeBook.Recipes
             }
 
             CartridgeCatalogItem? cartridge = catalog.Value.FirstOrDefault(item => item.Id == cartridgeId);
-            if (cartridge is null)
-            {
-                return Result.Fail($"Cartridge {cartridgeId} was not found.");
-            }
-
-            return Result.OkIf(cartridge.IsActive,
-                               $"Cartridge '{cartridge.Name}' is retired, so it can't be used for a new recipe.");
+            return cartridge is null
+                ? Result.Fail($"Cartridge {cartridgeId} was not found.")
+                : RecipeValidator.ValidateCartridge(cartridge);
         }
 
         async Task<Result> ValidateFirearmAsync(Guid              firearmId,
@@ -456,18 +443,9 @@ namespace MyLittleRangeBook.Recipes
                                                 CancellationToken cancellationToken)
         {
             Firearm? firearm = await _session.LoadAsync<Firearm>(firearmId, cancellationToken).ConfigureAwait(false);
-            if (firearm is null)
-            {
-                return Result.Fail($"Firearm {firearmId} was not found.");
-            }
-
-            if (firearm.CartridgeId == MlrbId.Empty)
-            {
-                return Result.Fail($"Firearm '{firearm.Name}' has no cartridge. Set its cartridge before you link it.");
-            }
-
-            return Result.OkIf(firearm.CartridgeId == cartridgeId,
-                               $"Firearm '{firearm.Name}' is not chambered in exactly the same cartridge as the recipe.");
+            return firearm is null
+                ? Result.Fail($"Firearm {firearmId} was not found.")
+                : RecipeValidator.ValidateFirearm(firearm, cartridgeId);
         }
 
         /// <summary>
@@ -527,9 +505,6 @@ namespace MyLittleRangeBook.Recipes
                                      "Restore it, or choose another name."
                                    : $"A recipe for this cartridge is already named '{existing.Name}'.");
         }
-
-        static Result ValidateName(string? name) =>
-            Result.FailIf(string.IsNullOrWhiteSpace(name), "A recipe name is required.");
 
         static Result<object[]> NothingRecorded => Recorded();
 

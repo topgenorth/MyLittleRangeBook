@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
 
-namespace MyLittleRangeBook.Recipes
+namespace MyLittleRangeBook.Models
 {
     [JsonConverter(typeof(JsonStringEnumConverter<LengthUnit>))]
     public enum LengthUnit

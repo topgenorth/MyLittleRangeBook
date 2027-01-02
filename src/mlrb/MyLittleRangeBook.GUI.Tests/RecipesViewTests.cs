@@ -18,26 +18,15 @@ namespace MyLittleRangeBook.GUI.Tests
     /// <summary>
     ///     Drives the recipe screen through its view, with recipes from a real database.
     /// </summary>
-    public sealed class RecipesViewTests : TestBase, IAsyncLifetime
+    public sealed class RecipesViewTests : RecipeScreenTestBase
     {
-        readonly RecipeTestDatabase _database = new();
-        readonly FluentTheme        _theme    = new();
-        readonly Window             _window   = new() { Width = 1000, Height = 800 };
-        RecipesViewModel            _viewModel = null!;
-
-        static CancellationToken CancellationToken => TestContext.Current.CancellationToken;
-
-        public ValueTask InitializeAsync() => ValueTask.CompletedTask;
-
-        public async ValueTask DisposeAsync() => await _database.DisposeAsync();
-
         [AvaloniaFact]
         public Task Recipes_are_listed_by_cartridge_and_then_name() => RunAsync(async () =>
         {
-            await _database.CreateAsync("Varmint");
-            await _database.CreateAsync("match");
-            await _database.CreateAsync("Zero", RecipeTestDatabase.TwoTwoThree.Id);
-            await ArchiveAsync(await _database.CreateAsync("Old"));
+            await Database.CreateAsync("Varmint");
+            await Database.CreateAsync("match");
+            await Database.CreateAsync("Zero", RecipeTestDatabase.TwoTwoThree.Id);
+            await ArchiveAsync(await Database.CreateAsync("Old"));
 
             await OpenAsync();
 
@@ -53,9 +42,9 @@ namespace MyLittleRangeBook.GUI.Tests
         [AvaloniaFact]
         public Task Search_and_cartridge_narrow_the_list_together() => RunAsync(async () =>
         {
-            await _database.CreateAsync("Varmint");
-            await _database.CreateAsync("Match");
-            await _database.CreateAsync("Varmint", RecipeTestDatabase.TwoTwoThree.Id);
+            await Database.CreateAsync("Varmint");
+            await Database.CreateAsync("Match");
+            await Database.CreateAsync("Varmint", RecipeTestDatabase.TwoTwoThree.Id);
             await OpenAsync();
             TextBox search = Find<TextBox>("SearchBox");
 
@@ -71,7 +60,7 @@ namespace MyLittleRangeBook.GUI.Tests
             cartridges.SelectedIndex = 2;
             Rows().ShouldBe(["[6x45mm]", "Varmint"]);
 
-            await _viewModel.RefreshCommand.ExecuteAsync(null);
+            await ViewModel.RefreshCommand.ExecuteAsync(null);
             Rows().ShouldBe(["[6x45mm]", "Varmint"]);
 
             search.Text = "subsonic";
@@ -91,25 +80,25 @@ namespace MyLittleRangeBook.GUI.Tests
         [AvaloniaFact]
         public Task The_selected_recipe_shows_everything_recorded_about_it() => RunAsync(async () =>
         {
-            Recipe parent = await _database.CreateAsync("Parent");
+            Recipe parent = await Database.CreateAsync("Parent");
             RecipeValues values = RecipeTestDatabase.Values with
             {
                 Components = RecipeTestDatabase.Values.Components with { Primer = new PrimerProduct("CCI", "400") }
             };
-            (await _database.WriteAsync(writer => writer.CreateVariantAsync(
+            (await Database.WriteAsync(writer => writer.CreateVariantAsync(
                 parent.Id, parent.Version, 1, "Child", values, "Seated long", CancellationToken))).IsSuccess.ShouldBeTrue();
             Recipe child = await FindAsync("Child");
-            Guid   tikka = await _database.CreateFirearmAsync();
-            Guid   other = await _database.CreateFirearmAsync("Other");
+            Guid   tikka = await Database.CreateFirearmAsync();
+            Guid   other = await Database.CreateFirearmAsync("Other");
             await ChangeAsync(writer => writer.LinkFirearmAsync(child.Id, child.Version, other, CancellationToken));
-            await _database.ChangeCartridgeAsync(other, RecipeTestDatabase.TwoTwoThree.Id);
-            Guid session = await _database.CreateRangeSessionAsync(new DateOnly(2026, 6, 1));
+            await Database.ChangeCartridgeAsync(other, RecipeTestDatabase.TwoTwoThree.Id);
+            Guid session = await Database.CreateRangeSessionAsync(new DateOnly(2026, 6, 1));
             child = await FindAsync("Child");
             await ChangeAsync(writer => writer.AddActualVelocityAsync(
                 child.Id, child.Version,
                 new ActualVelocity(new(2700m, VelocityUnit.FeetPerSecond), tikka) { RangeSessionId = session, ShotCount = 5 },
                 cancellationToken: CancellationToken));
-            await _database.WriteRangeSessionAsync(writer => writer.DeleteAsync(session, CancellationToken));
+            await Database.WriteRangeSessionAsync(writer => writer.DeleteAsync(session, CancellationToken));
 
             await OpenAsync();
             await SelectAsync("Child");
@@ -134,7 +123,7 @@ namespace MyLittleRangeBook.GUI.Tests
         [AvaloniaFact]
         public Task An_older_revision_shows_its_own_values_changes_and_velocities() => RunAsync(async () =>
         {
-            Recipe recipe = await _database.CreateAsync("Varmint");
+            Recipe recipe = await Database.CreateAsync("Varmint");
             await ChangeAsync(writer => writer.AddPredictedVelocityAsync(
                 recipe.Id, recipe.Version,
                 new PredictedVelocity(new(2750m, VelocityUnit.FeetPerSecond), "QuickLOAD", new(24m, LengthUnit.Inch)),
@@ -159,54 +148,54 @@ namespace MyLittleRangeBook.GUI.Tests
             Texts().ShouldContain("2750 ft/s");
 
             // A refresh stays on an older revision, but follows the current one.
-            await _viewModel.RefreshCommand.ExecuteAsync(null);
-            _viewModel.Details!.SelectedRevision!.Number.ShouldBe(1);
+            await ViewModel.RefreshCommand.ExecuteAsync(null);
+            ViewModel.Details!.SelectedRevision!.Number.ShouldBe(1);
             Find<ComboBox>("RevisionBox").SelectedIndex = 0;
             await ReviseAsync(new(new(24.9m, WeightUnit.Grain)));
-            await _viewModel.RefreshCommand.ExecuteAsync(null);
-            _viewModel.Details.SelectedRevision!.Number.ShouldBe(3);
+            await ViewModel.RefreshCommand.ExecuteAsync(null);
+            ViewModel.Details.SelectedRevision!.Number.ShouldBe(3);
             Texts().ShouldContain("Rev. 3");
         });
 
         [AvaloniaFact]
         public Task Opening_the_screen_again_reloads_it_and_keeps_the_selection() => RunAsync(async () =>
         {
-            await _database.CreateAsync("Varmint");
+            await Database.CreateAsync("Varmint");
             await OpenAsync();
             await SelectAsync("Varmint");
 
-            _window.Content = null;
+            Window.Content = null;
             Dispatcher.UIThread.RunJobs();
-            await _database.CreateAsync("Match");
+            await Database.CreateAsync("Match");
             await ShowAsync();
 
             Rows().ShouldBe(["[6x45mm]", "Match", "Varmint"]);
-            _viewModel.Details?.Name.ShouldBe("Varmint");
+            ViewModel.Details?.Name.ShouldBe("Varmint");
             Find<ListBox>("RecipeList").SelectedItem.ShouldBeOfType<RecipeRow>().Name.ShouldBe("Varmint");
         });
 
         [AvaloniaFact]
         public Task A_recipe_that_the_search_hides_is_no_longer_shown() => RunAsync(async () =>
         {
-            await _database.CreateAsync("Varmint");
-            await _database.CreateAsync("Match");
+            await Database.CreateAsync("Varmint");
+            await Database.CreateAsync("Match");
             await OpenAsync();
             await SelectAsync("Varmint");
 
-            _viewModel.FilterString = "var";
-            await _viewModel.DetailsTask;
-            _viewModel.Details?.Name.ShouldBe("Varmint");
+            ViewModel.FilterString = "var";
+            await ViewModel.DetailsTask;
+            ViewModel.Details?.Name.ShouldBe("Varmint");
 
-            _viewModel.FilterString = "match";
-            await _viewModel.DetailsTask;
-            _viewModel.Details.ShouldBeNull();
+            ViewModel.FilterString = "match";
+            await ViewModel.DetailsTask;
+            ViewModel.Details.ShouldBeNull();
         });
 
         [AvaloniaFact]
         public Task A_narrow_window_shows_the_list_or_the_recipe() => RunAsync(async () =>
         {
-            await _database.CreateAsync("Varmint");
-            _window.Width = 500;
+            await Database.CreateAsync("Varmint");
+            Window.Width = 500;
             await OpenAsync();
             Find<ListBox>("RecipeList").IsEffectivelyVisible.ShouldBeTrue();
             Find<DockPanel>("DetailsPane").IsEffectivelyVisible.ShouldBeFalse();
@@ -220,7 +209,7 @@ namespace MyLittleRangeBook.GUI.Tests
             Find<Button>("BackButton").Command!.Execute(null);
             Dispatcher.UIThread.RunJobs();
             Find<ListBox>("RecipeList").IsEffectivelyVisible.ShouldBeTrue();
-            _viewModel.Details.ShouldBeNull();
+            ViewModel.Details.ShouldBeNull();
         });
 
         [AvaloniaFact]
@@ -237,51 +226,6 @@ namespace MyLittleRangeBook.GUI.Tests
             Texts().ShouldNotContain("There are no recipes yet.");
         });
 
-        async Task RunAsync(Func<Task> test)
-        {
-            Application.Current!.Styles.Add(_theme);
-            try
-            {
-                await test();
-            }
-            finally
-            {
-                _window.Close();
-                Application.Current.Styles.Remove(_theme);
-            }
-        }
-
-        Task OpenAsync(IServiceScopeFactory? scopes = null)
-        {
-            _viewModel = new RecipesViewModel(scopes ?? _database.Scopes);
-            _window.Show();
-            return ShowAsync();
-        }
-
-        async Task ShowAsync()
-        {
-            _window.Content = new RecipesView { DataContext = _viewModel };
-            Dispatcher.UIThread.RunJobs();
-            await (_viewModel.RefreshCommand.ExecutionTask ?? Task.CompletedTask);
-            Dispatcher.UIThread.RunJobs();
-        }
-
-        async Task SelectAsync(string name)
-        {
-            ListBox list = Find<ListBox>("RecipeList");
-            list.SelectedItem = list.Items.OfType<RecipeRow>().Single(row => row.Name == name);
-            await _viewModel.DetailsTask;
-            Dispatcher.UIThread.RunJobs();
-        }
-
-        async Task<Recipe> FindAsync(string name)
-        {
-            Result<RecipeWithCartridge> found = await _database.ReadAsync(reader => reader.FindAsync(
-                name, RecipeTestDatabase.SixByFortyFive.Name, CancellationToken));
-            found.IsSuccess.ShouldBeTrue();
-            return found.Value.Recipe;
-        }
-
         async Task ReviseAsync(RecipeDetails details, string? reason = null)
         {
             Recipe recipe = await FindAsync("Varmint");
@@ -292,37 +236,7 @@ namespace MyLittleRangeBook.GUI.Tests
         Task ArchiveAsync(Recipe recipe) =>
             ChangeAsync(writer => writer.ArchiveAsync(recipe.Id, recipe.Version, CancellationToken));
 
-        async Task ChangeAsync(Func<IRecipeEventWriter, Task<Result<RecipeChange>>> change)
-        {
-            Result<RecipeChange> result = await _database.WriteAsync(change);
-            result.IsSuccess.ShouldBeTrue(string.Join("; ", result.Errors));
-        }
-
-        T Find<T>(string? name = null) where T : Control
-        {
-            Dispatcher.UIThread.RunJobs();
-            return _window.GetVisualDescendants().OfType<T>()
-                          .Single(control => name is null
-                                      ? control.GetType() == typeof(T)
-                                      : control.Name == name);
-        }
-
-        /// <summary>
-        ///     The names of the listed recipes, with each cartridge in brackets.
-        /// </summary>
-        IEnumerable<string> Rows() => Find<ListBox>("RecipeList").Items.Select(
-            row => row is RecipeCartridgeRow cartridge ? $"[{cartridge.CartridgeName}]" : ((RecipeRow)row!).Name);
-
-        IEnumerable<string> Values() => _viewModel.Details!.SelectedRevision!.Values.Select(
+        IEnumerable<string> Values() => ViewModel.Details!.SelectedRevision!.Values.Select(
             value => $"{value.Label}: {value.Value}, {value.Change}");
-
-        string[] Texts()
-        {
-            Dispatcher.UIThread.RunJobs();
-            return _window.GetVisualDescendants().OfType<TextBlock>()
-                          .Where(text => text.IsEffectivelyVisible)
-                          .Select(text => text.Text ?? string.Empty)
-                          .ToArray();
-        }
     }
 }

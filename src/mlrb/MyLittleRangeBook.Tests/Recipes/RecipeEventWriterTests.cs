@@ -350,7 +350,7 @@ namespace MyLittleRangeBook.Tests.Recipes
                 await RestoreAsync(recipe)
             ];
 
-            refused.ShouldAllBe(result => result.IsFailed && result.Errors[0].Message.Contains("Open it again"));
+            refused.ShouldAllBe(result => result.IsFailed && result.HasError<StaleRecipeError>());
             (await EventTypesAsync(recipe)).ShouldBe([typeof(RecipeCreated), typeof(RecipeNoteAdded)]);
         }
 

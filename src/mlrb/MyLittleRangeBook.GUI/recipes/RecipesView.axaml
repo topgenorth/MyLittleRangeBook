@@ -4,9 +4,11 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:controls="clr-namespace:SharedControls.Controls;assembly=SharedControls"
+             xmlns:services="clr-namespace:SharedControls.Services;assembly=SharedControls"
              xmlns:gui="clr-namespace:MyLittleRangeBook.GUI"
              d:DesignHeight="600"
              d:DesignWidth="1000"
+             services:DialogManager.Register="{Binding}"
              x:DataType="gui:RecipesViewModel"
              mc:Ignorable="d">
     <UserControl.Styles>
@@ -36,6 +38,13 @@
                         Content="{DynamicResource PhosphorIcons.ArrowCounterClockwiseLight}"
                         Command="{Binding RefreshCommand}"
                         ToolTip.Tip="Refresh the List" />
+
+                <Button x:Name="NewButton"
+                        Classes="toolBar"
+                        AutomationProperties.Name="New recipe"
+                        Content="{DynamicResource PhosphorIcons.PlusCircleLight}"
+                        Command="{Binding CreateRecipeCommand}"
+                        ToolTip.Tip="Add a Recipe" />
 
                 <Separator VerticalAlignment="Stretch" Width="1" Height="NaN"
                            Margin="0,5" />
@@ -123,6 +132,43 @@
                         Command="{Binding BackCommand}"
                         Content="Back"
                         IsVisible="{Binding IsNarrow}" />
+                <WrapPanel x:Name="RecipeButtons"
+                           DockPanel.Dock="Top"
+                           Margin="15,5"
+                           ItemSpacing="5"
+                           LineSpacing="5"
+                           IsVisible="{Binding Details, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <Button Command="{Binding ReviseCommand}"
+                            CommandParameter="{Binding Details}"
+                            Content="Revise"
+                            IsEnabled="{Binding Details.CanChangeValues, FallbackValue=False}"
+                            ToolTip.Tip="Record a change to the load as a new revision" />
+                    <Button Command="{Binding CorrectCommand}"
+                            CommandParameter="{Binding Details}"
+                            Content="Correct"
+                            IsEnabled="{Binding Details.CanChangeValues, FallbackValue=False}"
+                            ToolTip.Tip="Fix values that were recorded wrongly" />
+                    <Button Command="{Binding CreateVariantCommand}"
+                            CommandParameter="{Binding Details}"
+                            Content="Create variant"
+                            ToolTip.Tip="Start a new recipe from the selected revision" />
+                    <Button Command="{Binding RenameCommand}"
+                            CommandParameter="{Binding Details}"
+                            Content="Rename"
+                            IsEnabled="{Binding !Details.IsArchived, FallbackValue=False}" />
+                    <Button Command="{Binding AddNoteCommand}"
+                            CommandParameter="{Binding Details}"
+                            Content="Add note"
+                            IsEnabled="{Binding !Details.IsArchived, FallbackValue=False}" />
+                    <Button Command="{Binding ArchiveCommand}"
+                            CommandParameter="{Binding Details}"
+                            Content="Archive"
+                            IsVisible="{Binding !Details.IsArchived, FallbackValue=False}" />
+                    <Button Command="{Binding RestoreCommand}"
+                            CommandParameter="{Binding Details}"
+                            Content="Restore"
+                            IsVisible="{Binding Details.IsArchived, FallbackValue=False}" />
+                </WrapPanel>
                 <Panel>
                     <TextBlock HorizontalAlignment="Center"
                                VerticalAlignment="Center"

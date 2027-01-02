@@ -1,10 +1,75 @@
+using MyLittleRangeBook.Cartridges;
+using MyLittleRangeBook.Firearms;
+using MyLittleRangeBook.Models;
+
 namespace MyLittleRangeBook.Recipes
 {
     /// <summary>
-    ///     Refuses missing and impossible values. It makes no judgement about whether a load is safe.
+    ///     The rules for recipes that need nothing from the database, so that a form or command can check them before it
+    ///     saves. <see cref="IRecipeEventWriter" /> applies them to every change, and also checks what it has to read,
+    ///     such as whether a name is taken. No rule judges whether a load is safe.
     /// </summary>
-    static class RecipeValidator
+    public static class RecipeValidator
     {
+        public static Result ValidateName(string? name) =>
+            Result.FailIf(string.IsNullOrWhiteSpace(name), "A recipe name is required.");
+
+        public static Result ValidateNote(string? text) =>
+            Result.FailIf(string.IsNullOrWhiteSpace(text), "The text of the note is required.");
+
+        /// <summary>
+        ///     Checks a new recipe, apart from whether its name is free and its cartridge can be used.
+        /// </summary>
+        /// <param name="cartridgeId">The cartridge, or <see cref="MlrbId.Empty" /> if none was given.</param>
+        public static Result ValidateNew(string? name, MlrbId cartridgeId, RecipeValues values) =>
+            Result.Merge(ValidateName(name),
+                         Result.FailIf(cartridgeId == MlrbId.Empty, "A cartridge is required."),
+                         Validate(values));
+
+        /// <summary>
+        ///     Checks the values of a new revision. It can't use different component products.
+        /// </summary>
+        /// <param name="current">The values of the current revision.</param>
+        /// <param name="values">The new values, normalized.</param>
+        public static Result ValidateRevision(RecipeValues current, RecipeValues values) =>
+            values.Components == current.Components
+                ? Validate(values)
+                : Result.Fail("A revision can't change the projectile, powder, or primer. If the load uses a " +
+                              "different product, create a variant. If the product was recorded wrongly, correct " +
+                              "the recipe.");
+
+        /// <summary>
+        ///     Checks that a variant uses a different component product than the revision it is created from.
+        /// </summary>
+        /// <param name="components">The products of the variant, normalized.</param>
+        public static Result ValidateVariantProducts(Recipe           parent,
+                                                     RecipeRevision   parentRevision,
+                                                     RecipeComponents components) =>
+            Result.FailIf(components.IsSameAs(parentRevision.Values.Components),
+                          $"A variant needs a different projectile, powder, or primer than revision " +
+                          $"{parentRevision.Number} of '{parent.Name}'. To change anything else, revise the recipe.");
+
+        /// <summary>
+        ///     Checks that a new recipe can be for a cartridge.
+        /// </summary>
+        public static Result ValidateCartridge(CartridgeCatalogItem cartridge) =>
+            Result.OkIf(cartridge.IsActive,
+                        $"Cartridge '{cartridge.Name}' is retired, so it can't be used for a new recipe.");
+
+        /// <summary>
+        ///     Checks that a firearm is chambered in exactly the recipe's cartridge.
+        /// </summary>
+        public static Result ValidateFirearm(Firearm firearm, MlrbId cartridgeId)
+        {
+            if (firearm.CartridgeId == MlrbId.Empty)
+            {
+                return Result.Fail($"Firearm '{firearm.Name}' has no cartridge. Set its cartridge before you link it.");
+            }
+
+            return Result.OkIf(firearm.CartridgeId == cartridgeId,
+                               $"Firearm '{firearm.Name}' is not chambered in exactly the same cartridge as the recipe.");
+        }
+
         public static Result Validate(RecipeValues values)
         {
             RecipeComponents components = values.Components;

@@ -18,7 +18,7 @@ namespace MyLittleRangeBook.GUI
                                       IReadOnlyList<VelocityDetails> velocities,
                                       int?                           revisionNumber = null)
         {
-            Recipe        = item.Recipe;
+            Item          = item;
             CartridgeName = item.CartridgeName;
             Parent        = RecipeText.DescribeParent(Recipe, related);
             Variants      = related.Variants.Select(RecipeText.DescribeVariant).ToArray();
@@ -41,7 +41,8 @@ namespace MyLittleRangeBook.GUI
             SelectedRevision = revisions.FirstOrDefault(revision => revision.Number == revisionNumber) ?? revisions[0];
         }
 
-        public Recipe Recipe { get; }
+        public RecipeWithCartridge Item { get; }
+        public Recipe Recipe => Item.Recipe;
         public string Name => Recipe.Name;
         public string Id => Recipe.Id.ToString();
         public bool IsArchived => Recipe.IsArchived;
@@ -62,7 +63,13 @@ namespace MyLittleRangeBook.GUI
         public IReadOnlyList<RecipeRevisionViewModel> Revisions { get; }
 
         [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(CanChangeValues))]
         public partial RecipeRevisionViewModel? SelectedRevision { get; set; }
+
+        /// <summary>
+        ///     Whether the selected revision can be revised or corrected. Older revisions can't.
+        /// </summary>
+        public bool CanChangeValues => !IsArchived && SelectedRevision is { IsCurrent: true };
     }
 
     public sealed class RecipeNoteViewModel(Note note)
