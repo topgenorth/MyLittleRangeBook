@@ -2,6 +2,7 @@ using Fisher;
 using Fisher.Linq;
 using MyLittleRangeBook.Cartridges;
 using MyLittleRangeBook.Firearms;
+using MyLittleRangeBook.ImageAssets;
 using MyLittleRangeBook.Models;
 using MyLittleRangeBook.RangeSessions;
 
@@ -103,6 +104,13 @@ namespace MyLittleRangeBook.Recipes
                                                                          CancellationToken cancellationToken = default);
 
         /// <summary>
+        ///     Reads the stored file of an attachment. Fails if its contents are not the ones that were attached.
+        /// </summary>
+        Task<Result<RecipeAttachmentFile>> FindAttachmentFileAsync(Recipe            recipe,
+                                                                   int               attachmentNumber,
+                                                                   CancellationToken cancellationToken = default);
+
+        /// <summary>
         ///     Finds one firearm, active or not, by its ID or name. An ID wins over another firearm's name.
         /// </summary>
         Task<Result<Firearm>> FindFirearmAsync(string? firearm, CancellationToken cancellationToken = default);
@@ -117,11 +125,16 @@ namespace MyLittleRangeBook.Recipes
     public sealed class RecipeReader : IRecipeReader
     {
         readonly ICartridgeCatalogService _cartridgeCatalogService;
+        readonly IImageAssetStore         _fileStore;
         readonly ILogger                  _logger;
         readonly IQuerySession            _session;
 
-        public RecipeReader(IQuerySession session, ICartridgeCatalogService cartridgeCatalogService, ILogger logger)
+        public RecipeReader(IQuerySession            session,
+                            ICartridgeCatalogService cartridgeCatalogService,
+                            IImageAssetStore         fileStore,
+                            ILogger                  logger)
         {
+            _fileStore               = fileStore;
             _session                 = session;
             _cartridgeCatalogService = cartridgeCatalogService;
             _logger                  = logger;
@@ -326,6 +339,32 @@ namespace MyLittleRangeBook.Recipes
                 _logger.Error(exception, "Failed to find the firearms for recipe {RecipeId}.", recipe.Id);
                 return Result.Fail<IReadOnlyList<FirearmChoice>>(exception.ToError());
             }
+        }
+
+        public async Task<Result<RecipeAttachmentFile>> FindAttachmentFileAsync(
+            Recipe            recipe,
+            int               attachmentNumber,
+            CancellationToken cancellationToken = default)
+        {
+            Result<RecipeAttachment> found = recipe.FindAttachment(attachmentNumber);
+            if (found.IsFailed)
+            {
+                return found.ToResult();
+            }
+
+            RecipeAttachment attachment = found.Value;
+            Result<byte[]> bytes =
+                await _fileStore.GetAsync(attachment.MediaAssetId, cancellationToken).ConfigureAwait(false);
+            if (bytes.IsFailed)
+            {
+                return bytes.ToResult();
+            }
+
+            return SqliteImageAssetStore.ComputeHash(bytes.Value) == attachment.ContentHash
+                ? new RecipeAttachmentFile(attachment, bytes.Value)
+                : Result.Fail<RecipeAttachmentFile>(
+                    $"The stored file of attachment {attachment.Number} ({attachment.FileName}) is damaged: its " +
+                    "contents have changed since it was added.");
         }
 
         public async Task<Result<IReadOnlyList<VelocityDetails>>> FindVelocitiesAsync(

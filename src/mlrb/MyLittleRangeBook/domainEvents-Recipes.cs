@@ -108,6 +108,36 @@ namespace MyLittleRangeBook
         Guid           CausationId,
         DateTimeOffset OccurredUtc);
 
+    /// <summary>
+    ///     A file was attached. The event has its details, and the contents are stored apart, under
+    ///     <paramref name="MediaAssetId" />.
+    /// </summary>
+    /// <param name="RevisionNumber">The revision it belongs to, or null if it belongs to the whole recipe.</param>
+    /// <param name="ContentHash">The SHA-256 hash of the file, in uppercase hexadecimal.</param>
+    public readonly record struct RecipeAttachmentAdded(
+        int                  AttachmentNumber,
+        int?                 RevisionNumber,
+        RecipeAttachmentKind Kind,
+        string               FileName,
+        string               MediaType,
+        long                 ByteLength,
+        string               ContentHash,
+        Guid                 MediaAssetId,
+        string?              Note,
+        Guid                 CorrelationId,
+        Guid                 CausationId,
+        DateTimeOffset       OccurredUtc);
+
+    /// <summary>
+    ///     An attachment was taken off the recipe. Its stored file is kept.
+    /// </summary>
+    /// <param name="AttachmentNumber">The number of the attachment, which is not used again.</param>
+    public readonly record struct RecipeAttachmentRemoved(
+        int            AttachmentNumber,
+        Guid           CorrelationId,
+        Guid           CausationId,
+        DateTimeOffset OccurredUtc);
+
     public readonly record struct RecipeArchived(
         Guid           CorrelationId,
         Guid           CausationId,

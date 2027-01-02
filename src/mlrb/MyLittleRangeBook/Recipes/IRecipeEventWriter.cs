@@ -108,6 +108,26 @@ namespace MyLittleRangeBook.Recipes
                                                        CancellationToken cancellationToken = default);
 
         /// <summary>
+        ///     Attach a file to any revision, or to the whole recipe. Refused if the same contents are already attached
+        ///     there.
+        /// </summary>
+        /// <param name="revisionNumber">The revision it belongs to, or null for the whole recipe.</param>
+        Task<Result<RecipeChange>> AddAttachmentAsync(MlrbId              recipeId,
+                                                      int                 expectedVersion,
+                                                      NewRecipeAttachment attachment,
+                                                      int?                revisionNumber,
+                                                      CancellationToken   cancellationToken = default);
+
+        /// <summary>
+        ///     Remove an attachment from the recipe. Its stored file is kept. Refused if the recipe has no attachment
+        ///     with that number.
+        /// </summary>
+        Task<Result<RecipeChange>> RemoveAttachmentAsync(MlrbId            recipeId,
+                                                         int               expectedVersion,
+                                                         int               attachmentNumber,
+                                                         CancellationToken cancellationToken = default);
+
+        /// <summary>
         ///     Take a recipe out of use. It refuses every other change until it is restored.
         /// </summary>
         Task<Result<RecipeChange>> ArchiveAsync(MlrbId            recipeId,

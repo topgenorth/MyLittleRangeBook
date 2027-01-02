@@ -345,6 +345,85 @@ namespace MyLittleRangeBook.Tests.CLI.Recipes
             _display.Received(1).PrintInfo("Recipe '75gr V-MAX' has no velocities to list.");
         }
 
+        [Fact]
+        public async Task An_attachment_can_be_added_listed_saved_and_removed()
+        {
+            await _database.CreateMediaAssetsTableAsync();
+            string    id     = (await _database.CreateAsync()).Id.ToString();
+            string    folder = Directory.CreateTempSubdirectory("mlrb-").FullName;
+            try
+            {
+                string file = Path.Combine(folder, "load [1].lod");
+                await File.WriteAllTextAsync(file, "QuickLOAD", CancellationToken);
+
+                (await RunAsync(commands => commands.AddAttachment(id, file, note: "Estimated",
+                                                                   cancellationToken: CancellationToken)))
+                   .ShouldBe(ReturnCodes.SUCCESS);
+                _display.Received(1).PrintSuccess("Attachment 1 (load [1].lod) added to revision 1 of recipe '75gr V-MAX'.");
+                (await RunAsync(commands => commands.AddAttachment(id, file, kind: "other", wholeRecipe: true,
+                                                                   cancellationToken: CancellationToken)))
+                   .ShouldBe(ReturnCodes.SUCCESS);
+                _display.Received(1).PrintSuccess("Attachment 2 (load [1].lod) added to recipe '75gr V-MAX'.");
+
+                await RunAsync(commands => commands.ListAttachments(id, cancellationToken: CancellationToken));
+                _console.Output.ShouldContain("load [1].lod");
+                _console.Output.ShouldContain("QuickLOAD file");
+                _console.Output.ShouldContain("Whole recipe");
+                _console.Output.ShouldContain("9 bytes");
+                _console.Output.ShouldContain("Estimated");
+
+                (await RunAsync(commands => commands.SaveAttachment(id, 1, folder, cancellationToken: CancellationToken)))
+                   .ShouldBe(ReturnCodes.RECIPE_FAILURE);
+                _display.Received(1).PrintFailure($"{file} already exists. Choose another --output.");
+                string copy = Path.Combine(folder, "copy.lod");
+                (await RunAsync(commands => commands.SaveAttachment(id, 1, copy, cancellationToken: CancellationToken)))
+                   .ShouldBe(ReturnCodes.SUCCESS);
+                (await File.ReadAllTextAsync(copy, CancellationToken)).ShouldBe("QuickLOAD");
+
+                (await RunAsync(commands => commands.RemoveAttachment(id, 2, cancellationToken: CancellationToken)))
+                   .ShouldBe(ReturnCodes.SUCCESS);
+                (await _database.LoadAsync(MlrbId.FromString(id))).Attachments.ShouldHaveSingleItem().Number.ShouldBe(1);
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
+        }
+
+        [Fact]
+        public async Task A_refused_attachment_says_why()
+        {
+            Recipe recipe = await _database.CreateAsync();
+            string id     = recipe.Id.ToString();
+            string file   = Path.GetTempFileName();
+            try
+            {
+                await RefuseAsync(commands => commands.AddAttachment(id, file, cancellationToken: CancellationToken),
+                                  "The file is empty.");
+                await File.WriteAllTextAsync(file, "text", CancellationToken);
+                await RefuseAsync(commands => commands.AddAttachment(id, file, kind: "photo",
+                                                                     cancellationToken: CancellationToken),
+                                  "'photo' is not a kind of attachment. Choose from: group-image, quickload, grt, shotview, other.");
+                await RefuseAsync(commands => commands.AddAttachment(id, file, revision: 1, wholeRecipe: true,
+                                                                     cancellationToken: CancellationToken),
+                                  "Give either --revision or --whole-recipe, not both.");
+            }
+            finally
+            {
+                File.Delete(file);
+            }
+
+            await RefuseAsync(commands => commands.AddAttachment(id, file, cancellationToken: CancellationToken),
+                              $"File '{file}' was not found.");
+            (await _database.LoadAsync(recipe.Id)).Version.ShouldBe(recipe.Version);
+
+            async Task RefuseAsync(Func<RecipeCommands, Task<int>> run, string message)
+            {
+                (await RunAsync(run)).ShouldBe(ReturnCodes.RECIPE_FAILURE);
+                _display.Received(1).PrintFailure(message);
+            }
+        }
+
         Task<int> AddPredictedAsync(string id) =>
             RunAsync(commands => commands.AddPredictedVelocity(id, 2750m, "GRT", 24m, cancellationToken: CancellationToken));
 

@@ -300,7 +300,7 @@ namespace MyLittleRangeBook.Recipes
             });
 
         /// <summary>
-        ///     Show the current revision of a recipe, with its velocities, notes, parent, variants, and linked firearms.
+        ///     Show the current revision of a recipe, with its velocities, attachments, notes, parent, variants, and linked firearms.
         /// </summary>
         /// <param name="recipe">The ID of the recipe, or its name if you also give the cartridge.</param>
         /// <param name="cartridge">The ID, name, or alias of the cartridge.</param>
@@ -788,6 +788,134 @@ namespace MyLittleRangeBook.Recipes
             });
 
         /// <summary>
+        ///     Attach a copy of a file to a recipe, such as a picture of a group or a QuickLOAD file.
+        /// </summary>
+        /// <param name="recipe">The ID of the recipe, or its name if you also give the cartridge.</param>
+        /// <param name="file">The path of the file, which can be up to 25 MB.</param>
+        /// <param name="cartridge">The ID, name, or alias of the cartridge.</param>
+        /// <param name="kind">group-image, quickload, grt, shotview, or other. Leave it out to use the file extension.</param>
+        /// <param name="revision">The revision it belongs to. Leave it out to use the current one.</param>
+        /// <param name="wholeRecipe">Attach it to the whole recipe instead of one revision.</param>
+        /// <param name="note">A note about the file.</param>
+        [Command("attachment-add")]
+        [UsedImplicitly]
+        public Task<int> AddAttachment(string recipe, string file, string? cartridge = null, string? kind = null,
+                                       int? revision = null, bool wholeRecipe = false, string? note = null,
+                                       CancellationToken cancellationToken = default) =>
+            ChangeAsync("attachment-add", recipe, cartridge,
+                        async found =>
+                        {
+                            Result<NewRecipeAttachment> attachment =
+                                await ReadAttachmentAsync(file, kind, cancellationToken).ConfigureAwait(false);
+                            Result target = Result.FailIf(wholeRecipe && revision is not null,
+                                                          "Give either --revision or --whole-recipe, not both.");
+                            Result options = Result.Merge(attachment.ToResult(), target);
+                            return options.IsFailed
+                                ? options
+                                : await _writer.AddAttachmentAsync(
+                                    found.Id, found.Version, attachment.Value with { Note = note },
+                                    wholeRecipe ? null : revision ?? found.CurrentRevision.Number,
+                                    cancellationToken).ConfigureAwait(false);
+                        },
+                        (found, _) => $"Attachment {found.NextAttachmentNumber} ({Path.GetFileName(file)}) added to " +
+                                      (wholeRecipe
+                                          ? string.Empty
+                                          : $"revision {revision ?? found.CurrentRevision.Number} of ") +
+                                      $"recipe '{found.Name}'.",
+                        cancellationToken);
+
+        /// <summary>
+        ///     List the attachments of a recipe and of every revision.
+        /// </summary>
+        /// <param name="recipe">The ID of the recipe, or its name if you also give the cartridge.</param>
+        /// <param name="cartridge">The ID, name, or alias of the cartridge.</param>
+        [Command("attachment-list")]
+        [UsedImplicitly]
+        public Task<int> ListAttachments(string recipe, string? cartridge = null,
+                                         CancellationToken cancellationToken = default) =>
+            RunAsync("attachment-list", async () =>
+            {
+                Result<RecipeWithCartridge> found =
+                    await _reader.FindAsync(recipe, cartridge, cancellationToken).ConfigureAwait(false);
+                if (found.IsFailed)
+                {
+                    return found.ToResult();
+                }
+
+                if (found.Value.Recipe.Attachments.Count == 0)
+                {
+                    CliDisplay.PrintInfo($"Recipe '{found.Value.Recipe.Name}' has no attachments to list.");
+                }
+                else
+                {
+                    RecipePrinter.PrintAttachments(CliDisplay.Console, found.Value.Recipe.FindAttachments());
+                }
+
+                return Result.Ok();
+            });
+
+        /// <summary>
+        ///     Save a copy of an attachment to disk. An existing file is never overwritten.
+        /// </summary>
+        /// <param name="recipe">The ID of the recipe, or its name if you also give the cartridge.</param>
+        /// <param name="number">The number of the attachment, as shown by attachment-list.</param>
+        /// <param name="output">The file or existing folder to save to. Leave it out to use the original name in the current folder.</param>
+        /// <param name="cartridge">The ID, name, or alias of the cartridge.</param>
+        [Command("attachment-save")]
+        [UsedImplicitly]
+        public Task<int> SaveAttachment(string recipe, int number, string? output = null, string? cartridge = null,
+                                        CancellationToken cancellationToken = default) =>
+            RunAsync("attachment-save", async () =>
+            {
+                Result<RecipeWithCartridge> found =
+                    await _reader.FindAsync(recipe, cartridge, cancellationToken).ConfigureAwait(false);
+                if (found.IsFailed)
+                {
+                    return found.ToResult();
+                }
+
+                Result<RecipeAttachmentFile> attachment =
+                    await _reader.FindAttachmentFileAsync(found.Value.Recipe, number, cancellationToken)
+                                 .ConfigureAwait(false);
+                if (attachment.IsFailed)
+                {
+                    return attachment.ToResult();
+                }
+
+                string fileName = attachment.Value.Attachment.FileName;
+                string path = Path.GetFullPath(output is null      ? fileName
+                                               : Directory.Exists(output) ? Path.Combine(output, fileName)
+                                               : output);
+                if (File.Exists(path))
+                {
+                    return Result.Fail($"{path} already exists. Choose another --output.");
+                }
+
+                await using (FileStream stream = new(path, FileMode.CreateNew, FileAccess.Write))
+                {
+                    await stream.WriteAsync(attachment.Value.Bytes, cancellationToken).ConfigureAwait(false);
+                }
+
+                CliDisplay.PrintSuccess($"Attachment {number} saved to {path}.");
+                return Result.Ok();
+            });
+
+        /// <summary>
+        ///     Remove an attachment from a recipe.
+        /// </summary>
+        /// <param name="recipe">The ID of the recipe, or its name if you also give the cartridge.</param>
+        /// <param name="number">The number of the attachment, as shown by attachment-list.</param>
+        /// <param name="cartridge">The ID, name, or alias of the cartridge.</param>
+        [Command("attachment-remove")]
+        [UsedImplicitly]
+        public Task<int> RemoveAttachment(string recipe, int number, string? cartridge = null,
+                                          CancellationToken cancellationToken = default) =>
+            ChangeAsync("attachment-remove", recipe, cartridge,
+                        found => _writer.RemoveAttachmentAsync(found.Id, found.Version, number, cancellationToken),
+                        (found, _) => $"Attachment {number} removed from recipe '{found.Name}'.",
+                        cancellationToken);
+
+        /// <summary>
         ///     Take a recipe out of use. It can't be changed until it is restored.
         /// </summary>
         /// <param name="recipe">The ID of the recipe, or its name if you also give the cartridge.</param>
@@ -814,6 +942,40 @@ namespace MyLittleRangeBook.Recipes
                         found => _writer.RestoreAsync(found.Id, found.Version, cancellationToken),
                         (found, _) => $"Recipe '{found.Name}' is restored.",
                         cancellationToken);
+
+        static async Task<Result<NewRecipeAttachment>> ReadAttachmentAsync(string            file,
+                                                                           string?           kind,
+                                                                           CancellationToken cancellationToken)
+        {
+            RecipeAttachmentKind? chosenKind = kind?.Trim().ToLowerInvariant() switch
+            {
+                null          => RecipeAttachmentKinds.Suggest(file),
+                "group-image" => RecipeAttachmentKind.GroupImage,
+                "quickload"   => RecipeAttachmentKind.QuickLoad,
+                "grt"         => RecipeAttachmentKind.GordonsReloadingTool,
+                "shotview"    => RecipeAttachmentKind.ShotView,
+                "other"       => RecipeAttachmentKind.Other,
+                _             => null
+            };
+            if (chosenKind is null)
+            {
+                return Result.Fail<NewRecipeAttachment>(
+                    $"'{kind}' is not a kind of attachment. Choose from: group-image, quickload, grt, shotview, other.");
+            }
+
+            FileInfo info = new(file);
+            if (!info.Exists)
+            {
+                return Result.Fail<NewRecipeAttachment>($"File '{file}' was not found.");
+            }
+
+            Result size = RecipeValidator.ValidateAttachmentSize(info.Length);
+            return size.IsFailed
+                ? size
+                : new NewRecipeAttachment(info.Name, chosenKind.Value,
+                                          await File.ReadAllBytesAsync(info.FullName, cancellationToken)
+                                                    .ConfigureAwait(false));
+        }
 
         Task<int> ChangeFirearmLinkAsync(
             string                                                                  verb,

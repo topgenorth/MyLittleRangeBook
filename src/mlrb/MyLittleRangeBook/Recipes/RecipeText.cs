@@ -16,6 +16,17 @@ namespace MyLittleRangeBook.Recipes
         string                Date,
         IReadOnlyList<string> Details);
 
+    /// <param name="Revision">The revision number, or "Whole recipe".</param>
+    /// <param name="Date">When it was added.</param>
+    public sealed record AttachmentText(
+        int    Number,
+        string Revision,
+        string Kind,
+        string FileName,
+        string Size,
+        string Date,
+        string Note);
+
     /// <summary>
     ///     Describes recipes in the same words everywhere they are shown.
     /// </summary>
@@ -77,6 +88,24 @@ namespace MyLittleRangeBook.Recipes
                                    Describe(velocity.Predicted).ToArray());
         }
 
+        public static AttachmentText Describe(RecipeAttachment attachment) =>
+            new(attachment.Number,
+                attachment.RevisionNumber?.ToString(CultureInfo.InvariantCulture) ?? "Whole recipe",
+                Describe(attachment.Kind),
+                attachment.FileName,
+                DescribeSize(attachment.ByteLength),
+                Date(attachment.AddedUtc),
+                attachment.Note ?? string.Empty);
+
+        public static string Describe(RecipeAttachmentKind kind) => kind switch
+        {
+            RecipeAttachmentKind.GroupImage           => "Group image",
+            RecipeAttachmentKind.QuickLoad            => "QuickLOAD file",
+            RecipeAttachmentKind.GordonsReloadingTool => "Gordon's Reloading Tool file",
+            RecipeAttachmentKind.ShotView             => "ShotView CSV",
+            _                                         => "Other"
+        };
+
         /// <summary>
         ///     The recipe that this one was created from, or null if it isn't a variant.
         /// </summary>
@@ -104,6 +133,13 @@ namespace MyLittleRangeBook.Recipes
         /// </summary>
         public static string Date(DateTimeOffset utc) =>
             utc.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+        static string DescribeSize(long byteLength) => byteLength switch
+        {
+            < 1024        => $"{byteLength} bytes",
+            < 1024 * 1024 => string.Create(CultureInfo.InvariantCulture, $"{byteLength / 1024m:0.#} KB"),
+            _             => string.Create(CultureInfo.InvariantCulture, $"{byteLength / 1024m / 1024m:0.#} MB")
+        };
 
         static string NameAndStatus(Recipe recipe) => recipe.IsArchived ? $"{recipe.Name} (archived)" : recipe.Name;
 

@@ -16,4 +16,6 @@ Changing the charge weight, case, or measurements adds a numbered revision to th
 ## Consequences
 
 - Velocities must refer to a recipe revision, not only to a recipe.
+- The contents of an attached file are stored apart from the events, so that reading a recipe doesn't read its files. They are saved in the same transaction as the event, which has their hash.
+- Removing an attachment only records an event. Its stored file is kept, so that every event still refers to a file that exists, and removed files keep taking up space.
 - Existing directly stored recipes are not migrated, because there are none to keep.
