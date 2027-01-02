@@ -78,7 +78,8 @@
         { "name": "6x45", "kind": "Common", "source": "UserProvided", "sourceRevision": "Unversioned input supplied 2026-12-28" },
         { "name": "6x45mm", "kind": "Common", "source": "UserProvided", "sourceRevision": "Unversioned input supplied 2026-12-28" },
         { "name": "6mm-223 Remington", "kind": "Common", "source": "UserProvided", "sourceRevision": "Unversioned input supplied 2026-12-28" },
-        { "name": "6mm/223", "kind": "Common", "source": "UserProvided", "sourceRevision": "Unversioned input supplied 2026-12-28" }
+        { "name": "6mm/223", "kind": "Common", "source": "UserProvided", "sourceRevision": "Unversioned input supplied 2026-12-28" },
+        { "name": "6 x 45 (6-223)", "kind": "Common", "source": "UserProvided", "sourceRevision": "Unversioned input supplied 2027-01-02" }
       ],
       "useTags": ["Rifle"]
     },
@@ -179,7 +180,9 @@
     {
       "id": "01a2aded-91a7-72d2-8b9e-345e74d3bb79",
       "sources": [{ "source": "UserProvided", "designation": ".308 Winchester", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
-      "aliases": [],
+      "aliases": [
+        { "name": ".308 Win", "kind": "Common", "source": "UserProvided", "sourceRevision": "Unversioned input supplied 2027-01-02" }
+      ],
       "useTags": ["Rifle"]
     },
     {
@@ -227,7 +230,11 @@
     {
       "id": "01a2aded-91a7-7c8b-8f74-ca08545f0a58",
       "sources": [{ "source": "UserProvided", "designation": "8×57mm Mauser", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
-      "aliases": [],
+      "aliases": [
+        { "name": "8mm Mauser", "kind": "Common", "source": "UserProvided", "sourceRevision": "Unversioned input supplied 2027-01-02" },
+        { "name": "8x57 IS", "kind": "Common", "source": "UserProvided", "sourceRevision": "Unversioned input supplied 2027-01-02" },
+        { "name": "8x57 JS", "kind": "Common", "source": "UserProvided", "sourceRevision": "Unversioned input supplied 2027-01-02" }
+      ],
       "useTags": ["Rifle"]
     },
     {

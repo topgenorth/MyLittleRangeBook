@@ -46,6 +46,22 @@ namespace MyLittleRangeBook.Tests.Cartridges
             Assert.NotNull(source.SourceUrl);
         }
 
+        [Theory]
+        [InlineData("8mm Mauser",     "8\u00D757mm Mauser")]
+        [InlineData("8x57 IS",        "8\u00D757mm Mauser")]
+        [InlineData("8x57 JS",        "8\u00D757mm Mauser")]
+        [InlineData(".308 Win",       ".308 Winchester")]
+        [InlineData("6 x 45 (6-223)", "6\u00D745mm")]
+        public async Task LoadAsync_includes_an_alias_for_only_one_cartridge(string alias, string displayName)
+        {
+            CartridgeReferenceCatalog catalog =
+                await CartridgeReferenceCatalogLoader.LoadAsync(TestContext.Current.CancellationToken);
+
+            CartridgeReferenceEntry entry = Assert.Single(
+                catalog.Entries, entry => entry.DisplayName == alias || entry.Aliases.Any(item => item.Name == alias));
+            Assert.Equal(displayName, entry.DisplayName);
+        }
+
         [Fact]
         public void DisplayName_prefers_saami_full_name_and_falls_back_to_cip_designation()
         {
