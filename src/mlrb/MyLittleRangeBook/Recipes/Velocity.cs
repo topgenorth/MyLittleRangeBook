@@ -1,3 +1,5 @@
+using MyLittleRangeBook.Models;
+
 namespace MyLittleRangeBook.Recipes
 {
     /// <summary>

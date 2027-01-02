@@ -1,3 +1,5 @@
+using MyLittleRangeBook.Models;
+
 namespace MyLittleRangeBook.Recipes
 {
     /// <summary>
@@ -65,7 +67,7 @@ namespace MyLittleRangeBook.Recipes
         /// <summary>
         ///     The same values with text trimmed, and blank optional text removed.
         /// </summary>
-        internal RecipeValues Normalize() => new(
+        public RecipeValues Normalize() => new(
             new RecipeComponents(
                 Components.Projectile with
                 {

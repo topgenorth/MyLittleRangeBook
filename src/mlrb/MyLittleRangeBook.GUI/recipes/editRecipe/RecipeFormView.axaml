@@ -1,0 +1,140 @@
+<UserControl x:Class="MyLittleRangeBook.GUI.RecipeFormView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:services="clr-namespace:SharedControls.Services;assembly=SharedControls"
+             xmlns:cartridges="clr-namespace:MyLittleRangeBook.Cartridges;assembly=MyLittleRangeBook"
+             xmlns:gui="clr-namespace:MyLittleRangeBook.GUI"
+             d:DesignHeight="700"
+             d:DesignWidth="720"
+             services:DialogManager.Register="{Binding}"
+             x:DataType="gui:RecipeFormViewModel"
+             mc:Ignorable="d">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.h2">
+            <Setter Property="Margin" Value="0,8,0,2" />
+        </Style>
+    </UserControl.Styles>
+
+    <DockPanel MaxWidth="700" LastChildFill="True">
+        <WrapPanel DockPanel.Dock="Bottom"
+                   Margin="0,10,0,0"
+                   HorizontalAlignment="Right"
+                   ItemSpacing="5">
+            <Button x:Name="CancelButton" Command="{Binding CancelCommand}" Content="Cancel" />
+            <Button x:Name="SaveButton" Command="{Binding SaveCommand}" Content="Save" />
+        </WrapPanel>
+
+        <!-- Beside the buttons, so that it can be seen wherever the form is scrolled to. -->
+        <StackPanel DockPanel.Dock="Bottom"
+                    Margin="0,10,0,0"
+                    Spacing="5"
+                    IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <ScrollViewer MaxHeight="120">
+                <TextBlock Foreground="{DynamicResource SystemControlErrorTextForegroundBrush}"
+                           Text="{Binding ErrorMessage}" />
+            </ScrollViewer>
+            <Button x:Name="ReloadButton"
+                    Command="{Binding ReloadCommand}"
+                    Content="Reload recipe"
+                    IsVisible="{Binding IsStale}" />
+        </StackPanel>
+
+        <ScrollViewer>
+            <StackPanel Margin="0,0,15,0" Spacing="4">
+                <TextBlock FontWeight="SemiBold"
+                           IsVisible="{Binding RecipeName, Converter={x:Static ObjectConverters.IsNotNull}}"
+                           Text="{Binding RecipeName}" />
+                <TextBlock IsVisible="{Binding Explanation, Converter={x:Static ObjectConverters.IsNotNull}}"
+                           Text="{Binding Explanation}" />
+
+                <ContentControl Content="{Binding Cartridge}"
+                                HorizontalContentAlignment="Stretch"
+                                IsVisible="{Binding Cartridge, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <ContentControl.DataTemplates>
+                        <DataTemplate DataType="gui:RecipeCartridgePicker">
+                            <StackPanel Width="330" HorizontalAlignment="Left">
+                                <TextBlock Classes="h2" Text="Cartridge" />
+                                <AutoCompleteBox x:Name="CartridgePicker"
+                                                 AutomationProperties.Name="Cartridge"
+                                                 FilterMode="Custom"
+                                                 ItemFilter="{x:Static gui:RecipeFormView.CartridgeFilter}"
+                                                 ItemsSource="{Binding Cartridges}"
+                                                 PlaceholderText="Type part of a name"
+                                                 SelectedItem="{Binding Selected}"
+                                                 Text="{Binding Text}"
+                                                 ValueMemberBinding="{Binding Name, DataType=cartridges:CartridgeCatalogItem}">
+                                    <AutoCompleteBox.ItemTemplate>
+                                        <DataTemplate x:DataType="cartridges:CartridgeCatalogItem">
+                                            <TextBlock Text="{Binding Name}" />
+                                        </DataTemplate>
+                                    </AutoCompleteBox.ItemTemplate>
+                                </AutoCompleteBox>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ContentControl.DataTemplates>
+                </ContentControl>
+
+                <ItemsControl ItemsSource="{Binding Groups}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel ItemSpacing="20" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.DataTemplates>
+                        <DataTemplate DataType="gui:RecipeTextInput">
+                            <Grid ColumnDefinitions="110,*" Margin="0,2">
+                                <TextBlock VerticalAlignment="Center" Text="{Binding Label}" />
+                                <AutoCompleteBox Grid.Column="1"
+                                                 AutomationProperties.Name="{Binding Name}"
+                                                 FilterMode="Contains"
+                                                 IsEnabled="{Binding IsEditable}"
+                                                 ItemsSource="{Binding Suggestions}"
+                                                 PlaceholderText="{Binding Placeholder}"
+                                                 Text="{Binding Text}" />
+                            </Grid>
+                        </DataTemplate>
+                        <DataTemplate DataType="gui:RecipeMeasurementInput">
+                            <Grid ColumnDefinitions="110,*,95"
+                                  ColumnSpacing="0"
+                                  Margin="0,2"
+                                  IsEnabled="{Binding IsEditable}">
+                                <TextBlock VerticalAlignment="Center" Text="{Binding Label}" />
+                                <TextBox Grid.Column="1"
+                                         Margin="0,0,5,0"
+                                         AutomationProperties.Name="{Binding Name}"
+                                         PlaceholderText="{Binding Placeholder}"
+                                         Text="{Binding Text}" />
+                                <ComboBox Grid.Column="2"
+                                          AutomationProperties.Name="{Binding Name, StringFormat='{}{0} unit'}"
+                                          ItemsSource="{Binding Units}"
+                                          SelectedItem="{Binding Unit}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.DataTemplates>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="gui:RecipeInputGroup">
+                            <StackPanel Width="330">
+                                <TextBlock Classes="h2" Text="{Binding Title}" />
+                                <ItemsControl ItemsSource="{Binding Inputs}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <StackPanel IsVisible="{Binding CommentLabel, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <TextBlock Classes="h2" Text="{Binding CommentLabel}" />
+                    <TextBox x:Name="CommentBox"
+                             MinWidth="330"
+                             MinHeight="60"
+                             MaxHeight="200"
+                             AcceptsReturn="True"
+                             AutomationProperties.Name="{Binding CommentLabel}"
+                             Text="{Binding Comment}"
+                             TextWrapping="Wrap" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

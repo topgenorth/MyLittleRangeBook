@@ -1,4 +1,5 @@
 using FluentResults;
+using MyLittleRangeBook.Models;
 
 namespace MyLittleRangeBook.Recipes
 {

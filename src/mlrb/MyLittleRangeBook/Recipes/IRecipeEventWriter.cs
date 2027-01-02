@@ -6,8 +6,8 @@ namespace MyLittleRangeBook.Recipes
     ///     Creates and changes recipes.
     /// </summary>
     /// <remarks>
-    ///     Every change takes the <see cref="Recipe.Version" /> that the caller read, and is refused if the recipe has
-    ///     changed since. A change that would alter nothing succeeds without recording anything.
+    ///     Every change takes the <see cref="Recipe.Version" /> that the caller read, and is refused with a
+    ///     <see cref="StaleRecipeError" /> if the recipe has changed since. A change that would alter nothing succeeds without recording anything.
     /// </remarks>
     public interface IRecipeEventWriter
     {
@@ -122,4 +122,10 @@ namespace MyLittleRangeBook.Recipes
     /// <param name="Changed">False if there was nothing to record.</param>
     /// <param name="RevisionNumber">The current revision after the change.</param>
     public sealed record RecipeChange(bool Changed, int RevisionNumber);
+
+    /// <summary>
+    ///     Nothing was saved, because the recipe is no longer the version that the caller read.
+    /// </summary>
+    public sealed class StaleRecipeError() : Error(
+        "The recipe was changed after you opened it, so nothing was saved. Open it again and repeat your change.");
 }
