@@ -195,9 +195,8 @@ namespace MyLittleRangeBook.GUI
         [RelayCommand]
         Task CreateVariantAsync(RecipeDetailsViewModel details) =>
             ShowFormAsync(new RecipeVariantViewModel(
-                              details.Item,
-                              details.SelectedRevision?.Number ?? details.Recipe.CurrentRevision.Number,
-                              CreateSuggestions(), _scopes, _dialogServiceFactory));
+                              details.Item, SelectedRevisionNumber(details), CreateSuggestions(), _scopes,
+                              _dialogServiceFactory));
 
         [RelayCommand]
         Task RenameAsync(RecipeDetailsViewModel details) =>
@@ -226,6 +225,109 @@ namespace MyLittleRangeBook.GUI
         [RelayCommand]
         Task RestoreAsync(RecipeDetailsViewModel details) =>
             ChangeAsync(writer => writer.RestoreAsync(details.Recipe.Id, details.Recipe.Version));
+
+        [RelayCommand]
+        async Task LinkFirearmAsync(RecipeDetailsViewModel details)
+        {
+            if (await FindFirearmChoicesAsync(details) is not { } choices)
+            {
+                return;
+            }
+
+            if (choices.All(choice => choice.Link is not null))
+            {
+                await _dialogService.ShowOverlayDialogAsync<DialogResult>(
+                    "Link firearm",
+                    (choices.Count == 0 ? "No firearm is" : "No other firearm is") +
+                    $" chambered in exactly {details.CartridgeName}. Add a firearm, or change the cartridge of one, on " +
+                    "the Firearms screen.",
+                    DialogCommands.Ok);
+                return;
+            }
+
+            await ShowFormAsync(new LinkFirearmViewModel(details.Item, choices, _scopes, _dialogServiceFactory));
+        }
+
+        [RelayCommand]
+        async Task UnlinkFirearmAsync(RecipeFirearmViewModel firearm)
+        {
+            if (Details?.Recipe is { } recipe)
+            {
+                await ChangeAsync(writer => writer.UnlinkFirearmAsync(recipe.Id, recipe.Version, firearm.Id));
+            }
+        }
+
+        [RelayCommand]
+        Task AddPredictedVelocityAsync(RecipeDetailsViewModel details) =>
+            ShowFormAsync(new AddPredictedVelocityViewModel(details.Item, SelectedRevisionNumber(details),
+                                                            CreateSuggestions(), _scopes, _dialogServiceFactory));
+
+        [RelayCommand]
+        async Task AddActualVelocityAsync(RecipeDetailsViewModel details)
+        {
+            int revisionNumber = SelectedRevisionNumber(details);
+            if (await FindFirearmChoicesAsync(details) is not { } choices)
+            {
+                return;
+            }
+
+            if (choices.Count == 0)
+            {
+                await _dialogService.ShowOverlayDialogAsync<DialogResult>(
+                    "Add actual velocity",
+                    $"An actual velocity needs the firearm it was shot with, and no firearm is chambered in exactly " +
+                    $"{details.CartridgeName}. Add a firearm, or change the cartridge of one, on the Firearms screen.",
+                    DialogCommands.Ok);
+                return;
+            }
+
+            await ShowFormAsync(new AddActualVelocityViewModel(details.Item, revisionNumber, choices, _scopes,
+                                                               _dialogServiceFactory));
+        }
+
+        [RelayCommand]
+        async Task RemoveVelocityAsync(VelocityText velocity)
+        {
+            if (Details?.Recipe is not { } recipe)
+            {
+                return;
+            }
+
+            DialogResult answer = await _dialogService.ShowOverlayDialogAsync<DialogResult>(
+                "Remove velocity",
+                $"Remove velocity {velocity.Number} ({velocity.Kind.ToLowerInvariant()}, {velocity.Velocity}, " +
+                $"{velocity.Date})? It can't be restored, only added again.",
+                DialogCommands.Cancel,
+                new DialogCommand { Caption = "Remove", IsDefault = true, DialogResult = DialogResult.Ok });
+            if (answer == DialogResult.Ok)
+            {
+                await ChangeAsync(writer => writer.RemoveVelocityAsync(recipe.Id, recipe.Version, velocity.Number));
+            }
+        }
+
+        static int SelectedRevisionNumber(RecipeDetailsViewModel details) =>
+            details.SelectedRevision?.Number ?? details.Recipe.CurrentRevision.Number;
+
+        /// <summary>
+        ///     Returns the firearms to choose from, or null after telling the user that they could not be loaded.
+        /// </summary>
+        async Task<IReadOnlyList<FirearmChoice>?> FindFirearmChoicesAsync(RecipeDetailsViewModel details)
+        {
+            Result<IReadOnlyList<FirearmChoice>> choices;
+            await using (AsyncServiceScope scope = _scopes.CreateAsyncScope())
+            {
+                choices = await scope.ServiceProvider.GetRequiredService<IRecipeReader>()
+                                     .FindFirearmChoicesAsync(details.Recipe);
+            }
+
+            if (choices.IsSuccess)
+            {
+                return choices.Value;
+            }
+
+            await ShowErrorAsync($"The firearms could not be loaded. {Describe(choices.Errors)}");
+            return null;
+        }
 
         async Task ShowFormAsync(RecipeFormViewModel form)
         {

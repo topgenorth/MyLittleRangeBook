@@ -27,6 +27,16 @@ namespace MyLittleRangeBook.Recipes
     public sealed record FirearmLink(Firearm Firearm, string CartridgeName, bool IsMismatched);
 
     /// <summary>
+    ///     A firearm that an actual velocity can be recorded with.
+    /// </summary>
+    /// <param name="Link">The firearm's link to the recipe, or null if it isn't linked.</param>
+    /// <param name="RangeSessions">The firearm's range sessions, newest first.</param>
+    public sealed record FirearmChoice(
+        Firearm                           Firearm,
+        FirearmLink?                      Link,
+        IReadOnlyList<SimpleRangeSession> RangeSessions);
+
+    /// <summary>
     ///     How the range session of a velocity compares with the velocity, which stays as it was recorded.
     /// </summary>
     public enum RangeSessionMatch
@@ -76,6 +86,13 @@ namespace MyLittleRangeBook.Recipes
         /// </summary>
         Task<Result<IReadOnlyList<FirearmLink>>> FindFirearmLinksAsync(Recipe            recipe,
                                                                        CancellationToken cancellationToken = default);
+
+        /// <summary>
+        ///     The firearms that an actual velocity can be recorded with, active or not: the linked ones, and then the
+        ///     others that are chambered in exactly the recipe's cartridge. Each part is sorted by name.
+        /// </summary>
+        Task<Result<IReadOnlyList<FirearmChoice>>> FindFirearmChoicesAsync(Recipe            recipe,
+                                                                           CancellationToken cancellationToken = default);
 
         /// <summary>
         ///     The velocities of a recipe, predicted and actual together, sorted by revision and then by number.
@@ -262,6 +279,52 @@ namespace MyLittleRangeBook.Recipes
             {
                 _logger.Error(exception, "Failed to find the firearms linked to recipe {RecipeId}.", recipe.Id);
                 return Result.Fail<IReadOnlyList<FirearmLink>>(exception.ToError());
+            }
+        }
+
+        public async Task<Result<IReadOnlyList<FirearmChoice>>> FindFirearmChoicesAsync(
+            Recipe            recipe,
+            CancellationToken cancellationToken = default)
+        {
+            Result<IReadOnlyList<FirearmLink>> links =
+                await FindFirearmLinksAsync(recipe, cancellationToken).ConfigureAwait(false);
+            if (links.IsFailed)
+            {
+                return links.ToResult();
+            }
+
+            try
+            {
+                // Fisher can't filter on an MlrbId other than the document's own ID, so this filters in memory.
+                IReadOnlyList<Firearm> firearms =
+                    await _session.Query<Firearm>().ToListAsync(cancellationToken).ConfigureAwait(false);
+                IReadOnlyList<SimpleRangeSession> rangeSessions =
+                    await _session.Query<SimpleRangeSession>()
+                                  .Where(rangeSession => rangeSession.IsActive)
+                                  .ToListAsync(cancellationToken)
+                                  .ConfigureAwait(false);
+
+                return links.Value.Select(link => CreateChoice(link.Firearm, link))
+                            .Concat(firearms.Where(firearm => !recipe.FirearmIds.Contains(firearm.Id) &&
+                                                              RecipeValidator.ValidateFirearm(firearm, recipe.CartridgeId)
+                                                                             .IsSuccess)
+                                            .OrderBy(firearm => firearm.Name, StringComparer.OrdinalIgnoreCase)
+                                            .Select(firearm => CreateChoice(firearm, null)))
+                            .ToArray();
+
+                FirearmChoice CreateChoice(Firearm firearm, FirearmLink? link) => new(
+                    firearm, link, rangeSessions.Where(rangeSession => rangeSession.IsFor(firearm))
+                                                .OrderByDescending(rangeSession => rangeSession.EventDate)
+                                                .ToArray());
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                _logger.Error(exception, "Failed to find the firearms for recipe {RecipeId}.", recipe.Id);
+                return Result.Fail<IReadOnlyList<FirearmChoice>>(exception.ToError());
             }
         }
 

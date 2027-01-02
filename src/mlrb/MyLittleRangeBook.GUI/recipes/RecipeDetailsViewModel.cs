@@ -22,7 +22,7 @@ namespace MyLittleRangeBook.GUI
             CartridgeName = item.CartridgeName;
             Parent        = RecipeText.DescribeParent(Recipe, related);
             Variants      = related.Variants.Select(RecipeText.DescribeVariant).ToArray();
-            Firearms      = firearmLinks.Select(RecipeText.Describe).ToArray();
+            Firearms      = firearmLinks.Select(link => new RecipeFirearmViewModel(link)).ToArray();
             Notes         = Recipe.Notes.Select(note => new RecipeNoteViewModel(note)).ToArray();
 
             ILookup<int, VelocityText> velocitiesByRevision =
@@ -46,6 +46,7 @@ namespace MyLittleRangeBook.GUI
         public string Name => Recipe.Name;
         public string Id => Recipe.Id.ToString();
         public bool IsArchived => Recipe.IsArchived;
+        public bool CanChange => !IsArchived;
         public string CartridgeName { get; }
 
         /// <summary>
@@ -54,7 +55,7 @@ namespace MyLittleRangeBook.GUI
         public string? Parent { get; }
 
         public IReadOnlyList<string> Variants { get; }
-        public IReadOnlyList<string> Firearms { get; }
+        public IReadOnlyList<RecipeFirearmViewModel> Firearms { get; }
         public IReadOnlyList<RecipeNoteViewModel> Notes { get; }
 
         /// <summary>
@@ -70,6 +71,13 @@ namespace MyLittleRangeBook.GUI
         ///     Whether the selected revision can be revised or corrected. Older revisions can't.
         /// </summary>
         public bool CanChangeValues => !IsArchived && SelectedRevision is { IsCurrent: true };
+    }
+
+    public sealed class RecipeFirearmViewModel(FirearmLink link)
+    {
+        public Guid Id => link.Firearm.Id;
+        public string Name => link.Firearm.Name;
+        public string Text { get; } = RecipeText.Describe(link);
     }
 
     public sealed class RecipeNoteViewModel(Note note)

@@ -1,4 +1,6 @@
 using System.Globalization;
+using MyLittleRangeBook.Firearms;
+using MyLittleRangeBook.RangeSessions;
 
 namespace MyLittleRangeBook.Recipes
 {
@@ -50,9 +52,18 @@ namespace MyLittleRangeBook.Recipes
         }
 
         public static string Describe(FirearmLink link) =>
-            link.Firearm.Name +
-            (link.Firearm.IsActive ? string.Empty : " (inactive)") +
+            NameAndStatus(link.Firearm) +
             (link.IsMismatched ? $" - MISMATCHED: now chambered in {link.CartridgeName}" : string.Empty);
+
+        public static string Describe(FirearmChoice choice) =>
+            choice.Link is null ? $"{NameAndStatus(choice.Firearm)} - not linked" : Describe(choice.Link);
+
+        public static string Describe(SimpleRangeSession rangeSession) =>
+            string.Join(", ", new[]
+            {
+                rangeSession.EventDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), rangeSession.RangeName,
+                $"{rangeSession.RoundsFired} rounds"
+            }.Where(text => !string.IsNullOrWhiteSpace(text)));
 
         public static VelocityText Describe(VelocityDetails details)
         {
@@ -95,6 +106,8 @@ namespace MyLittleRangeBook.Recipes
             utc.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
         static string NameAndStatus(Recipe recipe) => recipe.IsArchived ? $"{recipe.Name} (archived)" : recipe.Name;
+
+        public static string NameAndStatus(Firearm firearm) => firearm.IsActive ? firearm.Name : $"{firearm.Name} (inactive)";
 
         static IEnumerable<string> Describe(PredictedVelocity velocity)
         {

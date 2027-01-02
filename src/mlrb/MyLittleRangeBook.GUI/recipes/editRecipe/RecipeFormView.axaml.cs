@@ -21,8 +21,9 @@ namespace MyLittleRangeBook.GUI
         protected override void OnLoaded(RoutedEventArgs e)
         {
             base.OnLoaded(e);
-            this.GetVisualDescendants().OfType<TextBox>()
-                .FirstOrDefault(box => box is { IsEffectivelyEnabled: true, IsEffectivelyVisible: true })?.Focus();
+            this.GetVisualDescendants().OfType<Control>()
+                .FirstOrDefault(control => control is TextBox or ComboBox &&
+                                           control is { IsEffectivelyEnabled: true, IsEffectivelyVisible: true })?.Focus();
         }
     }
 }
