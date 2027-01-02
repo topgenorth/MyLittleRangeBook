@@ -1,13 +1,8 @@
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
-using Avalonia.Threading;
-using Avalonia.VisualTree;
-using CommunityToolkit.Mvvm.Input;
 using MyLittleRangeBook.Models;
 using MyLittleRangeBook.Recipes;
 using MyLittleRangeBook.Tests.Recipes;
-using SharedControls.Controls;
 using Shouldly;
 
 namespace MyLittleRangeBook.GUI.Tests
@@ -352,115 +347,6 @@ namespace MyLittleRangeBook.GUI.Tests
             Enter("powder type", "H335");
             Enter("primer make", "CCI");
             Enter("primer type", "400");
-        }
-
-        async Task OpenFormAsync(string button)
-        {
-            await ClickAsync(button);
-            await WaitAsync(() => Dialogs().Length == 1);
-        }
-
-        /// <summary>
-        ///     Saves the form, and waits until the screen shows the result.
-        /// </summary>
-        async Task SaveAsync()
-        {
-            RecipeFormViewModel form = Form();
-            await ClickAsync("Save");
-            form.ErrorMessage.ShouldBeNull();
-            await WaitAsync(() => !Dialogs().Any() && ViewModel.Details?.Recipe.Id == form.SavedRecipeId &&
-                                  ViewModel.DetailsTask.IsCompleted && Commands().All(command => !command.IsRunning));
-        }
-
-        IEnumerable<IAsyncRelayCommand> Commands() =>
-        [
-            ViewModel.CreateRecipeCommand, ViewModel.ReviseCommand, ViewModel.CorrectCommand,
-            ViewModel.CreateVariantCommand, ViewModel.RenameCommand, ViewModel.AddNoteCommand
-        ];
-
-        /// <summary>
-        ///     Clicks a button in the topmost dialog, or on the screen if there is no dialog.
-        /// </summary>
-        async Task ClickAsync(string name)
-        {
-            Button button = Button(name);
-            button.IsEffectivelyEnabled.ShouldBeTrue($"{name} is disabled");
-            button.Command!.Execute(button.CommandParameter);
-            if (name is "Save" or "Reload recipe")
-            {
-                IAsyncRelayCommand command = (IAsyncRelayCommand)button.Command;
-                await WaitAsync(() => !command.IsRunning);
-            }
-
-            Dispatcher.UIThread.RunJobs();
-        }
-
-        Button Button(string name)
-        {
-            Dispatcher.UIThread.RunJobs();
-            return Top().GetVisualDescendants().OfType<Button>()
-                        .Single(button => button.IsEffectivelyVisible &&
-                                          (button.Content as string == name || AutomationProperties.GetName(button) == name));
-        }
-
-        /// <summary>
-        ///     The buttons for the selected recipe that can be used.
-        /// </summary>
-        IEnumerable<string> Buttons() =>
-            Find<WrapPanel>("RecipeButtons").Children.OfType<Button>()
-                                            .Where(button => button is { IsVisible: true, IsEffectivelyEnabled: true })
-                                            .Select(button => (string)button.Content!);
-
-        RecipeFormViewModel Form() => (RecipeFormViewModel)Dialogs()[0].Content!;
-
-        OverlayDialog[] Dialogs()
-        {
-            Dispatcher.UIThread.RunJobs();
-            return Window.GetVisualDescendants().OfType<OverlayDialog>().ToArray();
-        }
-
-        Avalonia.Visual Top() => Dialogs().LastOrDefault() ?? (Avalonia.Visual)Window;
-
-        T Input<T>(string name) where T : Control
-        {
-            Dispatcher.UIThread.RunJobs();
-            return Top().GetVisualDescendants().OfType<T>()
-                        .Single(control => AutomationProperties.GetName(control) == name);
-        }
-
-        void Enter(string name, string text)
-        {
-            switch (Input<Control>(name))
-            {
-                case AutoCompleteBox box:
-                    box.Text = text;
-                    break;
-                case TextBox box:
-                    box.Text = text;
-                    break;
-            }
-
-            Dispatcher.UIThread.RunJobs();
-        }
-
-        void Choose(string name, string item) => Input<ComboBox>(name).SelectedItem = item;
-
-        IEnumerable<string> Suggestions(string name) => Input<AutoCompleteBox>(name).ItemsSource!.Cast<string>();
-
-        static async Task WaitAsync(Func<bool> condition)
-        {
-            for (int attempt = 0; attempt < 1000; attempt++)
-            {
-                Dispatcher.UIThread.RunJobs();
-                if (condition())
-                {
-                    return;
-                }
-
-                await Task.Delay(10, CancellationToken);
-            }
-
-            throw new TimeoutException("The screen did not reach the expected state.");
         }
     }
 }

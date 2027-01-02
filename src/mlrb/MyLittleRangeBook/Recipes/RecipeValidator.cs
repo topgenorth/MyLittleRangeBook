@@ -1,6 +1,7 @@
 using MyLittleRangeBook.Cartridges;
 using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.Models;
+using MyLittleRangeBook.RangeSessions;
 
 namespace MyLittleRangeBook.Recipes
 {
@@ -68,6 +69,24 @@ namespace MyLittleRangeBook.Recipes
 
             return Result.OkIf(firearm.CartridgeId == cartridgeId,
                                $"Firearm '{firearm.Name}' is not chambered in exactly the same cartridge as the recipe.");
+        }
+
+        /// <summary>
+        ///     Checks that a velocity has the firearm and date of its range session. A velocity without a date fits any.
+        /// </summary>
+        /// <param name="firearm">The firearm of the velocity.</param>
+        public static Result ValidateRangeSession(ActualVelocity velocity, SimpleRangeSession rangeSession, Firearm firearm)
+        {
+            if (!rangeSession.IsFor(firearm))
+            {
+                return Result.Fail($"Range session {rangeSession.Id} is for firearm '{rangeSession.FirearmName}', " +
+                                   $"not '{firearm.Name}'.");
+            }
+
+            DateOnly sessionDate = DateOnly.FromDateTime(rangeSession.EventDate);
+            return Result.FailIf(velocity.ShotDate is { } shotDate && shotDate != sessionDate,
+                                 $"The date {velocity.ShotDate:yyyy-MM-dd} is not the date of the range session, which " +
+                                 $"is {sessionDate:yyyy-MM-dd}.");
         }
 
         public static Result Validate(RecipeValues values)

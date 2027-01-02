@@ -470,18 +470,13 @@ namespace MyLittleRangeBook.Recipes
             // Range sessions refer to their firearm by name.
             Firearm? firearm =
                 await _session.LoadAsync<Firearm>(velocity.FirearmId, cancellationToken).ConfigureAwait(false);
-            if (firearm is null || !rangeSession.IsFor(firearm))
+            if (firearm is null)
             {
-                return Result.Fail<DateOnly>(
-                    $"Range session {rangeSessionId} is for firearm '{rangeSession.FirearmName}', " +
-                    $"not '{firearm?.Name ?? velocity.FirearmId.ToString()}'.");
+                return Result.Fail<DateOnly>($"Firearm {velocity.FirearmId} was not found.");
             }
 
-            DateOnly sessionDate = DateOnly.FromDateTime(rangeSession.EventDate);
-            return velocity.ShotDate is { } shotDate && shotDate != sessionDate
-                ? Result.Fail<DateOnly>($"The date {shotDate:yyyy-MM-dd} is not the date of the range session, which " +
-                                        $"is {sessionDate:yyyy-MM-dd}.")
-                : sessionDate;
+            Result validation = RecipeValidator.ValidateRangeSession(velocity, rangeSession, firearm);
+            return validation.IsFailed ? validation : DateOnly.FromDateTime(rangeSession.EventDate);
         }
 
         async Task<Result> ValidateNameIsFreeAsync(MlrbId            recipeId,

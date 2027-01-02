@@ -95,6 +95,33 @@
                                                  Text="{Binding Text}" />
                             </Grid>
                         </DataTemplate>
+                        <DataTemplate DataType="gui:RecipeChoiceInput">
+                            <Grid ColumnDefinitions="110,*" Margin="0,2">
+                                <TextBlock VerticalAlignment="Center" Text="{Binding Label}" />
+                                <ComboBox Grid.Column="1"
+                                          AutomationProperties.Name="{Binding Name}"
+                                          IsEnabled="{Binding IsEditable}"
+                                          ItemsSource="{Binding Choices}"
+                                          SelectedItem="{Binding Selected}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="gui:RecipeChoice">
+                                            <TextBlock Text="{Binding Text}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </Grid>
+                        </DataTemplate>
+                        <DataTemplate DataType="gui:RecipeDateInput">
+                            <Grid ColumnDefinitions="110,*" Margin="0,2">
+                                <TextBlock VerticalAlignment="Center" Text="{Binding Label}" />
+                                <CalendarDatePicker Grid.Column="1"
+                                                    AutomationProperties.Name="{Binding Name}"
+                                                    CustomDateFormatString="yyyy-MM-dd"
+                                                    IsEnabled="{Binding IsEditable}"
+                                                    SelectedDate="{Binding Date}"
+                                                    SelectedDateFormat="Custom" />
+                            </Grid>
+                        </DataTemplate>
                         <DataTemplate DataType="gui:RecipeMeasurementInput">
                             <Grid ColumnDefinitions="110,*,95"
                                   ColumnSpacing="0"

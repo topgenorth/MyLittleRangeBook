@@ -1,6 +1,7 @@
 using FluentResults;
 using MyLittleRangeBook.Firearms;
 using MyLittleRangeBook.Models;
+using MyLittleRangeBook.RangeSessions;
 using MyLittleRangeBook.Recipes;
 using Shouldly;
 
@@ -52,6 +53,23 @@ namespace MyLittleRangeBook.Tests.Recipes
             RecipeValidator.ValidateCartridge(RecipeTestDatabase.Retired).IsFailed.ShouldBeTrue();
             RecipeValidator.ValidateFirearm(firearm, cartridgeId).IsSuccess.ShouldBeTrue();
             RecipeValidator.ValidateFirearm(firearm, RecipeTestDatabase.TwoTwoThree.Id).IsFailed.ShouldBeTrue();
+        }
+
+        [Fact]
+        public void A_velocity_must_have_the_firearm_and_date_of_its_range_session()
+        {
+            Firearm            tikka        = new() { Name = "Tikka" };
+            SimpleRangeSession rangeSession = new() { FirearmName = " tikka ", EventDate = new DateTime(2026, 6, 1, 9, 30, 0) };
+            ActualVelocity     velocity     = new(new(2700m, VelocityUnit.FeetPerSecond), tikka.Id);
+
+            RecipeValidator.ValidateRangeSession(velocity, rangeSession, tikka).IsSuccess.ShouldBeTrue();
+            RecipeValidator.ValidateRangeSession(velocity with { ShotDate = new DateOnly(2026, 6, 1) }, rangeSession, tikka)
+                           .IsSuccess.ShouldBeTrue();
+            RecipeValidator.ValidateRangeSession(velocity with { ShotDate = new DateOnly(2026, 6, 2) }, rangeSession, tikka)
+                           .Errors.ShouldHaveSingleItem().Message
+                           .ShouldBe("The date 2026-06-02 is not the date of the range session, which is 2026-06-01.");
+            RecipeValidator.ValidateRangeSession(velocity, rangeSession, new Firearm { Name = "Savage" })
+                           .IsFailed.ShouldBeTrue();
         }
     }
 }

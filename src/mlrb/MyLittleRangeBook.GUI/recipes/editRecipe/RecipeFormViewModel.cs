@@ -96,6 +96,11 @@ namespace MyLittleRangeBook.GUI
         protected abstract void Fill();
 
         /// <summary>
+        ///     Loads again what the form needs besides the recipe.
+        /// </summary>
+        protected virtual Task<Result> ReloadAsync(IRecipeReader reader, Recipe recipe) => Task.FromResult(Result.Ok());
+
+        /// <summary>
         ///     Fills the form, and remembers what it started with.
         /// </summary>
         protected void Start()
@@ -147,11 +152,12 @@ namespace MyLittleRangeBook.GUI
         async Task ReloadAsync()
         {
             await using AsyncServiceScope scope = _scopes.CreateAsyncScope();
-            Result<RecipeWithCartridge> found =
-                await scope.ServiceProvider.GetRequiredService<IRecipeReader>().FindAsync(Recipe.Id.ToString());
-            if (found.IsFailed)
+            IRecipeReader               reader = scope.ServiceProvider.GetRequiredService<IRecipeReader>();
+            Result<RecipeWithCartridge> found  = await reader.FindAsync(Recipe.Id.ToString());
+            Result reloaded = found.IsFailed ? found.ToResult() : await ReloadAsync(reader, found.Value.Recipe);
+            if (reloaded.IsFailed)
             {
-                ErrorMessage = $"The recipe could not be reloaded. {Describe(found.Errors)}";
+                ErrorMessage = $"The recipe could not be reloaded. {Describe(reloaded.Errors)}";
                 return;
             }
 

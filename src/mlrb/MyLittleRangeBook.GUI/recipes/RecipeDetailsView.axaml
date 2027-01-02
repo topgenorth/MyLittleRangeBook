@@ -16,6 +16,16 @@
         <Style Selector="TextBlock.h2">
             <Setter Property="Margin" Value="0,15,0,5" />
         </Style>
+        <Style Selector="Button.small">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Padding" Value="6,1" />
+        </Style>
+        <Style Selector="WrapPanel.heading > Button">
+            <Setter Property="Margin" Value="0,10,0,0" />
+        </Style>
+        <Style Selector="WrapPanel > TextBlock, WrapPanel > Button">
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
     </UserControl.Styles>
 
     <ScrollViewer>
@@ -56,7 +66,19 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
-                <TextBlock Classes="h2" Text="Velocities" />
+                <WrapPanel Classes="heading" ItemSpacing="10">
+                    <TextBlock Classes="h2" Text="Velocities" />
+                    <Button Classes="small"
+                            Command="{Binding $parent[gui:RecipesView].((gui:RecipesViewModel)DataContext).AddPredictedVelocityCommand}"
+                            CommandParameter="{Binding $parent[gui:RecipeDetailsView].((gui:RecipeDetailsViewModel)DataContext)}"
+                            Content="Add predicted"
+                            IsVisible="{Binding $parent[gui:RecipeDetailsView].((gui:RecipeDetailsViewModel)DataContext).CanChange}" />
+                    <Button Classes="small"
+                            Command="{Binding $parent[gui:RecipesView].((gui:RecipesViewModel)DataContext).AddActualVelocityCommand}"
+                            CommandParameter="{Binding $parent[gui:RecipeDetailsView].((gui:RecipeDetailsViewModel)DataContext)}"
+                            Content="Add actual"
+                            IsVisible="{Binding $parent[gui:RecipeDetailsView].((gui:RecipeDetailsViewModel)DataContext).CanChange}" />
+                </WrapPanel>
                 <TextBlock IsVisible="{Binding !Velocities.Count}"
                            Text="This revision has no velocities." />
                 <ItemsControl ItemsSource="{Binding Velocities}">
@@ -68,6 +90,12 @@
                                     <TextBlock Text="{Binding Kind}" />
                                     <TextBlock FontWeight="SemiBold" Text="{Binding Velocity}" />
                                     <TextBlock Text="{Binding Date}" />
+                                    <Button Classes="small"
+                                            AutomationProperties.Name="{Binding Number, StringFormat='Remove velocity {0}'}"
+                                            Command="{Binding $parent[gui:RecipesView].((gui:RecipesViewModel)DataContext).RemoveVelocityCommand}"
+                                            CommandParameter="{Binding}"
+                                            Content="Remove"
+                                            IsVisible="{Binding $parent[gui:RecipeDetailsView].((gui:RecipeDetailsViewModel)DataContext).CanChange}" />
                                 </WrapPanel>
                                 <ItemsControl Margin="15,0,0,0" ItemsSource="{Binding Details}">
                                     <ItemsControl.ItemTemplate>
@@ -82,9 +110,31 @@
                 </ItemsControl>
             </StackPanel>
 
-            <StackPanel IsVisible="{Binding !!Firearms.Count}">
-                <TextBlock Classes="h2" Text="Firearms" />
-                <ItemsControl ItemsSource="{Binding Firearms}" />
+            <StackPanel>
+                <WrapPanel Classes="heading" ItemSpacing="10">
+                    <TextBlock Classes="h2" Text="Firearms" />
+                    <Button Classes="small"
+                            Command="{Binding $parent[gui:RecipesView].((gui:RecipesViewModel)DataContext).LinkFirearmCommand}"
+                            CommandParameter="{Binding}"
+                            Content="Link firearm"
+                            IsVisible="{Binding CanChange}" />
+                </WrapPanel>
+                <TextBlock IsVisible="{Binding !Firearms.Count}" Text="This recipe is not linked to a firearm." />
+                <ItemsControl ItemsSource="{Binding Firearms}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="gui:RecipeFirearmViewModel">
+                            <WrapPanel ItemSpacing="10">
+                                <TextBlock Text="{Binding Text}" />
+                                <Button Classes="small"
+                                        AutomationProperties.Name="{Binding Name, StringFormat='Unlink {0}'}"
+                                        Command="{Binding $parent[gui:RecipesView].((gui:RecipesViewModel)DataContext).UnlinkFirearmCommand}"
+                                        CommandParameter="{Binding}"
+                                        Content="Unlink"
+                                        IsVisible="{Binding $parent[gui:RecipeDetailsView].((gui:RecipeDetailsViewModel)DataContext).CanChange}" />
+                            </WrapPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </StackPanel>
 
             <StackPanel IsVisible="{Binding !!Variants.Count}">
