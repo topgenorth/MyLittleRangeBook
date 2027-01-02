@@ -59,7 +59,14 @@ namespace MyLittleRangeBook.Recipes
     ///     A velocity with what it refers to.
     /// </summary>
     /// <param name="FirearmName">The firearm of an actual velocity, or null for a predicted one.</param>
-    public sealed record VelocityDetails(RecipeVelocity Velocity, string? FirearmName, RangeSessionMatch RangeSession);
+    public sealed record VelocityDetails(RecipeVelocity Velocity, string? FirearmName, RangeSessionMatch RangeSession)
+    {
+        /// <summary>
+        ///     The name of the attachment that the velocity was read from, or null if it was typed or the attachment was
+        ///     removed.
+        /// </summary>
+        public string? AttachmentName { get; init; }
+    }
 
     public interface IRecipeReader
     {
@@ -381,9 +388,14 @@ namespace MyLittleRangeBook.Recipes
                                                           .OrderBy(velocity => velocity.RevisionNumber)
                                                           .ThenBy(velocity => velocity.Number))
                 {
+                    string? attachmentName =
+                        recipe.Attachments.FirstOrDefault(attachment => attachment.Number == velocity.AttachmentNumber)?.FileName;
                     if (velocity.Actual is not { } actual)
                     {
-                        velocities.Add(new VelocityDetails(velocity, null, RangeSessionMatch.None));
+                        velocities.Add(new VelocityDetails(velocity, null, RangeSessionMatch.None)
+                        {
+                            AttachmentName = attachmentName
+                        });
                         continue;
                     }
 
@@ -397,7 +409,10 @@ namespace MyLittleRangeBook.Recipes
 
                     velocities.Add(new VelocityDetails(velocity, firearm.Name,
                                                        await MatchRangeSessionAsync(actual, firearm, cancellationToken)
-                                                          .ConfigureAwait(false)));
+                                                          .ConfigureAwait(false))
+                    {
+                        AttachmentName = attachmentName
+                    });
                 }
 
                 return velocities;

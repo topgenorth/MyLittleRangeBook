@@ -82,10 +82,10 @@ namespace MyLittleRangeBook.Recipes
             return velocity.Actual is { } actual
                 ? new VelocityText(velocity.Number, velocity.RevisionNumber, "Actual", actual.Average.ToString(),
                                    actual.ShotDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty,
-                                   Describe(actual, details.FirearmName, details.RangeSession).ToArray())
+                                   [.. Describe(actual, details.FirearmName, details.RangeSession), .. DescribeAttachment(details)])
                 : new VelocityText(velocity.Number, velocity.RevisionNumber, "Predicted",
                                    velocity.Predicted!.Velocity.ToString(), Date(velocity.RecordedUtc),
-                                   Describe(velocity.Predicted).ToArray());
+                                   [.. Describe(velocity.Predicted), .. DescribeAttachment(details)]);
         }
 
         public static AttachmentText Describe(RecipeAttachment attachment) =>
@@ -145,6 +145,51 @@ namespace MyLittleRangeBook.Recipes
         static string NameAndStatus(Recipe recipe) => recipe.IsArchived ? $"{recipe.Name} (archived)" : recipe.Name;
 
         public static string NameAndStatus(Firearm firearm) => firearm.IsActive ? firearm.Name : $"{firearm.Name} (inactive)";
+
+        /// <summary>
+        ///     Every value that was read from a file, in the order that a recipe shows them.
+        /// </summary>
+        public static IReadOnlyList<RecipeValueText> Describe(LoadDataFile file)
+        {
+            MeasuredShots? measured = file.Measured;
+            return new (string Label, object? Value)[]
+                {
+                    ("Cartridge", file.Cartridge),
+                    ("Projectile", file.Projectile),
+                    ("Projectile weight", file.ProjectileWeight),
+                    ("Projectile length", file.ProjectileLength),
+                    ("Powder", file.Powder),
+                    ("Charge weight", file.ChargeWeight),
+                    ("Primer", file.Primer),
+                    ("COAL", file.Coal),
+                    ("Case make", file.CaseMake),
+                    ("Case capacity", file.CaseCapacity),
+                    ("Case length", file.CaseLength),
+                    ("Barrel length", file.BarrelLength),
+                    ("Predicted velocity", file.PredictedVelocity),
+                    ("Average velocity", measured?.Average),
+                    ("Standard deviation", InUnitOfAverage(measured?.StandardDeviation)),
+                    ("Extreme spread", InUnitOfAverage(measured?.ExtremeSpread)),
+                    ("Shots", measured?.ShotCount),
+                    ("Date", measured?.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
+                    ("Note", measured?.Note)
+                }
+               .Where(row => row.Value is not null)
+               .Select(row => new RecipeValueText(row.Label, Convert.ToString(row.Value, CultureInfo.InvariantCulture)!))
+               .ToArray();
+
+            object? InUnitOfAverage(decimal? value) =>
+                value is { } number && measured?.Average is { } average ? average with { Value = number } : value;
+        }
+
+        static IEnumerable<string> DescribeAttachment(VelocityDetails details)
+        {
+            if (details.Velocity.AttachmentNumber is { } number)
+            {
+                yield return $"Read from: attachment {number}" +
+                             (details.AttachmentName is { } name ? $" ({name})" : ", which was removed");
+            }
+        }
 
         static IEnumerable<string> Describe(PredictedVelocity velocity)
         {

@@ -57,6 +57,7 @@ namespace MyLittleRangeBook.Models
     public static class MeasurementUnits
     {
         const decimal MillimetersPerInch = 25.4m;
+        const decimal GramsPerGrain      = 0.06479891m;
 
         /// <summary>
         ///     The symbol that is shown for a unit.
@@ -84,6 +85,28 @@ namespace MyLittleRangeBook.Models
 
         public static decimal ToInches(this Measurement<LengthUnit> length) =>
             length.Unit == LengthUnit.Millimeter ? length.Value / MillimetersPerInch : length.Value;
+
+        /// <summary>
+        ///     Converts a length, weight, or case capacity. Only for comparing and for filling in a form, because a stored
+        ///     measurement keeps its unit.
+        /// </summary>
+        public static Measurement<TUnit> ConvertTo<TUnit>(this Measurement<TUnit> measurement, TUnit unit)
+            where TUnit : struct, Enum =>
+            EqualityComparer<TUnit>.Default.Equals(measurement.Unit, unit)
+                ? measurement
+                : new Measurement<TUnit>(measurement.Value * MetricFactor(measurement.Unit) / MetricFactor(unit), unit);
+
+        /// <summary>
+        ///     The size of a unit in millimeters, grams, or cubic centimeters.
+        /// </summary>
+        static decimal MetricFactor<TUnit>(TUnit unit) where TUnit : struct, Enum => unit switch
+        {
+            LengthUnit.Inch                => MillimetersPerInch,
+            WeightUnit.Grain               => GramsPerGrain,
+            CaseCapacityUnit.GrainsOfWater => GramsPerGrain, // A gram of water fills one cubic centimeter.
+            LengthUnit.Millimeter or WeightUnit.Gram or CaseCapacityUnit.CubicCentimeter => 1,
+            _ => throw new ArgumentOutOfRangeException(nameof(unit), unit, "This unit can't be converted.")
+        };
 
         static string[] Names<TUnit>(TUnit unit) where TUnit : struct, Enum => unit switch
         {

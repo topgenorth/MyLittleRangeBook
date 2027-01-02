@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using MyLittleRangeBook.Models;
 
 namespace MyLittleRangeBook.Recipes
@@ -11,6 +12,11 @@ namespace MyLittleRangeBook.Recipes
         string                    Source,
         Measurement<LengthUnit>   BarrelLength)
     {
+        /// <summary>
+        ///     The attachment that the velocity was read from, or null if it was typed. It may have been removed since.
+        /// </summary>
+        public int? AttachmentNumber { get; init; }
+
         public string? Note { get; init; }
 
         internal PredictedVelocity Normalize() => this with
@@ -58,6 +64,12 @@ namespace MyLittleRangeBook.Recipes
         public decimal? Humidity { get; init; }
 
         public Guid? RangeSessionId { get; init; }
+
+        /// <summary>
+        ///     The attachment that the velocity was read from, or null if it was typed. It may have been removed since.
+        /// </summary>
+        public int? AttachmentNumber { get; init; }
+
         public string? Note { get; init; }
 
         internal ActualVelocity Normalize() =>
@@ -74,5 +86,9 @@ namespace MyLittleRangeBook.Recipes
         int                RevisionNumber,
         DateTimeOffset     RecordedUtc,
         PredictedVelocity? Predicted,
-        ActualVelocity?    Actual);
+        ActualVelocity?    Actual)
+    {
+        [JsonIgnore]
+        public int? AttachmentNumber => Predicted?.AttachmentNumber ?? Actual?.AttachmentNumber;
+    }
 }

@@ -76,6 +76,10 @@ _Avoid_: Spread, ES
 A file kept with a recipe, such as a group image or a file from reloading software. It belongs to one revision, or to the whole recipe.
 _Avoid_: Document, asset, upload
 
+**Load data file**:
+A file from reloading software or a chronograph that the values of a recipe or velocity can be read from.
+_Avoid_: Import file, load file
+
 **Group image**:
 A picture of the shots fired at a target with one revision of a recipe.
 _Avoid_: Target photo, screenshot

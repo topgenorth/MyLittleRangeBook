@@ -224,7 +224,7 @@ namespace MyLittleRangeBook.FIT
             session.AverageSpeed     = Convert.ToInt32(msg.GetAvgSpeed() ?? 0f);
             session.MaxSpeed         = Convert.ToInt32(msg.GetMaxSpeed() ?? 0f);
             session.MinSpeed         = Convert.ToInt32(msg.GetMinSpeed() ?? 0f);
-            session.StandardDeviation = msg.GetStandardDeviation() ?? 0f;
+            session.StandardDeviation = Convert.ToDecimal(msg.GetStandardDeviation() ?? 0f);
             session.ExtremeSpread    = session.MaxSpeed - session.MinSpeed;
         }
 
