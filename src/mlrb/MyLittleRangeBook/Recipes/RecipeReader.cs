@@ -127,6 +127,11 @@ namespace MyLittleRangeBook.Recipes
         /// </summary>
         Task<Result<CartridgeCatalogItem>> FindCartridgeAsync(string?           cartridge,
                                                               CancellationToken cancellationToken = default);
+
+        /// <summary>
+        ///     Finds the cartridge that a load data file names, and its products as other recipes have recorded them.
+        /// </summary>
+        Task<Result<LoadDataMatch>> MatchAsync(LoadDataFile file, CancellationToken cancellationToken = default);
     }
 
     public sealed class RecipeReader : IRecipeReader
@@ -489,6 +494,29 @@ namespace MyLittleRangeBook.Recipes
         public Task<Result<CartridgeCatalogItem>> FindCartridgeAsync(string?           cartridge,
                                                                      CancellationToken cancellationToken = default) =>
             _cartridgeCatalogService.FindCartridgeAsync(cartridge, cancellationToken);
+
+        public async Task<Result<LoadDataMatch>> MatchAsync(LoadDataFile      file,
+                                                            CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                Result<IReadOnlyList<CartridgeCatalogItem>> catalog =
+                    await _cartridgeCatalogService.GetAllAsync(true, cancellationToken).ConfigureAwait(false);
+                return catalog.IsFailed
+                    ? catalog.ToResult()
+                    : LoadDataMatch.Create(file, catalog.Value,
+                                           await _session.Query<Recipe>().ToListAsync(cancellationToken).ConfigureAwait(false));
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                _logger.Error(exception, "Failed to match a load data file with the recipes.");
+                return Result.Fail<LoadDataMatch>(exception.ToError());
+            }
+        }
 
         async Task<Result<IReadOnlyList<RecipeWithCartridge>>> AddCartridgeNamesAsync(
             IEnumerable<Recipe> recipes,

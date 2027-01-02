@@ -45,6 +45,16 @@ namespace MyLittleRangeBook.Recipes
                               "the recipe.");
 
         /// <summary>
+        ///     Checks that there is a new revision to record a velocity for.
+        /// </summary>
+        /// <param name="values">The new values, normalized.</param>
+        /// <param name="velocity">The velocity to save with the revision, or null for none.</param>
+        public static Result ValidateRevisionVelocity(RecipeRevision current, RecipeValues values, PredictedVelocity? velocity) =>
+            Result.FailIf(velocity is not null && values.Details == current.Values.Details,
+                          $"The load is the same as revision {current.Number}, so there is no new revision for the " +
+                          $"velocity. Add the velocity to revision {current.Number} instead.");
+
+        /// <summary>
         ///     Checks that a variant uses a different component product than the revision it is created from.
         /// </summary>
         /// <param name="components">The products of the variant, normalized.</param>

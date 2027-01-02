@@ -453,6 +453,196 @@ namespace MyLittleRangeBook.Tests.CLI.Recipes
         }
 
         [Fact]
+        public async Task A_recipe_is_read_from_a_file_and_saved_with_it_only_on_request()
+        {
+            await PrepareForFilesAsync();
+
+            (await AddFromFileAsync("From file", SampleFiles.QuickLoadReport, primerMake: "CCI", primerType: "BR-4"))
+               .ShouldBe(ReturnCodes.SUCCESS);
+            _console.Output.ShouldContain("Projectile: Hornady V-MAX 22420 75 gr");
+            _console.Output.ShouldContain("Powder: IMR 8208 XBR");
+            _console.Output.ShouldContain("Predicted velocity: 2819 ft/s (QuickLOAD, 20 in barrel)");
+            _display.Received(1).PrintInfo("Nothing was saved. Check the values, and then add --yes to save the recipe.");
+            _display.DidNotReceive().PrintWarning(Arg.Any<string>());
+            (await ListAsync()).ShouldBeEmpty();
+
+            (await AddFromFileAsync("From file", SampleFiles.QuickLoadReport, primerMake: "CCI", primerType: "BR-4", yes: true))
+               .ShouldBe(ReturnCodes.SUCCESS);
+            Recipe recipe = (await ListAsync()).ShouldHaveSingleItem();
+            recipe.CartridgeId.ShouldBe(RecipeTestDatabase.SixByFortyFive.Id);
+            recipe.CurrentRevision.Values.Details.ShouldBe(new RecipeDetails(new(25.5m, WeightUnit.Grain))
+            {
+                Coal = new(2.26m, LengthUnit.Inch), ProjectileLength = new(0.935m, LengthUnit.Inch),
+                CaseCapacity = new(31.5m, CaseCapacityUnit.GrainsOfWater), CaseLength = new(1.759m, LengthUnit.Inch)
+            });
+            RecipeAttachment attachment = recipe.Attachments.ShouldHaveSingleItem();
+            (attachment.Number, attachment.RevisionNumber, attachment.Kind, attachment.FileName)
+               .ShouldBe((1, 1, RecipeAttachmentKind.QuickLoad, SampleFiles.QuickLoadReport));
+            RecipeVelocity velocity = recipe.Velocities.ShouldHaveSingleItem();
+            (velocity.RevisionNumber, velocity.AttachmentNumber).ShouldBe((1, 1));
+            velocity.Predicted!.Velocity.ShouldBe(new(2819m, VelocityUnit.FeetPerSecond));
+        }
+
+        [Fact]
+        public async Task Typed_options_replace_what_is_in_the_file()
+        {
+            await PrepareForFilesAsync();
+
+            (await RunAsync(commands => commands.Add(
+                "Lighter", "223 Remington", chargeWeight: 25m, primerMake: "CCI", primerType: "BR-4",
+                file: SampleFiles.Path(SampleFiles.QuickLoadReport), yes: true, cancellationToken: CancellationToken)))
+               .ShouldBe(ReturnCodes.SUCCESS);
+
+            Recipe recipe = (await ListAsync()).ShouldHaveSingleItem();
+            recipe.CartridgeId.ShouldBe(RecipeTestDatabase.TwoTwoThree.Id);
+            recipe.CurrentRevision.Values.Details.ChargeWeight.ShouldBe(new(25m, WeightUnit.Grain));
+            _display.Received(1).PrintWarning("The recipe won't have the same values as the file.");
+            _display.Received(1).PrintWarning("The predicted velocity was calculated for the values in the file. To leave it " +
+                                              "out, add --no-velocity.");
+            _display.DidNotReceive().PrintWarning(Arg.Is<string>(message => message.Contains("unsafe")));
+            _console.Output.ShouldContain("6 x 45 (6-223)");
+
+            await RunAsync(commands => commands.Add(
+                "Other powder", powderType: "4895", primerMake: "CCI", primerType: "BR-4",
+                file: SampleFiles.Path(SampleFiles.QuickLoadReport), cancellationToken: CancellationToken));
+            _display.Received(1).PrintWarning("The charge weight of 25.5 gr is for a different powder. It may be unsafe for " +
+                                              "this recipe.");
+        }
+
+        [Fact]
+        public async Task A_recipe_from_a_file_without_a_velocity_can_be_given_one()
+        {
+            await PrepareForFilesAsync();
+
+            (await AddFromFileAsync("None", SampleFiles.GrtLoad, primerMake: "CCI", primerType: "BR-4", yes: true))
+               .ShouldBe(ReturnCodes.SUCCESS);
+            _display.Received(1).PrintInfo("The file has no predicted velocity. To record one, add --predicted-velocity.");
+            (await AddFromFileAsync("Typed", SampleFiles.GrtLoad, primerMake: "CCI", primerType: "BR-4", yes: true,
+                                    predictedVelocity: 2700m)).ShouldBe(ReturnCodes.SUCCESS);
+            (await AddFromFileAsync("Left out", SampleFiles.QuickLoadReport, primerMake: "CCI", primerType: "BR-4", yes: true,
+                                    noVelocity: true)).ShouldBe(ReturnCodes.SUCCESS);
+
+            IReadOnlyList<Recipe> recipes = await ListAsync();
+            recipes.Single(recipe => recipe.Name == "None").Velocities.ShouldBeEmpty();
+            recipes.Single(recipe => recipe.Name == "Left out").Velocities.ShouldBeEmpty();
+            recipes.Single(recipe => recipe.Name == "Typed").Velocities.ShouldHaveSingleItem().Predicted.ShouldBe(
+                new PredictedVelocity(new(2700m, VelocityUnit.FeetPerSecond), "Gordon's Reloading Tool",
+                                      new(20m, LengthUnit.Inch)) { AttachmentNumber = 1 });
+        }
+
+        [Fact]
+        public async Task A_recipe_that_can_not_be_made_from_a_file_is_refused()
+        {
+            await PrepareForFilesAsync();
+
+            (await AddFromFileAsync("No primer", SampleFiles.QuickLoadReport, yes: true)).ShouldBe(ReturnCodes.RECIPE_FAILURE);
+            _display.Received(1).PrintFailure("A primer make is required.");
+            _display.Received(1).PrintFailure("A primer type is required.");
+            (await AddFromFileAsync("Shots", SampleFiles.ShotView, yes: true)).ShouldBe(ReturnCodes.RECIPE_FAILURE);
+            _display.Received(1).PrintFailure($"'{SampleFiles.ShotView}' has measured velocities, not a load. Attach it to a " +
+                                              "recipe, and then use velocity-add-actual.");
+            (await AddFromFileAsync("Unknown cartridge", "195grInterlock-OBT.grtload", primerMake: "CCI", primerType: "200",
+                                    yes: true)).ShouldBe(ReturnCodes.RECIPE_FAILURE);
+            _display.Received(1).PrintWarning("The file's cartridge, '8 x 57 IS (8 x 57 JS)', doesn't match exactly one " +
+                                              "cartridge in the catalog. Check it yourself.");
+            _display.Received(1).PrintFailure("A cartridge is required.");
+
+            (await ListAsync()).ShouldBeEmpty();
+        }
+
+        [Fact]
+        public async Task A_predicted_velocity_can_be_typed_with_a_recipe_or_revision()
+        {
+            (await RunAsync(commands => commands.Add(
+                "Typed", "6x45mm", "Hornady", "V-MAX", 75m, "IMR", "8208 XBR", 24.3m, "CCI", "BR-4", predictedVelocity: 2750m,
+                velocitySource: "QuickLOAD", barrelLength: 24m, cancellationToken: CancellationToken)))
+               .ShouldBe(ReturnCodes.SUCCESS);
+            Recipe recipe = (await ListAsync()).ShouldHaveSingleItem();
+            string id     = recipe.Id.ToString();
+            recipe.Velocities.ShouldHaveSingleItem().AttachmentNumber.ShouldBeNull();
+
+            (await RunAsync(commands => commands.Revise(id, chargeWeight: 24.6m, predictedVelocity: 2780m,
+                                                        cancellationToken: CancellationToken)))
+               .ShouldBe(ReturnCodes.RECIPE_FAILURE);
+            _display.Received(1).PrintFailure("--velocity-source is required for a predicted velocity.");
+            _display.Received(1).PrintFailure("--barrel-length is required for a predicted velocity.");
+            (await RunAsync(commands => commands.Revise(id, chargeWeight: 24.6m, barrelLength: 24m,
+                                                        cancellationToken: CancellationToken)))
+               .ShouldBe(ReturnCodes.RECIPE_FAILURE);
+            _display.Received(1).PrintFailure("--predicted-velocity is required if you give its source or barrel length.");
+            (await _database.LoadAsync(recipe.Id)).Revisions.Count.ShouldBe(1);
+
+            (await RunAsync(commands => commands.Revise(id, chargeWeight: 24.6m, predictedVelocity: 850m,
+                                                        predictedVelocityUnit: "m/s", velocitySource: "GRT", barrelLength: 24m,
+                                                        cancellationToken: CancellationToken)))
+               .ShouldBe(ReturnCodes.SUCCESS);
+            (await _database.LoadAsync(recipe.Id)).Velocities[1].RevisionNumber.ShouldBe(2);
+        }
+
+        [Fact]
+        public async Task A_revision_is_read_from_an_attachment_and_keeps_the_products()
+        {
+            Recipe recipe = await CreateWithAttachmentAsync(SampleFiles.QuickLoadInput, SampleFiles.QuickLoadReport,
+                                                            SampleFiles.ShotView);
+            string id = recipe.Id.ToString();
+
+            // This file has another projectile, so its charge weight is refused even with --yes.
+            (await RunAsync(commands => commands.Revise(id, attachment: 1, yes: true, cancellationToken: CancellationToken)))
+               .ShouldBe(ReturnCodes.RECIPE_FAILURE);
+            _console.Output.ShouldContain("Charge weight: 24.3 gr → 23.03 gr");
+            _display.Received(1).PrintFailure("The charge weight of 23.03 gr is for a different projectile, projectile weight, " +
+                                              "primer. It may be unsafe for this recipe. Give the --charge-weight yourself.");
+            (await _database.LoadAsync(recipe.Id)).Version.ShouldBe(recipe.Version);
+            _display.ClearReceivedCalls();
+
+            (await RunAsync(commands => commands.Revise(id, chargeWeight: 24.3m, attachment: 1,
+                                                        cancellationToken: CancellationToken)))
+               .ShouldBe(ReturnCodes.SUCCESS);
+            _console.Output.ShouldContain("Case make: none → Federal");
+            _console.Output.ShouldContain("Hornady V-MAX 75 gr");
+            _display.Received(1).PrintWarning(Arg.Is<string>(message => message.Contains("create a variant instead")));
+            _display.Received(1).PrintInfo("Nothing was saved. Check the values, and then add --yes to save the revision.");
+            (await _database.LoadAsync(recipe.Id)).Version.ShouldBe(recipe.Version);
+
+            (await RunAsync(commands => commands.Revise(id, attachment: 3, yes: true, cancellationToken: CancellationToken)))
+               .ShouldBe(ReturnCodes.RECIPE_FAILURE);
+
+            (await RunAsync(commands => commands.Revise(id, reason: "Faster", coal: 2.25m, clear: ["case-length"],
+                                                        attachment: 2, yes: true, cancellationToken: CancellationToken)))
+               .ShouldBe(ReturnCodes.SUCCESS);
+            _display.Received(1).PrintSuccess("Recipe '75gr V-MAX' is saved at revision 2.");
+            Recipe revised = await _database.LoadAsync(recipe.Id);
+            revised.CurrentRevision.Values.Components.ShouldBe(RecipeTestDatabase.Values.Components);
+            revised.CurrentRevision.Values.Details.ShouldBe(new RecipeDetails(new(25.5m, WeightUnit.Grain))
+            {
+                Coal = new(2.25m, LengthUnit.Inch), ProjectileLength = new(0.935m, LengthUnit.Inch),
+                CaseCapacity = new(31.5m, CaseCapacityUnit.GrainsOfWater)
+            });
+            RecipeVelocity velocity = revised.Velocities.ShouldHaveSingleItem();
+            (velocity.RevisionNumber, velocity.AttachmentNumber).ShouldBe((2, 2));
+        }
+
+        [Fact]
+        public async Task A_file_with_the_same_load_makes_no_revision()
+        {
+            Recipe recipe = await CreateWithAttachmentAsync(SampleFiles.QuickLoadReport);
+            string id     = recipe.Id.ToString();
+            await RunAsync(commands => commands.Revise(id, attachment: 1, noVelocity: true, yes: true,
+                                                       cancellationToken: CancellationToken));
+            int version = (await _database.LoadAsync(recipe.Id)).Version;
+            _display.ClearReceivedCalls();
+
+            (await RunAsync(commands => commands.Revise(id, attachment: 1, noVelocity: true,
+                                                        cancellationToken: CancellationToken))).ShouldBe(ReturnCodes.SUCCESS);
+            _display.Received(1).PrintSuccess("There was nothing to change, so nothing was saved.");
+            (await RunAsync(commands => commands.Revise(id, attachment: 1, yes: true, cancellationToken: CancellationToken)))
+               .ShouldBe(ReturnCodes.RECIPE_FAILURE);
+            _display.Received(1).PrintFailure("The load is the same as revision 2, so there is no new revision for the " +
+                                              "velocity. Add the velocity to revision 2 instead.");
+            (await _database.LoadAsync(recipe.Id)).Version.ShouldBe(version);
+        }
+
+        [Fact]
         public async Task An_attachment_can_be_added_listed_saved_and_removed()
         {
             await _database.CreateMediaAssetsTableAsync();
@@ -547,6 +737,25 @@ namespace MyLittleRangeBook.Tests.CLI.Recipes
                                                                              CancellationToken))).IsSuccess.ShouldBeTrue();
             return await _database.LoadAsync(recipe.Id);
         }
+
+        /// <summary>
+        ///     Gives the catalog a name that the sample files use, and creates the table for attached files.
+        /// </summary>
+        async Task PrepareForFilesAsync()
+        {
+            await _database.CreateMediaAssetsTableAsync();
+            _database.Cartridges[0] = RecipeTestDatabase.SixByFortyFive with { CommonName = "6x45" };
+        }
+
+        Task<int> AddFromFileAsync(string name, string fileName, string? primerMake = null, string? primerType = null,
+                                   bool yes = false, decimal? predictedVelocity = null, bool noVelocity = false) =>
+            RunAsync(commands => commands.Add(name, primerMake: primerMake, primerType: primerType,
+                                              predictedVelocity: predictedVelocity, noVelocity: noVelocity,
+                                              file: SampleFiles.Path(fileName), yes: yes, cancellationToken: CancellationToken));
+
+        async Task<IReadOnlyList<Recipe>> ListAsync() =>
+            (await _database.ReadAsync(reader => reader.ListAsync(true, CancellationToken))).Value
+           .Select(item => item.Recipe).ToArray();
 
         Task<int> AddPredictedAsync(string id) =>
             RunAsync(commands => commands.AddPredictedVelocity(id, 2750m, "GRT", 24m, cancellationToken: CancellationToken));

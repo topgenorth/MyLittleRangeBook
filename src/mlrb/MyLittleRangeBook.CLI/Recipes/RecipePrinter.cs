@@ -135,11 +135,41 @@ namespace MyLittleRangeBook.Recipes
             console.Write(table);
         }
 
+        /// <summary>
+        ///     Shows what will be saved for a new recipe or revision.
+        /// </summary>
+        /// <param name="previous">The values of the current revision, or null for a new recipe.</param>
+        public static void PrintNewValues(IAnsiConsole       console,
+                                          string             title,
+                                          string?            cartridgeName,
+                                          RecipeValues?      previous,
+                                          RecipeValues       values,
+                                          PredictedVelocity? velocity)
+        {
+            Table table = CreateTable(title);
+            if (cartridgeName is not null)
+            {
+                AddRow(table, $"Cartridge: {cartridgeName}");
+            }
+
+            foreach (string change in DescribeChanges(previous, values))
+            {
+                AddRow(table, change);
+            }
+
+            if (velocity is not null)
+            {
+                AddRow(table, $"Predicted velocity: {RecipeText.Summarize(velocity)}");
+            }
+
+            console.Write(table);
+        }
+
         public static void PrintDifferences(IAnsiConsole                    console,
-                                            int                             revisionNumber,
+                                            string                          recipeColumn,
                                             IEnumerable<LoadDataDifference> differences)
         {
-            Table table = CreateTable("Different", "File", $"Revision {revisionNumber}");
+            Table table = CreateTable("Different", "File", recipeColumn);
             foreach ((string label, string inFile, string inRecipe) in differences)
             {
                 AddRow(table, label, inFile, inRecipe);
@@ -172,7 +202,8 @@ namespace MyLittleRangeBook.Recipes
         {
             if (previous is null)
             {
-                return RecipeText.Describe(current).Where(row => row.Value.Length > 0).Select(row => $"{row.Label}: {row.Value}");
+                return RecipeText.Describe(current).Where(row => !string.IsNullOrWhiteSpace(row.Value))
+                                 .Select(row => $"{row.Label}: {row.Value}");
             }
 
             return RecipeText.Describe(previous)

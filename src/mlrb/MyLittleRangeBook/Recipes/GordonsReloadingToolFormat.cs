@@ -41,9 +41,11 @@ namespace MyLittleRangeBook.Recipes
             {
                 Cartridge        = Require("Cartridge", ReadText("caliber", "CaliberName")),
                 Projectile       = Require("Projectile", ReadProduct("projectile")),
+                ProjectileMake   = ReadMake("projectile"),
                 ProjectileWeight = Read("Projectile weight", "projectile", "mp", WeightUnit.Grain, 2),
                 ProjectileLength = Read("Projectile length", "projectile", "glen", LengthUnit.Inch, 3),
                 Powder           = Require("Powder", ReadProduct("propellant")),
+                PowderMake       = ReadMake("propellant"),
                 ChargeWeight     = Read("Charge weight", "propellant", "mc", WeightUnit.Grain, 2),
                 Coal             = Read("COAL", "caliber", "oal", LengthUnit.Inch, 3),
                 CaseCapacity     = Read("Case capacity", "caliber", "casevol", CaseCapacityUnit.GrainsOfWater, 2),
@@ -62,7 +64,9 @@ namespace MyLittleRangeBook.Recipes
 
             // The make and the name.
             string? ReadProduct(string section) =>
-                ReadText(section, "pname") is { } name ? $"{ReadText(section, "mname")} {name}".Trim() : null;
+                ReadText(section, "pname") is { } name ? $"{ReadMake(section)} {name}".Trim() : null;
+
+            string? ReadMake(string section) => ReadText(section, "mname");
 
             Measurement<TUnit>? Read<TUnit>(string label, string section, string name, TUnit unit, int digits)
                 where TUnit : struct, Enum

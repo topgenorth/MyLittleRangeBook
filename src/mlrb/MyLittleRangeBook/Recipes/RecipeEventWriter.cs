@@ -30,14 +30,49 @@ namespace MyLittleRangeBook.Recipes
                                                 MlrbId            cartridgeId,
                                                 RecipeValues      values,
                                                 string?           note              = null,
-                                                CancellationToken cancellationToken = default)
+                                                CancellationToken cancellationToken = default) =>
+            CreateAsync(name, cartridgeId, values, note, null, null, cancellationToken);
+
+        public Task<Result<MlrbId>> CreateAsync(string?              name,
+                                                MlrbId               cartridgeId,
+                                                RecipeValues         values,
+                                                string?              note,
+                                                PredictedVelocity?   velocity,
+                                                NewRecipeAttachment? file,
+                                                CancellationToken    cancellationToken = default)
         {
-            RecipeValues normalized = values.Normalize();
-            return StartAsync(name, note, RecipeValidator.ValidateNew(name, cartridgeId, normalized),
+            const int            number             = 1;
+            RecipeValues         normalized         = values.Normalize();
+            NewRecipeAttachment? normalizedFile     = file?.Normalize();
+            PredictedVelocity?   normalizedVelocity = velocity is null
+                ? null
+                : velocity.Normalize() with { AttachmentNumber = file is null ? null : number };
+            Result validation = Result.Merge(
+                RecipeValidator.ValidateNew(name, cartridgeId, normalized),
+                normalizedVelocity is null ? Result.Ok() : RecipeValidator.Validate(normalizedVelocity),
+                normalizedFile is null ? Result.Ok() : RecipeValidator.Validate(normalizedFile));
+            return StartAsync(name, note, validation,
                               _ => Task.FromResult(Result.Ok(cartridgeId)),
                               (trimmedName, _, commandId, occurredUtc) =>
-                                  new RecipeCreated(trimmedName, cartridgeId, normalized, commandId, commandId,
-                                                    occurredUtc),
+                              {
+                                  List<object> events =
+                                  [
+                                      new RecipeCreated(trimmedName, cartridgeId, normalized, commandId, commandId,
+                                                        occurredUtc)
+                                  ];
+                                  if (normalizedFile is not null)
+                                  {
+                                      events.Add(Attach(normalizedFile, number, 1, commandId, occurredUtc));
+                                  }
+
+                                  if (normalizedVelocity is not null)
+                                  {
+                                      events.Add(new RecipePredictedVelocityAdded(1, normalizedVelocity, commandId,
+                                                                                  commandId, occurredUtc));
+                                  }
+
+                                  return events;
+                              },
                               cancellationToken);
         }
 
@@ -55,8 +90,10 @@ namespace MyLittleRangeBook.Recipes
                               token => ValidateParentAsync(parentId, expectedParentVersion, parentRevisionNumber,
                                                            normalized.Components, token),
                               (trimmedName, cartridgeId, commandId, occurredUtc) =>
+                              [
                                   new RecipeVariantCreated(trimmedName, cartridgeId, parentId, parentRevisionNumber,
-                                                           normalized, commandId, commandId, occurredUtc),
+                                                           normalized, commandId, commandId, occurredUtc)
+                              ],
                               cancellationToken);
         }
 
@@ -64,23 +101,43 @@ namespace MyLittleRangeBook.Recipes
                                                       int               expectedVersion,
                                                       RecipeValues      values,
                                                       string?           reason            = null,
-                                                      CancellationToken cancellationToken = default)
+                                                      CancellationToken cancellationToken = default) =>
+            ReviseAsync(recipeId, expectedVersion, values, reason, null, cancellationToken);
+
+        public Task<Result<RecipeChange>> ReviseAsync(MlrbId             recipeId,
+                                                      int                expectedVersion,
+                                                      RecipeValues       values,
+                                                      string?            reason,
+                                                      PredictedVelocity? velocity,
+                                                      CancellationToken  cancellationToken = default)
         {
-            RecipeValues normalized = values.Normalize();
+            RecipeValues       normalized         = values.Normalize();
+            PredictedVelocity? normalizedVelocity = velocity?.Normalize();
             return ChangeAsync(recipeId, expectedVersion, (recipe, commandId, occurredUtc) =>
             {
-                RecipeValues current    = recipe.CurrentRevision.Values;
-                Result       validation = RecipeValidator.ValidateRevision(current, normalized);
+                RecipeValues current = recipe.CurrentRevision.Values;
+                Result validation = Result.Merge(
+                    RecipeValidator.ValidateRevision(current, normalized),
+                    RecipeValidator.ValidateRevisionVelocity(recipe.CurrentRevision, normalized, normalizedVelocity),
+                    normalizedVelocity is null ? Result.Ok() : RecipeValidator.Validate(normalizedVelocity),
+                    FindSource(recipe, normalizedVelocity?.AttachmentNumber));
                 if (validation.IsFailed)
                 {
                     return Fail(validation);
                 }
 
-                return normalized.Details == current.Details
-                    ? NothingToRecord()
-                    : Record(new RecipeRevised(normalized.Details,
-                                               string.IsNullOrWhiteSpace(reason) ? null : reason.Trim(),
-                                               commandId, commandId, occurredUtc));
+                if (normalized.Details == current.Details)
+                {
+                    return NothingToRecord();
+                }
+
+                RecipeRevised revised = new(normalized.Details, string.IsNullOrWhiteSpace(reason) ? null : reason.Trim(),
+                                            commandId, commandId, occurredUtc);
+                return Task.FromResult(normalizedVelocity is null
+                                           ? Recorded(revised)
+                                           : Recorded(revised, new RecipePredictedVelocityAdded(
+                                                          recipe.CurrentRevision.Number + 1, normalizedVelocity, commandId,
+                                                          commandId, occurredUtc)));
             }, cancellationToken);
         }
 
@@ -267,17 +324,26 @@ namespace MyLittleRangeBook.Recipes
                     return Fail(validation);
                 }
 
-                return Task.FromResult(Recorded(files.Select((file, index) =>
-                {
-                    QueuedImageAsset stored = SqliteImageAssetStore.Queue(_session, file.Bytes);
-                    string mediaType = RecipeAttachmentKinds.FindImageMediaType(file.Bytes) ??
-                                       FileExtensions.GetMimeType(Path.GetExtension(file.FileName));
-                    return (object)new RecipeAttachmentAdded(recipe.NextAttachmentNumber + index, revisionNumber,
-                                                             file.Kind, file.FileName, mediaType, stored.ByteLength,
-                                                             stored.ContentHash, stored.ImageId, file.Note, commandId,
-                                                             commandId, occurredUtc);
-                }).ToArray()));
+                return Task.FromResult(Recorded(files.Select(object (file, index) => Attach(
+                                                                 file, recipe.NextAttachmentNumber + index, revisionNumber,
+                                                                 commandId, occurredUtc)).ToArray()));
             }, cancellationToken);
+        }
+
+        /// <summary>
+        ///     Queues the contents of a file, and returns the event that attaches it. Both are saved with the session.
+        /// </summary>
+        RecipeAttachmentAdded Attach(NewRecipeAttachment file,
+                                     int                 number,
+                                     int?                revisionNumber,
+                                     Guid                commandId,
+                                     DateTimeOffset      occurredUtc)
+        {
+            QueuedImageAsset stored = SqliteImageAssetStore.Queue(_session, file.Bytes);
+            string mediaType = RecipeAttachmentKinds.FindImageMediaType(file.Bytes) ??
+                               FileExtensions.GetMimeType(Path.GetExtension(file.FileName));
+            return new RecipeAttachmentAdded(number, revisionNumber, file.Kind, file.FileName, mediaType, stored.ByteLength,
+                                             stored.ContentHash, stored.ImageId, file.Note, commandId, commandId, occurredUtc);
         }
 
         /// <summary>
@@ -336,15 +402,15 @@ namespace MyLittleRangeBook.Recipes
                         cancellationToken, true);
 
         /// <summary>
-        ///     Starts a recipe's stream with the event that <paramref name="createEvent" /> returns.
+        ///     Starts a recipe's stream with the events that <paramref name="createEvents" /> returns, and then the note.
         /// </summary>
         /// <param name="validation">The result of the rules that need nothing from the database.</param>
-        async Task<Result<MlrbId>> StartAsync(string?                                            name,
-                                              string?                                            note,
-                                              Result                                             validation,
-                                              Func<CancellationToken, Task<Result<MlrbId>>>      findCartridgeId,
-                                              Func<string, MlrbId, Guid, DateTimeOffset, object> createEvent,
-                                              CancellationToken                                  cancellationToken)
+        async Task<Result<MlrbId>> StartAsync(string?                                                  name,
+                                              string?                                                  note,
+                                              Result                                                   validation,
+                                              Func<CancellationToken, Task<Result<MlrbId>>>            findCartridgeId,
+                                              Func<string, MlrbId, Guid, DateTimeOffset, List<object>> createEvents,
+                                              CancellationToken                                        cancellationToken)
         {
             if (validation.IsFailed)
             {
@@ -377,7 +443,7 @@ namespace MyLittleRangeBook.Recipes
 
                 Guid           commandId   = Guid.CreateVersion7();
                 DateTimeOffset occurredUtc = DateTimeOffset.UtcNow;
-                List<object>   events      = [createEvent(trimmedName, cartridgeId.Value, commandId, occurredUtc)];
+                List<object>   events      = createEvents(trimmedName, cartridgeId.Value, commandId, occurredUtc);
                 if (!string.IsNullOrWhiteSpace(note))
                 {
                     events.Add(new RecipeNoteAdded(note.Trim(), commandId, commandId, occurredUtc));
