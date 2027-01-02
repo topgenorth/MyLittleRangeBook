@@ -84,6 +84,7 @@ when it is available.
 - Main persistence registration:
   `MyLittleRangeBook/Sqlite/SqliteHelperExtensions.cs`
 - Raw connection for upkeep: `MyLittleRangeBook/Sqlite/SqliteConnectionScope.cs`
+- Events should be stored in the `MyLittleRangeBook` namespace. They should be in a file that starts with `domainEvents-<DOMAIN>.cs`. This is kind of like `domainEvents-Firearms.cs` for example.
 
 ## Code rules
 
