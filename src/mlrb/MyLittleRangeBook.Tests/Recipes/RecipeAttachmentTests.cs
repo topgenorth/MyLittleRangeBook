@@ -82,6 +82,27 @@ namespace MyLittleRangeBook.Tests.Recipes
         }
 
         [Fact]
+        public async Task Several_files_are_attached_together_or_not_at_all()
+        {
+            Recipe recipe = await _database.CreateAsync();
+            await AddAsync(recipe.Id, File("a.lod", 1), 1);
+
+            (await AddAsync(recipe.Id, [File("ok.lod", 2), File("a2.lod", 1), File("empty.lod"), File("ok2.lod", 2)], 1))
+               .Errors.Select(error => error.Message).ShouldBe(
+                [
+                    "a2.lod: The same file is already attached to revision 1, as attachment 1 (a.lod).",
+                    "empty.lod: The file is empty.", "ok2.lod: This is the same file as ok.lod."
+                ]);
+            (await CountStoredFilesAsync()).ShouldBe(1);
+
+            (await AddAsync(recipe.Id, [File("b.lod", 2), File("c.lod", 3)], 1)).IsSuccess.ShouldBeTrue();
+            recipe = await _database.LoadAsync(recipe.Id);
+            recipe.Attachments.Select(attachment => (attachment.Number, attachment.FileName))
+                  .ShouldBe([(1, "a.lod"), (2, "b.lod"), (3, "c.lod")]);
+            (await FindFileAsync(recipe, 3)).Value.Bytes.ShouldBe([3]);
+        }
+
+        [Fact]
         public async Task A_refused_attachment_stores_nothing()
         {
             Recipe recipe = await _database.CreateAsync();
@@ -90,8 +111,8 @@ namespace MyLittleRangeBook.Tests.Recipes
             (await AddAsync(recipe.Id, file, 7)).Errors.ShouldHaveSingleItem().Message.ShouldContain("has no revision 7");
             (await AddAsync(recipe.Id, file with { Kind = RecipeAttachmentKind.GroupImage }, 1))
                .Errors.ShouldHaveSingleItem().Message.ShouldBe("A group image must be a PNG, JPEG, BMP, or GIF file.");
-            (await _database.WriteAsync(writer => writer.AddAttachmentAsync(
-                recipe.Id, recipe.Version - 1, file, 1, CancellationToken))).Errors.ShouldHaveSingleItem()
+            (await _database.WriteAsync(writer => writer.AddAttachmentsAsync(
+                recipe.Id, recipe.Version - 1, [file], 1, CancellationToken))).Errors.ShouldHaveSingleItem()
                                                                             .ShouldBeOfType<StaleRecipeError>();
 
             (await _database.LoadAsync(recipe.Id)).Version.ShouldBe(recipe.Version);
@@ -216,11 +237,14 @@ namespace MyLittleRangeBook.Tests.Recipes
             return await _database.LoadAsync(recipe.Id);
         }
 
-        async Task<Result<RecipeChange>> AddAsync(MlrbId id, NewRecipeAttachment attachment, int? revision)
+        Task<Result<RecipeChange>> AddAsync(MlrbId id, NewRecipeAttachment attachment, int? revision) =>
+            AddAsync(id, [attachment], revision);
+
+        async Task<Result<RecipeChange>> AddAsync(MlrbId id, NewRecipeAttachment[] attachments, int? revision)
         {
             int version = (await _database.LoadAsync(id)).Version;
-            return await _database.WriteAsync(writer => writer.AddAttachmentAsync(
-                id, version, attachment, revision, CancellationToken));
+            return await _database.WriteAsync(writer => writer.AddAttachmentsAsync(
+                id, version, attachments, revision, CancellationToken));
         }
 
         async Task<Result<RecipeChange>> RemoveAsync(MlrbId id, int number)

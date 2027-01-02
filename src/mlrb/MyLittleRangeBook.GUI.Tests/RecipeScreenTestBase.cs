@@ -12,6 +12,7 @@ using MyLittleRangeBook.Recipes;
 using MyLittleRangeBook.Tests.Recipes;
 using SharedControls.Controls;
 using SharedControls.Themes;
+using NSubstitute;
 using Shouldly;
 
 namespace MyLittleRangeBook.GUI.Tests
@@ -27,6 +28,11 @@ namespace MyLittleRangeBook.GUI.Tests
         private protected RecipeTestDatabase Database { get; } = new();
         protected RecipesViewModel ViewModel { get; private set; } = null!;
         protected Window Window { get; } = new() { Width = 1000, Height = 800 };
+
+        /// <summary>
+        ///     Stands in for the system's file dialogs, which a test can't use.
+        /// </summary>
+        protected IRecipeFileDialogs Files { get; } = Substitute.For<IRecipeFileDialogs>();
 
         protected static CancellationToken CancellationToken => TestContext.Current.CancellationToken;
 
@@ -55,7 +61,7 @@ namespace MyLittleRangeBook.GUI.Tests
 
         protected Task OpenAsync(IServiceScopeFactory? scopes = null)
         {
-            ViewModel = new RecipesViewModel(scopes ?? Database.Scopes, participant => new DialogService(participant));
+            ViewModel = new RecipesViewModel(scopes ?? Database.Scopes, participant => new DialogService(participant), Files);
             Window.Show();
             return ShowAsync();
         }
@@ -136,7 +142,8 @@ namespace MyLittleRangeBook.GUI.Tests
         [
             ViewModel.CreateRecipeCommand, ViewModel.ReviseCommand, ViewModel.CorrectCommand,
             ViewModel.CreateVariantCommand, ViewModel.RenameCommand, ViewModel.AddNoteCommand,
-            ViewModel.LinkFirearmCommand, ViewModel.AddPredictedVelocityCommand, ViewModel.AddActualVelocityCommand
+            ViewModel.LinkFirearmCommand, ViewModel.AddPredictedVelocityCommand, ViewModel.AddActualVelocityCommand,
+            ViewModel.AttachFilesCommand
         ];
 
         /// <summary>

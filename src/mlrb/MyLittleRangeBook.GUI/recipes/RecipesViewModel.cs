@@ -1,6 +1,10 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FluentResults;
@@ -29,6 +33,7 @@ namespace MyLittleRangeBook.GUI
 
         readonly IDialogService                           _dialogService;
         readonly Func<IDialogParticipant, IDialogService> _dialogServiceFactory;
+        readonly IRecipeFileDialogs                       _fileDialogs;
         readonly IServiceScopeFactory                     _scopes;
 
         RecipeRow[] _recipes = [];
@@ -36,9 +41,12 @@ namespace MyLittleRangeBook.GUI
         bool        _isLoaded;
         int         _detailsRequest;
 
+        /// <param name="fileDialogs">The dialogs for attached files, or null for the ones of the system.</param>
         public RecipesViewModel(IServiceScopeFactory                     scopes,
-                                Func<IDialogParticipant, IDialogService> dialogServiceFactory)
+                                Func<IDialogParticipant, IDialogService> dialogServiceFactory,
+                                IRecipeFileDialogs?                      fileDialogs = null)
         {
+            _fileDialogs          = fileDialogs ?? new RecipeFileDialogs(this);
             _scopes               = scopes;
             _dialogServiceFactory = dialogServiceFactory;
             _dialogService        = dialogServiceFactory(this);
@@ -305,6 +313,190 @@ namespace MyLittleRangeBook.GUI
             }
         }
 
+        [RelayCommand]
+        async Task AttachFilesAsync(RecipeDetailsViewModel details)
+        {
+            int                       revisionNumber = SelectedRevisionNumber(details);
+            List<NewRecipeAttachment> files          = [];
+            List<string>              refused        = [];
+            try
+            {
+                foreach (PickedFile picked in await _fileDialogs.PickAsync())
+                {
+                    Result<NewRecipeAttachment> file = await ReadAsync(picked);
+                    if (file.IsSuccess)
+                    {
+                        files.Add(file.Value);
+                    }
+                    else
+                    {
+                        refused.Add($"{picked.Name}: {Describe(file.Errors)}");
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                await ShowErrorAsync($"The files could not be opened. {exception.Message}");
+                return;
+            }
+
+            if (refused.Count > 0)
+            {
+                await ShowErrorAsync($"Not attached:{Environment.NewLine}{string.Join(Environment.NewLine, refused)}");
+            }
+
+            if (files.Count > 0)
+            {
+                await ShowFormAsync(new AttachFilesViewModel(details.Item, revisionNumber, files, _scopes,
+                                                             _dialogServiceFactory));
+            }
+        }
+
+        /// <summary>
+        ///     Reads a file, unless it can't be attached as any kind.
+        /// </summary>
+        static async Task<Result<NewRecipeAttachment>> ReadAsync(PickedFile picked)
+        {
+            if (picked.Length is { } length && RecipeValidator.ValidateAttachmentSize(length) is { IsFailed: true } size)
+            {
+                return size;
+            }
+
+            try
+            {
+                await using Stream source = await picked.OpenAsync();
+                using MemoryStream buffer = new();
+                await source.CopyToAsync(buffer);
+                NewRecipeAttachment file   = new(picked.Name, RecipeAttachmentKind.Other, buffer.ToArray());
+                Result              result = RecipeValidator.Validate(file);
+                return result.IsFailed ? result : file with { Kind = RecipeAttachmentKinds.Suggest(picked.Name) };
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return Result.Fail<NewRecipeAttachment>(exception.Message);
+            }
+        }
+
+        /// <summary>
+        ///     Shows an attached image in its own window.
+        /// </summary>
+        [RelayCommand]
+        async Task ViewAttachmentAsync(RecipeAttachmentViewModel attachment)
+        {
+            if (Details?.Recipe is not { } recipe)
+            {
+                return;
+            }
+
+            Result<RecipeAttachmentFile> file = await FindAttachmentFileAsync(recipe, attachment.Number);
+            if (file.IsFailed)
+            {
+                await ShowErrorAsync(Describe(file.Errors));
+                return;
+            }
+
+            if (Decode(file.Value.Bytes, stream => new Bitmap(stream)) is not { } bitmap)
+            {
+                await ShowErrorAsync($"'{attachment.FileName}' can't be shown. To see it in another program, save it.");
+                return;
+            }
+
+            using (bitmap)
+            {
+                if (DialogManager.GetTopLevelForContext(this) is Window owner)
+                {
+                    await new Window
+                    {
+                        Title                 = attachment.FileName,
+                        Width                 = 900,
+                        Height                = 700,
+                        WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                        Content               = new Image { Source = bitmap, Stretch = Stretch.Uniform }
+                    }.ShowDialog(owner);
+                }
+            }
+        }
+
+        [RelayCommand]
+        async Task SaveAttachmentAsync(RecipeAttachmentViewModel attachment)
+        {
+            if (Details?.Recipe is not { } recipe)
+            {
+                return;
+            }
+
+            Result<RecipeAttachmentFile> file = await FindAttachmentFileAsync(recipe, attachment.Number);
+            if (file.IsFailed)
+            {
+                await ShowErrorAsync(Describe(file.Errors));
+                return;
+            }
+
+            try
+            {
+                await _fileDialogs.SaveAsync(attachment.FileName, file.Value.Bytes);
+            }
+            catch (Exception exception)
+            {
+                await ShowErrorAsync($"'{attachment.FileName}' could not be saved. {exception.Message}");
+            }
+        }
+
+        [RelayCommand]
+        async Task RemoveAttachmentAsync(RecipeAttachmentViewModel attachment)
+        {
+            if (Details?.Recipe is not { } recipe)
+            {
+                return;
+            }
+
+            DialogResult answer = await _dialogService.ShowOverlayDialogAsync<DialogResult>(
+                "Remove attachment",
+                $"Remove '{attachment.FileName}' from " +
+                (attachment.IsForWholeRecipe ? "the whole recipe" : $"revision {attachment.Text.Revision}") +
+                "? You can't undo this. If you may need the file again, save it first.",
+                DialogCommands.Cancel,
+                new DialogCommand { Caption = "Remove", IsDefault = true, DialogResult = DialogResult.Ok });
+            if (answer == DialogResult.Ok)
+            {
+                await ChangeAsync(writer => writer.RemoveAttachmentAsync(recipe.Id, recipe.Version, attachment.Number));
+            }
+        }
+
+        async Task<Result<RecipeAttachmentFile>> FindAttachmentFileAsync(Recipe recipe, int number)
+        {
+            await using AsyncServiceScope scope = _scopes.CreateAsyncScope();
+            return await scope.ServiceProvider.GetRequiredService<IRecipeReader>().FindAttachmentFileAsync(recipe, number);
+        }
+
+        Task<Bitmap?> LoadThumbnailAsync(RecipeAttachment attachment)
+        {
+            Recipe? recipe = (SelectedRow as RecipeRow)?.Recipe;
+            return recipe is null
+                ? Task.FromResult<Bitmap?>(null)
+                : Task.Run(async () =>
+                {
+                    Result<RecipeAttachmentFile> file = await FindAttachmentFileAsync(recipe, attachment.Number);
+                    return file.IsSuccess ? Decode(file.Value.Bytes, stream => Bitmap.DecodeToWidth(stream, 240)) : null;
+                });
+        }
+
+        /// <summary>
+        ///     Returns null if the bytes are not an image that can be shown.
+        /// </summary>
+        static Bitmap? Decode(byte[] bytes, Func<Stream, Bitmap> decode)
+        {
+            try
+            {
+                using MemoryStream stream = new(bytes);
+                return decode(stream);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
         static int SelectedRevisionNumber(RecipeDetailsViewModel details) =>
             details.SelectedRevision?.Number ?? details.Recipe.CurrentRevision.Number;
 
@@ -463,7 +655,8 @@ namespace MyLittleRangeBook.GUI
                 : null;
             Details = loaded.IsFailed
                 ? null
-                : new RecipeDetailsViewModel(item, related.Value, firearmLinks.Value, velocities.Value, revisionNumber);
+                : new RecipeDetailsViewModel(item, related.Value, firearmLinks.Value, velocities.Value, LoadThumbnailAsync,
+                                             revisionNumber);
         }
 
         static string Describe(IEnumerable<IError> errors) => string.Join(" ", errors.Select(error => error.Message));
