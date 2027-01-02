@@ -72,6 +72,14 @@ _Avoid_: Real velocity, measured velocity
 The difference between the fastest and slowest shots behind an actual velocity.
 _Avoid_: Spread, ES
 
+**Attachment**:
+A file kept with a recipe, such as a group image or a file from reloading software. It belongs to one revision, or to the whole recipe.
+_Avoid_: Document, asset, upload
+
+**Group image**:
+A picture of the shots fired at a target with one revision of a recipe.
+_Avoid_: Target photo, screenshot
+
 **Charge weight**:
 The amount of powder in one round. Changing it produces a revision, not a variant.
 _Avoid_: Powder weight, load

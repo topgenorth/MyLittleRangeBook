@@ -60,6 +60,16 @@ namespace MyLittleRangeBook.Recipes
         /// </summary>
         public int LastVelocityNumber { get; set; }
 
+        /// <summary>
+        ///     The attached files of every revision and of the whole recipe, in the order they were added.
+        /// </summary>
+        public List<RecipeAttachment> Attachments { get; set; } = [];
+
+        /// <summary>
+        ///     The highest attachment number so far, including attachments that were removed.
+        /// </summary>
+        public int LastAttachmentNumber { get; set; }
+
         public List<Note> Notes { get; set; } = [];
         public DateTimeOffset Created { get; set; }
         public DateTimeOffset Modified { get; set; }
@@ -74,6 +84,12 @@ namespace MyLittleRangeBook.Recipes
         /// </summary>
         [JsonIgnore]
         public int NextVelocityNumber => LastVelocityNumber + 1;
+
+        /// <summary>
+        ///     The number that the next attachment will get.
+        /// </summary>
+        [JsonIgnore]
+        public int NextAttachmentNumber => LastAttachmentNumber + 1;
 
         public static string CreateNameKey(MlrbId cartridgeId, string name) =>
             $"{cartridgeId}/{name.Trim().ToLowerInvariant()}";
@@ -91,6 +107,22 @@ namespace MyLittleRangeBook.Recipes
                     $"Recipe '{Name}' has no revision {number}. Its current revision is {CurrentRevision.Number}.")
                 : revision;
         }
+
+        public Result<RecipeAttachment> FindAttachment(int number) =>
+            Attachments.FirstOrDefault(attachment => attachment.Number == number) is { } found
+                ? found
+                : Result.Fail<RecipeAttachment>($"Recipe '{Name}' has no attachment {number}.");
+
+        /// <summary>
+        ///     The attachments of the whole recipe, and then those of one revision, or of every revision in order.
+        /// </summary>
+        /// <param name="revisionNumber">The revision, or null for every revision.</param>
+        public IReadOnlyList<RecipeAttachment> FindAttachments(int? revisionNumber = null) =>
+            Attachments.Where(attachment => revisionNumber is null || attachment.RevisionNumber is null ||
+                                            attachment.RevisionNumber == revisionNumber)
+                       .OrderBy(attachment => attachment.RevisionNumber ?? 0)
+                       .ThenBy(attachment => attachment.Number)
+                       .ToArray();
 
         public void Apply(RecipeCreated e)
         {
@@ -171,6 +203,20 @@ namespace MyLittleRangeBook.Recipes
         public void Apply(RecipeVelocityRemoved e)
         {
             Velocities.RemoveAll(velocity => velocity.Number == e.VelocityNumber);
+            ApplyMetadata(e.CorrelationId, e.CausationId, e.OccurredUtc);
+        }
+
+        public void Apply(RecipeAttachmentAdded e)
+        {
+            Attachments.Add(new RecipeAttachment(e.AttachmentNumber, e.RevisionNumber, e.Kind, e.FileName, e.MediaType,
+                                                 e.ByteLength, e.ContentHash, e.MediaAssetId, e.Note, e.OccurredUtc));
+            LastAttachmentNumber = e.AttachmentNumber;
+            ApplyMetadata(e.CorrelationId, e.CausationId, e.OccurredUtc);
+        }
+
+        public void Apply(RecipeAttachmentRemoved e)
+        {
+            Attachments.RemoveAll(attachment => attachment.Number == e.AttachmentNumber);
             ApplyMetadata(e.CorrelationId, e.CausationId, e.OccurredUtc);
         }
 

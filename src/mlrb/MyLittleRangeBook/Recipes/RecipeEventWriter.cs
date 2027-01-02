@@ -4,6 +4,8 @@ using JasperFx;
 using JasperFx.Events;
 using MyLittleRangeBook.Cartridges;
 using MyLittleRangeBook.Firearms;
+using MyLittleRangeBook.ImageAssets;
+using MyLittleRangeBook.IO;
 using MyLittleRangeBook.Models;
 using MyLittleRangeBook.RangeSessions;
 
@@ -240,6 +242,54 @@ namespace MyLittleRangeBook.Recipes
                                 ? Record(new RecipeVelocityRemoved(velocityNumber, commandId, commandId, occurredUtc))
                                 : Fail($"Recipe '{recipe.Name}' has no velocity {velocityNumber}."),
                         cancellationToken);
+
+        public Task<Result<RecipeChange>> AddAttachmentAsync(MlrbId              recipeId,
+                                                             int                 expectedVersion,
+                                                             NewRecipeAttachment attachment,
+                                                             int?                revisionNumber,
+                                                             CancellationToken   cancellationToken = default)
+        {
+            NewRecipeAttachment file = attachment.Normalize();
+            return ChangeAsync(recipeId, expectedVersion, (recipe, commandId, occurredUtc) =>
+            {
+                Result validation = Result.Merge(
+                    revisionNumber is null ? Result.Ok() : recipe.FindRevision(revisionNumber).ToResult(),
+                    RecipeValidator.Validate(file));
+                if (validation.IsFailed)
+                {
+                    return Fail(validation);
+                }
+
+                string            contentHash = SqliteImageAssetStore.ComputeHash(file.Bytes);
+                RecipeAttachment? same = recipe.Attachments.FirstOrDefault(
+                    existing => existing.RevisionNumber == revisionNumber && existing.ContentHash == contentHash);
+                if (same is not null)
+                {
+                    return Fail("The same file is already attached to " +
+                                (revisionNumber is null ? "the whole recipe" : $"revision {revisionNumber}") +
+                                $", as attachment {same.Number} ({same.FileName}).");
+                }
+
+                QueuedImageAsset stored = SqliteImageAssetStore.Queue(_session, file.Bytes);
+                string mediaType = RecipeAttachmentKinds.FindImageMediaType(file.Bytes) ??
+                                   FileExtensions.GetMimeType(Path.GetExtension(file.FileName));
+                return Record(new RecipeAttachmentAdded(recipe.NextAttachmentNumber, revisionNumber, file.Kind,
+                                                        file.FileName, mediaType, stored.ByteLength, stored.ContentHash,
+                                                        stored.ImageId, file.Note, commandId, commandId, occurredUtc));
+            }, cancellationToken);
+        }
+
+        public Task<Result<RecipeChange>> RemoveAttachmentAsync(MlrbId            recipeId,
+                                                                int               expectedVersion,
+                                                                int               attachmentNumber,
+                                                                CancellationToken cancellationToken = default) =>
+            ChangeAsync(recipeId, expectedVersion, (recipe, commandId, occurredUtc) =>
+            {
+                Result<RecipeAttachment> attachment = recipe.FindAttachment(attachmentNumber);
+                return attachment.IsFailed
+                    ? Fail(attachment.ToResult())
+                    : Record(new RecipeAttachmentRemoved(attachmentNumber, commandId, commandId, occurredUtc));
+            }, cancellationToken);
 
         public Task<Result<RecipeChange>> ArchiveAsync(MlrbId            recipeId,
                                                        int               expectedVersion,

@@ -72,6 +72,12 @@ namespace MyLittleRangeBook.Recipes
                 PrintVelocities(console, velocities);
             }
 
+            IReadOnlyList<RecipeAttachment> attachments = recipe.FindAttachments(revision.Number);
+            if (attachments.Count > 0)
+            {
+                PrintAttachments(console, attachments);
+            }
+
             foreach (Note note in recipe.Notes)
             {
                 console.MarkupLineInterpolated($"[grey]{RecipeText.Date(note.CreatedUtc)}[/] {note.Content}");
@@ -95,6 +101,24 @@ namespace MyLittleRangeBook.Recipes
                        velocity.Velocity,
                        velocity.Date,
                        string.Join(Environment.NewLine, velocity.Details));
+            }
+
+            console.Write(table);
+        }
+
+        public static void PrintAttachments(IAnsiConsole console, IEnumerable<RecipeAttachment> attachments)
+        {
+            Table table = CreateTable("No.", "Revision", "Kind", "File", "Size", "Added", "Note");
+            foreach (AttachmentText attachment in attachments.Select(RecipeText.Describe))
+            {
+                AddRow(table,
+                       attachment.Number.ToString(CultureInfo.InvariantCulture),
+                       attachment.Revision,
+                       attachment.Kind,
+                       attachment.FileName,
+                       attachment.Size,
+                       attachment.Date,
+                       attachment.Note);
             }
 
             console.Write(table);

@@ -12,6 +12,11 @@ namespace MyLittleRangeBook.Recipes
     /// </summary>
     public static class RecipeValidator
     {
+        /// <summary>
+        ///     The size of the largest file that can be attached.
+        /// </summary>
+        public const int MaxAttachmentBytes = 25 * 1024 * 1024;
+
         public static Result ValidateName(string? name) =>
             Result.FailIf(string.IsNullOrWhiteSpace(name), "A recipe name is required.");
 
@@ -70,6 +75,26 @@ namespace MyLittleRangeBook.Recipes
             return Result.OkIf(firearm.CartridgeId == cartridgeId,
                                $"Firearm '{firearm.Name}' is not chambered in exactly the same cartridge as the recipe.");
         }
+
+        public static Result Validate(NewRecipeAttachment attachment)
+        {
+            bool isHeic = RecipeAttachmentKinds.IsHeic(attachment.FileName, attachment.Bytes);
+            return Result.Merge(
+                Result.FailIf(string.IsNullOrWhiteSpace(attachment.FileName), "A file name is required."),
+                ValidateAttachmentSize(attachment.Bytes.LongLength),
+                Result.FailIf(isHeic, "HEIC photos can't be attached yet. Convert the photo to JPEG first."),
+                Result.FailIf(!isHeic && attachment.Kind == RecipeAttachmentKind.GroupImage &&
+                              RecipeAttachmentKinds.FindImageMediaType(attachment.Bytes) is null,
+                              "A group image must be a PNG, JPEG, BMP, or GIF file."));
+        }
+
+        /// <summary>
+        ///     Checks the size of a file, so that a file that is too large doesn't have to be read.
+        /// </summary>
+        public static Result ValidateAttachmentSize(long byteLength) =>
+            Result.Merge(Result.FailIf(byteLength == 0, "The file is empty."),
+                         Result.FailIf(byteLength > MaxAttachmentBytes,
+                                       $"The file is larger than {MaxAttachmentBytes / 1024 / 1024} MB."));
 
         /// <summary>
         ///     Checks that a velocity has the firearm and date of its range session. A velocity without a date fits any.

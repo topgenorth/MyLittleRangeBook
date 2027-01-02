@@ -100,15 +100,8 @@ namespace MyLittleRangeBook.Tests.Recipes
         /// </summary>
         public async Task<Guid> CreateRangeSessionAsync(DateOnly date, string firearmName = "Tikka")
         {
-            await using (SqliteConnection connection = new(ConnectionString))
-            {
-                // A migration creates this table, and these tests don't run the migrations.
-                await connection.OpenAsync(TestContext.Current.CancellationToken);
-                await using SqliteCommand command = connection.CreateCommand();
-                command.CommandText =
-                    "CREATE TABLE IF NOT EXISTS firearm_round_counts (firearm_name TEXT PRIMARY KEY NOT NULL, round_count INTEGER DEFAULT 0 NOT NULL);";
-                await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
-            }
+            // A migration creates this table, and these tests don't run the migrations.
+            await ExecuteAsync("CREATE TABLE IF NOT EXISTS firearm_round_counts (firearm_name TEXT PRIMARY KEY NOT NULL, round_count INTEGER DEFAULT 0 NOT NULL);");
 
             Guid id = Guid.CreateVersion7();
             Result created = await WriteRangeSessionAsync(writer => writer.CreateAsync(
@@ -143,6 +136,21 @@ namespace MyLittleRangeBook.Tests.Recipes
                                                 new FirearmCreated(name, DateTimeOffset.UtcNow, Guid.CreateVersion7()));
             await session.SaveChangesAsync(TestContext.Current.CancellationToken);
             return firearmId;
+        }
+
+        /// <summary>
+        ///     Creates the table that holds attached files, as the migrations do.
+        /// </summary>
+        public Task CreateMediaAssetsTableAsync() => ExecuteAsync(
+            "CREATE TABLE media_assets (image_id TEXT NOT NULL PRIMARY KEY, image_data BLOB NOT NULL);");
+
+        public async Task ExecuteAsync(string sql)
+        {
+            await using SqliteConnection connection = new(ConnectionString);
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
+            await using SqliteCommand command = connection.CreateCommand();
+            command.CommandText = sql;
+            await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
         }
 
         public async Task<T> QueryAsync<T>(Func<Fisher.IQuerySession, Task<T>> action)
