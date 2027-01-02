@@ -812,8 +812,8 @@ namespace MyLittleRangeBook.Recipes
                             Result options = Result.Merge(attachment.ToResult(), target);
                             return options.IsFailed
                                 ? options
-                                : await _writer.AddAttachmentAsync(
-                                    found.Id, found.Version, attachment.Value with { Note = note },
+                                : await _writer.AddAttachmentsAsync(
+                                    found.Id, found.Version, [attachment.Value with { Note = note }],
                                     wholeRecipe ? null : revision ?? found.CurrentRevision.Number,
                                     cancellationToken).ConfigureAwait(false);
                         },

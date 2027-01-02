@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using MyLittleRangeBook.Models;
 using MyLittleRangeBook.Recipes;
@@ -11,12 +13,14 @@ namespace MyLittleRangeBook.GUI
     /// </summary>
     public partial class RecipeDetailsViewModel : ViewModelBase
     {
+        /// <param name="loadThumbnail">Returns null if the image can't be shown.</param>
         /// <param name="revisionNumber">The revision to select, or null for the current one.</param>
-        public RecipeDetailsViewModel(RecipeWithCartridge            item,
-                                      RelatedRecipes                 related,
-                                      IReadOnlyList<FirearmLink>     firearmLinks,
-                                      IReadOnlyList<VelocityDetails> velocities,
-                                      int?                           revisionNumber = null)
+        public RecipeDetailsViewModel(RecipeWithCartridge                  item,
+                                      RelatedRecipes                       related,
+                                      IReadOnlyList<FirearmLink>           firearmLinks,
+                                      IReadOnlyList<VelocityDetails>       velocities,
+                                      Func<RecipeAttachment, Task<Bitmap?>> loadThumbnail,
+                                      int?                                 revisionNumber = null)
         {
             Item          = item;
             CartridgeName = item.CartridgeName;
@@ -27,12 +31,18 @@ namespace MyLittleRangeBook.GUI
 
             ILookup<int, VelocityText> velocitiesByRevision =
                 velocities.Select(RecipeText.Describe).ToLookup(velocity => velocity.RevisionNumber);
+            // Every revision shows the attachments of the whole recipe, with the same thumbnails.
+            Dictionary<RecipeAttachment, RecipeAttachmentViewModel> attachments = Recipe.Attachments.ToDictionary(
+                attachment => attachment, attachment => new RecipeAttachmentViewModel(attachment, loadThumbnail));
             List<RecipeRevisionViewModel> revisions = [];
             RecipeRevision?               previous  = null;
             foreach (RecipeRevision revision in Recipe.Revisions)
             {
                 revisions.Add(new RecipeRevisionViewModel(revision, previous, revision == Recipe.CurrentRevision,
-                                                          velocitiesByRevision[revision.Number].ToArray()));
+                                                          velocitiesByRevision[revision.Number].ToArray(),
+                                                          Recipe.FindAttachments(revision.Number)
+                                                                .Select(attachment => attachments[attachment])
+                                                                .ToArray()));
                 previous = revision;
             }
 
@@ -80,6 +90,33 @@ namespace MyLittleRangeBook.GUI
         public string Text { get; } = RecipeText.Describe(link);
     }
 
+    public sealed class RecipeAttachmentViewModel(
+        RecipeAttachment                      attachment,
+        Func<RecipeAttachment, Task<Bitmap?>> loadThumbnail)
+    {
+        Task<Bitmap?>? _thumbnail;
+
+        public int Number => attachment.Number;
+        public string FileName => attachment.FileName;
+        public AttachmentText Text { get; } = RecipeText.Describe(attachment);
+        public bool IsForWholeRecipe => attachment.RevisionNumber is null;
+        public bool HasNote => attachment.Note is not null;
+        public bool IsImage => attachment.MediaType.StartsWith("image/", StringComparison.Ordinal);
+
+        /// <summary>
+        ///     A small version of the image, or null if it can't be shown. It is loaded when it is first asked for, so
+        ///     that only the attachments of the revision on the screen are read.
+        /// </summary>
+        public Task<Bitmap?> Thumbnail => _thumbnail ??= IsImage ? loadThumbnail(attachment) : Task.FromResult<Bitmap?>(null);
+
+        /// <summary>
+        ///     What to show instead of the thumbnail, or null if there is one.
+        /// </summary>
+        public Task<string?> ThumbnailMessage => DescribeThumbnailAsync();
+
+        async Task<string?> DescribeThumbnailAsync() => await Thumbnail is null ? "No preview" : null;
+    }
+
     public sealed class RecipeNoteViewModel(Note note)
     {
         public string Date { get; } = RecipeText.Date(note.CreatedUtc);
@@ -90,7 +127,8 @@ namespace MyLittleRangeBook.GUI
         RecipeRevision              revision,
         RecipeRevision?             previous,
         bool                        isCurrent,
-        IReadOnlyList<VelocityText> velocities)
+        IReadOnlyList<VelocityText> velocities,
+        IReadOnlyList<RecipeAttachmentViewModel> attachments)
     {
         public int Number => revision.Number;
         public bool IsCurrent => isCurrent;
@@ -104,6 +142,11 @@ namespace MyLittleRangeBook.GUI
         public IReadOnlyList<RecipeValueViewModel> Values { get; } = CompareValues(previous?.Values, revision.Values);
 
         public IReadOnlyList<VelocityText> Velocities => velocities;
+
+        /// <summary>
+        ///     The attachments of the whole recipe, and then those of this revision.
+        /// </summary>
+        public IReadOnlyList<RecipeAttachmentViewModel> Attachments => attachments;
 
         static RecipeValueViewModel[] CompareValues(RecipeValues? previous, RecipeValues current)
         {

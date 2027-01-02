@@ -243,40 +243,64 @@ namespace MyLittleRangeBook.Recipes
                                 : Fail($"Recipe '{recipe.Name}' has no velocity {velocityNumber}."),
                         cancellationToken);
 
-        public Task<Result<RecipeChange>> AddAttachmentAsync(MlrbId              recipeId,
-                                                             int                 expectedVersion,
-                                                             NewRecipeAttachment attachment,
-                                                             int?                revisionNumber,
-                                                             CancellationToken   cancellationToken = default)
+        public Task<Result<RecipeChange>> AddAttachmentsAsync(MlrbId                             recipeId,
+                                                              int                                expectedVersion,
+                                                              IReadOnlyList<NewRecipeAttachment> attachments,
+                                                              int?                               revisionNumber,
+                                                              CancellationToken                  cancellationToken = default)
         {
-            NewRecipeAttachment file = attachment.Normalize();
+            NewRecipeAttachment[] files = attachments.Select(attachment => attachment.Normalize()).ToArray();
             return ChangeAsync(recipeId, expectedVersion, (recipe, commandId, occurredUtc) =>
             {
-                Result validation = Result.Merge(
-                    revisionNumber is null ? Result.Ok() : recipe.FindRevision(revisionNumber).ToResult(),
-                    RecipeValidator.Validate(file));
+                if (revisionNumber is not null && recipe.FindRevision(revisionNumber) is { IsFailed: true } revision)
+                {
+                    return Fail(revision.ToResult());
+                }
+
+                string[] hashes = files.Select(file => SqliteImageAssetStore.ComputeHash(file.Bytes)).ToArray();
+                Result validation = Result.Merge(files.Select((file, index) => ValidateFile(
+                                                                  recipe, files, hashes, index, revisionNumber)).ToArray());
                 if (validation.IsFailed)
                 {
                     return Fail(validation);
                 }
 
-                string            contentHash = SqliteImageAssetStore.ComputeHash(file.Bytes);
-                RecipeAttachment? same = recipe.Attachments.FirstOrDefault(
-                    existing => existing.RevisionNumber == revisionNumber && existing.ContentHash == contentHash);
-                if (same is not null)
+                return Task.FromResult(Recorded(files.Select((file, index) =>
                 {
-                    return Fail("The same file is already attached to " +
-                                (revisionNumber is null ? "the whole recipe" : $"revision {revisionNumber}") +
-                                $", as attachment {same.Number} ({same.FileName}).");
-                }
-
-                QueuedImageAsset stored = SqliteImageAssetStore.Queue(_session, file.Bytes);
-                string mediaType = RecipeAttachmentKinds.FindImageMediaType(file.Bytes) ??
-                                   FileExtensions.GetMimeType(Path.GetExtension(file.FileName));
-                return Record(new RecipeAttachmentAdded(recipe.NextAttachmentNumber, revisionNumber, file.Kind,
-                                                        file.FileName, mediaType, stored.ByteLength, stored.ContentHash,
-                                                        stored.ImageId, file.Note, commandId, commandId, occurredUtc));
+                    QueuedImageAsset stored = SqliteImageAssetStore.Queue(_session, file.Bytes);
+                    string mediaType = RecipeAttachmentKinds.FindImageMediaType(file.Bytes) ??
+                                       FileExtensions.GetMimeType(Path.GetExtension(file.FileName));
+                    return (object)new RecipeAttachmentAdded(recipe.NextAttachmentNumber + index, revisionNumber,
+                                                             file.Kind, file.FileName, mediaType, stored.ByteLength,
+                                                             stored.ContentHash, stored.ImageId, file.Note, commandId,
+                                                             commandId, occurredUtc);
+                }).ToArray()));
             }, cancellationToken);
+        }
+
+        /// <summary>
+        ///     Checks one of the files to attach. The errors name the file if there are others.
+        /// </summary>
+        static Result ValidateFile(Recipe                recipe,
+                                   NewRecipeAttachment[] files,
+                                   string[]              hashes,
+                                   int                   index,
+                                   int?                  revisionNumber)
+        {
+            Result            rules = RecipeValidator.Validate(files[index]);
+            RecipeAttachment? same  = recipe.Attachments.FirstOrDefault(
+                existing => existing.RevisionNumber == revisionNumber && existing.ContentHash == hashes[index]);
+            int    first  = Array.IndexOf(hashes, hashes[index]);
+            Result unique = Result.Merge(
+                Result.FailIf(same is not null,
+                              "The same file is already attached to " +
+                              (revisionNumber is null ? "the whole recipe" : $"revision {revisionNumber}") +
+                              $", as attachment {same?.Number} ({same?.FileName})."),
+                Result.FailIf(rules.IsSuccess && first < index, $"This is the same file as {files[first].FileName}."));
+            Result validation = Result.Merge(rules, unique);
+            return validation.IsSuccess || files.Length == 1
+                ? validation
+                : Result.Fail(validation.Errors.Select(error => $"{files[index].FileName}: {error.Message}"));
         }
 
         public Task<Result<RecipeChange>> RemoveAttachmentAsync(MlrbId            recipeId,

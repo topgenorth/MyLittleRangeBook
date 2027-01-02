@@ -108,6 +108,65 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+
+                <WrapPanel Classes="heading" ItemSpacing="10">
+                    <TextBlock Classes="h2" Text="Attachments" />
+                    <Button Classes="small"
+                            Command="{Binding $parent[gui:RecipesView].((gui:RecipesViewModel)DataContext).AttachFilesCommand}"
+                            CommandParameter="{Binding $parent[gui:RecipeDetailsView].((gui:RecipeDetailsViewModel)DataContext)}"
+                            Content="Attach files"
+                            IsVisible="{Binding $parent[gui:RecipeDetailsView].((gui:RecipeDetailsViewModel)DataContext).CanChange}" />
+                </WrapPanel>
+                <TextBlock IsVisible="{Binding !Attachments.Count}"
+                           Text="This revision has no attachments." />
+                <ItemsControl ItemsSource="{Binding Attachments}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="gui:RecipeAttachmentViewModel">
+                            <DockPanel Margin="0,0,0,10">
+                                <Button DockPanel.Dock="Left"
+                                        Width="120"
+                                        Height="90"
+                                        Margin="0,0,10,0"
+                                        Padding="0"
+                                        VerticalAlignment="Top"
+                                        HorizontalContentAlignment="Center"
+                                        VerticalContentAlignment="Center"
+                                        AutomationProperties.Name="{Binding Number, StringFormat='View attachment {0}'}"
+                                        Command="{Binding $parent[gui:RecipesView].((gui:RecipesViewModel)DataContext).ViewAttachmentCommand}"
+                                        CommandParameter="{Binding}"
+                                        IsVisible="{Binding IsImage}"
+                                        ToolTip.Tip="View full size">
+                                    <Panel>
+                                        <TextBlock FontSize="12" Text="{Binding ThumbnailMessage^}" />
+                                        <Image Source="{Binding Thumbnail^}" Stretch="Uniform" />
+                                    </Panel>
+                                </Button>
+                                <StackPanel>
+                                    <WrapPanel ItemSpacing="10">
+                                        <TextBlock Text="{Binding Number, StringFormat='No. {0}'}" />
+                                        <TextBlock Text="{Binding Text.Kind}" />
+                                        <TextBlock IsVisible="{Binding IsForWholeRecipe}" Text="Whole recipe" />
+                                        <TextBlock Text="{Binding Text.Date}" />
+                                        <Button Classes="small"
+                                                AutomationProperties.Name="{Binding Number, StringFormat='Save attachment {0}'}"
+                                                Command="{Binding $parent[gui:RecipesView].((gui:RecipesViewModel)DataContext).SaveAttachmentCommand}"
+                                                CommandParameter="{Binding}"
+                                                Content="Save as" />
+                                        <Button Classes="small"
+                                                AutomationProperties.Name="{Binding Number, StringFormat='Remove attachment {0}'}"
+                                                Command="{Binding $parent[gui:RecipesView].((gui:RecipesViewModel)DataContext).RemoveAttachmentCommand}"
+                                                CommandParameter="{Binding}"
+                                                Content="Remove"
+                                                IsVisible="{Binding $parent[gui:RecipeDetailsView].((gui:RecipeDetailsViewModel)DataContext).CanChange}" />
+                                    </WrapPanel>
+                                    <TextBlock FontWeight="SemiBold" Text="{Binding FileName}" />
+                                    <TextBlock FontSize="12" Text="{Binding Text.Size}" />
+                                    <TextBlock FontSize="12" IsVisible="{Binding HasNote}" Text="{Binding Text.Note}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </StackPanel>
 
             <StackPanel>

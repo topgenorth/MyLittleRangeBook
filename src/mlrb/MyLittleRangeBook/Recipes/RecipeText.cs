@@ -136,6 +136,7 @@ namespace MyLittleRangeBook.Recipes
 
         static string DescribeSize(long byteLength) => byteLength switch
         {
+            1             => "1 byte",
             < 1024        => $"{byteLength} bytes",
             < 1024 * 1024 => string.Create(CultureInfo.InvariantCulture, $"{byteLength / 1024m:0.#} KB"),
             _             => string.Create(CultureInfo.InvariantCulture, $"{byteLength / 1024m / 1024m:0.#} MB")
