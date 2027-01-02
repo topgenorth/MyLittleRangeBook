@@ -186,7 +186,11 @@ namespace MyLittleRangeBook.Recipes
                         match.FindDifferences(usedCartridge.Value.Id, usedCartridge.Value.Name, values.Value);
                     WarnAboutDifferences(differences, "Recipe", "The recipe won't have the same values as the file.",
                                          predictedVelocity is null && velocity.Value is not null);
-                    WarnAboutChargeWeight(differences, chargeWeight is null ? match.File : null);
+                    if (chargeWeight is null && DescribeUnsafeChargeWeight(differences, match.File) is { } unsafeCharge)
+                    {
+                        CliDisplay.PrintWarning(unsafeCharge);
+                    }
+
                     WarnAboutMissingVelocity(velocity.Value, noVelocity);
                     Result rules = Result.Merge(
                         RecipeValidator.ValidateNew(name, usedCartridge.Value.Id, values.Value.Normalize()),
@@ -604,9 +608,17 @@ namespace MyLittleRangeBook.Recipes
                                            "The revision won't have the same values as the file. If the load uses another " +
                                            "projectile, powder, or primer, create a variant instead.",
                                            predictedVelocity is null && velocity.Value is not null);
-                                       WarnAboutChargeWeight(differences, chargeWeight is null ? file : null);
                                        WarnAboutMissingVelocity(velocity.Value, noVelocity);
+
+                                       // --yes can be given before the warnings were ever seen, so this has to be typed.
+                                       string? unsafeCharge =
+                                           chargeWeight is null &&
+                                           normalized.Details.ChargeWeight != revision.Values.Details.ChargeWeight
+                                               ? DescribeUnsafeChargeWeight(differences, read.Value.Match.File)
+                                               : null;
                                        Result rules = Result.Merge(
+                                           Result.FailIf(unsafeCharge is not null,
+                                                         $"{unsafeCharge} Give the --charge-weight yourself."),
                                            RecipeValidator.ValidateRevision(revision.Values, normalized),
                                            RecipeValidator.ValidateRevisionVelocity(revision, normalized, velocity.Value));
                                        if (rules.IsFailed)
@@ -1286,20 +1298,19 @@ namespace MyLittleRangeBook.Recipes
         }
 
         /// <summary>
-        ///     Warns that a charge weight was worked out for something else than the recipe, so it may be unsafe.
+        ///     Says that the charge weight of a file was worked out for another cartridge or product than the recipe's, or
+        ///     returns null if it wasn't.
         /// </summary>
-        /// <param name="file">The file that the charge weight was read from, or null if it was typed.</param>
-        void WarnAboutChargeWeight(IReadOnlyList<LoadDataDifference> differences, LoadDataFile? file)
+        static string? DescribeUnsafeChargeWeight(IReadOnlyList<LoadDataDifference> differences, LoadDataFile file)
         {
             string[] others = differences.Where(difference => difference.Label is "Cartridge" or "Projectile" or
                                                     "Projectile weight" or "Powder" or "Primer")
                                          .Select(difference => difference.Label.ToLowerInvariant())
                                          .ToArray();
-            if (file?.ChargeWeight is { } chargeWeight && others.Length > 0)
-            {
-                CliDisplay.PrintWarning($"The charge weight of {chargeWeight} is for a different {string.Join(", ", others)}. " +
-                                        "It may be unsafe for this recipe.");
-            }
+            return file.ChargeWeight is { } chargeWeight && others.Length > 0
+                ? $"The charge weight of {chargeWeight} is for a different {string.Join(", ", others)}. It may be unsafe for " +
+                  "this recipe."
+                : null;
         }
 
         void WarnAboutMissingVelocity(PredictedVelocity? velocity, bool noVelocity)

@@ -586,15 +586,21 @@ namespace MyLittleRangeBook.Tests.CLI.Recipes
                                                             SampleFiles.ShotView);
             string id = recipe.Id.ToString();
 
-            // This file has another projectile.
-            (await RunAsync(commands => commands.Revise(id, attachment: 1, cancellationToken: CancellationToken)))
-               .ShouldBe(ReturnCodes.SUCCESS);
+            // This file has another projectile, so its charge weight is refused even with --yes.
+            (await RunAsync(commands => commands.Revise(id, attachment: 1, yes: true, cancellationToken: CancellationToken)))
+               .ShouldBe(ReturnCodes.RECIPE_FAILURE);
             _console.Output.ShouldContain("Charge weight: 24.3 gr → 23.03 gr");
+            _display.Received(1).PrintFailure("The charge weight of 23.03 gr is for a different projectile, projectile weight, " +
+                                              "primer. It may be unsafe for this recipe. Give the --charge-weight yourself.");
+            (await _database.LoadAsync(recipe.Id)).Version.ShouldBe(recipe.Version);
+            _display.ClearReceivedCalls();
+
+            (await RunAsync(commands => commands.Revise(id, chargeWeight: 24.3m, attachment: 1,
+                                                        cancellationToken: CancellationToken)))
+               .ShouldBe(ReturnCodes.SUCCESS);
             _console.Output.ShouldContain("Case make: none → Federal");
             _console.Output.ShouldContain("Hornady V-MAX 75 gr");
             _display.Received(1).PrintWarning(Arg.Is<string>(message => message.Contains("create a variant instead")));
-            _display.Received(1).PrintWarning("The charge weight of 23.03 gr is for a different projectile, projectile weight, " +
-                                              "primer. It may be unsafe for this recipe.");
             _display.Received(1).PrintInfo("Nothing was saved. Check the values, and then add --yes to save the revision.");
             (await _database.LoadAsync(recipe.Id)).Version.ShouldBe(recipe.Version);
 
