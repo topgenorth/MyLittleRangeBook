@@ -79,7 +79,8 @@
         { "name": "6x45mm", "kind": "Common", "source": "UserProvided", "sourceRevision": "Unversioned input supplied 2026-12-28" },
         { "name": "6mm-223 Remington", "kind": "Common", "source": "UserProvided", "sourceRevision": "Unversioned input supplied 2026-12-28" },
         { "name": "6mm/223", "kind": "Common", "source": "UserProvided", "sourceRevision": "Unversioned input supplied 2026-12-28" },
-        { "name": "6 x 45 (6-223)", "kind": "Common", "source": "UserProvided", "sourceRevision": "Unversioned input supplied 2027-01-02" }
+        { "name": "6 x 45 (6-223)", "kind": "Common", "source": "UserProvided", "sourceRevision": "Unversioned input supplied 2027-01-02" },
+        { "name": "6 x 45mm (6mm-223)", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
       ],
       "useTags": ["Rifle"]
     },
@@ -110,7 +111,9 @@
     {
       "id": "01a2aded-91a7-7152-8c2f-a9d8d410e848",
       "sources": [{ "source": "UserProvided", "designation": "6.5 Grendel", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
-      "aliases": [],
+      "aliases": [
+        { "name": "6.5mm Grendel", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
       "useTags": ["Rifle"]
     },
     {
@@ -123,7 +126,8 @@
       "id": "01a2aded-91a7-721e-aa7f-2365848769ff",
       "sources": [{ "source": "UserProvided", "designation": "6.5×55mm Swedish", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
       "aliases": [
-        { "name": "6.5x55 SKAN", "kind": "Common", "source": "UserProvided", "sourceRevision": "Unversioned input supplied 2026-12-25" }
+        { "name": "6.5x55 SKAN", "kind": "Common", "source": "UserProvided", "sourceRevision": "Unversioned input supplied 2026-12-25" },
+        { "name": "6.5 x 55mm Swedish Mauser", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
       ],
       "useTags": ["Rifle"]
     },
@@ -136,7 +140,9 @@
     {
       "id": "01a2aded-91a7-7c66-819a-531e6404b822",
       "sources": [{ "source": "UserProvided", "designation": "6.8mm Remington SPC", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
-      "aliases": [],
+      "aliases": [
+        { "name": "6.8 mm Remington SPC", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
       "useTags": ["Rifle"]
     },
     {
@@ -149,7 +155,8 @@
       "id": "01a2aded-91a7-72fb-a549-3072c4b72b9b",
       "sources": [{ "source": "UserProvided", "designation": "7mm Mauser", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
       "aliases": [
-        { "name": "7×57mm", "kind": "Common", "source": "UserProvided", "sourceRevision": "Unversioned input supplied 2026-12-25" }
+        { "name": "7×57mm", "kind": "Common", "source": "UserProvided", "sourceRevision": "Unversioned input supplied 2026-12-25" },
+        { "name": "7 x 57mm Mauser", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
       ],
       "useTags": ["Rifle"]
     },
@@ -168,7 +175,9 @@
     {
       "id": "01a2aded-91a7-723a-aaf9-3036c49b1899",
       "sources": [{ "source": "UserProvided", "designation": "7.62×39mm", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
-      "aliases": [],
+      "aliases": [
+        { "name": "7.62 x 39mm Russian", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
       "useTags": ["Rifle"]
     },
     {
@@ -188,13 +197,17 @@
     {
       "id": "01a2aded-91a7-7936-a5ba-416c54394bbb",
       "sources": [{ "source": "UserProvided", "designation": "7.62×54mmR", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
-      "aliases": [],
+      "aliases": [
+        { "name": "7.62 x 54R", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
       "useTags": ["Rifle"]
     },
     {
       "id": "01a2aded-91a7-79af-a07c-60acc4ccda88",
       "sources": [{ "source": "UserProvided", "designation": ".30-06 Springfield", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
-      "aliases": [],
+      "aliases": [
+        { "name": ".30-06", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
       "useTags": ["Rifle"]
     },
     {
@@ -212,7 +225,9 @@
     {
       "id": "01a2aded-91a7-7d4c-b5e7-050204d94ad4",
       "sources": [{ "source": "UserProvided", "designation": ".300 WSM", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
-      "aliases": [],
+      "aliases": [
+        { "name": ".300 Winchester Short Magnum", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
       "useTags": ["Rifle"]
     },
     {
@@ -252,7 +267,9 @@
     {
       "id": "01a2aded-91a7-7331-bfbf-f46394849886",
       "sources": [{ "source": "UserProvided", "designation": ".375 H&H Magnum", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
-      "aliases": [],
+      "aliases": [
+        { "name": ".375 H & H Magnum", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
       "useTags": ["Rifle"]
     },
     {
@@ -276,7 +293,9 @@
     {
       "id": "01a2aded-91a7-7606-862d-1bcd646f292f",
       "sources": [{ "source": "UserProvided", "designation": ".50 BMG", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
-      "aliases": [],
+      "aliases": [
+        { "name": ".50 Browning Machine Gun", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
       "useTags": ["Rifle"]
     },
     {
@@ -346,13 +365,17 @@
     {
       "id": "01a2aded-91a7-75ab-94fd-929994799bf2",
       "sources": [{ "source": "UserProvided", "designation": ".44 Special", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
-      "aliases": [],
+      "aliases": [
+        { "name": ".44 S&W Special", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
       "useTags": ["Handgun"]
     },
     {
       "id": "01a2aded-91a7-7c4d-a051-d77b34a679c0",
       "sources": [{ "source": "UserProvided", "designation": ".44 Magnum", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
-      "aliases": [],
+      "aliases": [
+        { "name": ".44 Remington Magnum", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
       "useTags": ["Handgun", "Rifle"]
     },
     {
@@ -416,6 +439,1390 @@
       "sources": [{ "source": "UserProvided", "designation": ".410 Bore", "revision": "Unversioned input supplied 2026-12-25", "status": "Unverified" }],
       "aliases": [],
       "useTags": ["Shotgun"]
+    },
+    {
+      "id": "01a2d853-2d14-7c5a-911e-b669beba6d3f",
+      "sources": [{ "source": "UserProvided", "designation": ".17 Ackley Bee", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7385-8cd8-0fc471d35e57",
+      "sources": [{ "source": "UserProvided", "designation": ".17 Ackley Hornet", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7938-a9e1-04938874d9d6",
+      "sources": [{ "source": "UserProvided", "designation": ".17 Bumble Bee", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-7a06-9446-5fab3b2a4b03",
+      "sources": [{ "source": "UserProvided", "designation": ".17 Hornet", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-70f2-9839-0ca01714f49f",
+      "sources": [{ "source": "UserProvided", "designation": ".17 Mach IV", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-70d7-8760-18b8689c696f",
+      "sources": [{ "source": "UserProvided", "designation": ".17 Remington", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7066-acb5-ac4c7c802150",
+      "sources": [{ "source": "UserProvided", "designation": ".17 Remington Fireball", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7e02-a93e-e10b4999988a",
+      "sources": [{ "source": "UserProvided", "designation": ".17-222", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-71bb-83c1-e0e4a5e15575",
+      "sources": [{ "source": "UserProvided", "designation": ".17-223", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7631-a490-ec9e6fbf793e",
+      "sources": [{ "source": "UserProvided", "designation": ".20 BR", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-70d9-b89f-e2b118ce112d",
+      "sources": [{ "source": "UserProvided", "designation": ".20 PPC", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-75ac-9788-bed0f75bd041",
+      "sources": [{ "source": "UserProvided", "designation": ".20 Tactical", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-71fd-a566-3630477cb3dd",
+      "sources": [{ "source": "UserProvided", "designation": ".20 Vartarg", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7c3d-8a62-20edd853866f",
+      "sources": [{ "source": "UserProvided", "designation": ".20 Vartarg Turbo", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-77f3-a829-d22071a5b42b",
+      "sources": [{ "source": "UserProvided", "designation": ".204 Ruger", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-766d-ad30-0ebe7ed356f6",
+      "sources": [{ "source": "UserProvided", "designation": ".218 Bee", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7e05-adad-fd9985047009",
+      "sources": [{ "source": "UserProvided", "designation": ".219 Wasp", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-75a3-8e50-e301122f4b21",
+      "sources": [{ "source": "UserProvided", "designation": ".219 Zipper", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7ff2-a37a-263638e98620",
+      "sources": [{ "source": "UserProvided", "designation": ".22 ARC", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7d86-ba8b-2cd9d2885285",
+      "sources": [{ "source": "UserProvided", "designation": ".22 BR Remington", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun", "Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-70bd-8738-168d1d82c52c",
+      "sources": [{ "source": "UserProvided", "designation": ".22 Cheetah Mark II", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-75be-90b1-852c93162cb5",
+      "sources": [{ "source": "UserProvided", "designation": ".22 Creedmoor", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-72d5-941a-4ae1def4123e",
+      "sources": [{ "source": "UserProvided", "designation": ".22 GT", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7fc5-afe2-786598ea66e3",
+      "sources": [{ "source": "UserProvided", "designation": ".22 Hornet", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun", "Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-71dc-8850-27aa2b2f253f",
+      "sources": [{ "source": "UserProvided", "designation": ".22 K Hornet", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun", "Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7a9c-94b5-1474d83bd9b0",
+      "sources": [{ "source": "UserProvided", "designation": ".22 Nosler", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-79c5-b8dd-290a831a3724",
+      "sources": [{ "source": "UserProvided", "designation": ".22 PPC", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-72a8-a166-ec71a7c85a50",
+      "sources": [{ "source": "UserProvided", "designation": ".22 Remington Jet", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-72ac-a1b4-b7af4e11a0f2",
+      "sources": [{ "source": "UserProvided", "designation": ".22 TCM", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-76bb-8847-f722b83a3264",
+      "sources": [{ "source": "UserProvided", "designation": ".22-250 Remington", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7804-960d-5efc34c60c28",
+      "sources": [{ "source": "UserProvided", "designation": ".220 Jaybird", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-73a0-9b2a-ee1cb7fe3222",
+      "sources": [{ "source": "UserProvided", "designation": ".220 Swift", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7664-a347-959db77bd150",
+      "sources": [{ "source": "UserProvided", "designation": ".221 Remington Fireball", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [
+        { "name": ".221 Fireball", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
+      "useTags": ["Handgun", "Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7e19-9b1d-c29118367224",
+      "sources": [{ "source": "UserProvided", "designation": ".222 Remington", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun", "Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7e87-b205-f373c48f2bf8",
+      "sources": [{ "source": "UserProvided", "designation": ".222 Remington Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7632-91cf-d86acbf6ef4c",
+      "sources": [{ "source": "UserProvided", "designation": ".223 Winchester Super Short Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7ca1-bcb3-edf3ab4cc832",
+      "sources": [{ "source": "UserProvided", "designation": ".224 Valkyrie", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7f26-bc98-f8612cecf21f",
+      "sources": [{ "source": "UserProvided", "designation": ".224 Weatherby Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7970-97cb-a52ee14a7a74",
+      "sources": [{ "source": "UserProvided", "designation": ".225 Winchester", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-77ee-8ca0-68cbb919c683",
+      "sources": [{ "source": "UserProvided", "designation": ".24 Nosler", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7749-b091-50fab7f5a3be",
+      "sources": [{ "source": "UserProvided", "designation": ".240 Weatherby Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7978-a500-08ef44b5d0d8",
+      "sources": [{ "source": "UserProvided", "designation": ".243 Winchester", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun", "Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-715c-9190-1648b5638414",
+      "sources": [{ "source": "UserProvided", "designation": ".243 Winchester Super Short Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7534-b6cd-aaadd3043786",
+      "sources": [{ "source": "UserProvided", "designation": ".25 Creedmoor", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7715-9eaf-33443dcac1dc",
+      "sources": [{ "source": "UserProvided", "designation": ".25 Weatherby RPM", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-76d1-a49a-28fd77185a45",
+      "sources": [{ "source": "UserProvided", "designation": ".25 Winchester Super Short Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7040-ab04-558f05cf218f",
+      "sources": [{ "source": "UserProvided", "designation": ".25-06 Remington", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-722e-914b-f7428c293a98",
+      "sources": [{ "source": "UserProvided", "designation": ".25-20 Winchester", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-71a9-9a7f-1e0cc275af90",
+      "sources": [{ "source": "UserProvided", "designation": ".25-284", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-71c6-b4c0-1ccd4dfc9820",
+      "sources": [{ "source": "UserProvided", "designation": ".25-35 Winchester", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun", "Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7c4e-bf31-b7aebe55bc60",
+      "sources": [{ "source": "UserProvided", "designation": ".250-3000 Savage", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7f1f-a9c3-5ca7c4e9e689",
+      "sources": [{ "source": "UserProvided", "designation": ".256 Winchester Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [
+        { "name": ".256 Winchester", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
+      "useTags": ["Handgun", "Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-71f5-b48a-2cdcbe643248",
+      "sources": [{ "source": "UserProvided", "designation": ".257 Kimber", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-74b5-8c3b-731459ba5803",
+      "sources": [{ "source": "UserProvided", "designation": ".257 Roberts", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-76fd-b8f3-83c5646ea7fc",
+      "sources": [{ "source": "UserProvided", "designation": ".257 Roberts Ackley Improved", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7d30-b498-d9ebab85e55e",
+      "sources": [{ "source": "UserProvided", "designation": ".257 Weatherby Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7f91-803a-b198a6c4c94e",
+      "sources": [{ "source": "UserProvided", "designation": ".26 Nosler", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-768c-9c93-ee22acfe73ce",
+      "sources": [{ "source": "UserProvided", "designation": ".260 Remington", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-744a-89ab-922dab12e757",
+      "sources": [{ "source": "UserProvided", "designation": ".264 Winchester Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-70fa-9063-7b4089a4eeae",
+      "sources": [{ "source": "UserProvided", "designation": ".27 Nosler", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7c93-9457-0af441710dcf",
+      "sources": [{ "source": "UserProvided", "designation": ".270 Ren", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-746c-9bc1-45d7ce740c00",
+      "sources": [{ "source": "UserProvided", "designation": ".270 Weatherby Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7fd1-bdbe-d3424f4b7648",
+      "sources": [{ "source": "UserProvided", "designation": ".270 Winchester", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun", "Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-75e9-9dab-61d4fb57c8c6",
+      "sources": [{ "source": "UserProvided", "designation": ".270 Winchester Short Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-72d1-9029-983cb9aa2b52",
+      "sources": [{ "source": "UserProvided", "designation": ".28 Nosler", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7bbd-a119-5c8973409574",
+      "sources": [{ "source": "UserProvided", "designation": ".280 Ackley Improved", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-74f4-ab40-59f773105f5c",
+      "sources": [{ "source": "UserProvided", "designation": ".280 Remington", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7049-9504-312326e5185f",
+      "sources": [{ "source": "UserProvided", "designation": ".284 Winchester", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7332-8b81-aeba3051d76c",
+      "sources": [{ "source": "UserProvided", "designation": ".30 AR Remington", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7942-ad1a-471f0cd2784b",
+      "sources": [{ "source": "UserProvided", "designation": ".30 BR Remington", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-716c-afd7-296a9899946d",
+      "sources": [{ "source": "UserProvided", "designation": ".30 Carbine", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun", "Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7ec8-934e-e58288d8c29c",
+      "sources": [{ "source": "UserProvided", "designation": ".30 Herrett", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-7be4-91da-0ce6bb689702",
+      "sources": [{ "source": "UserProvided", "designation": ".30 Luger", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [
+        { "name": "7.65mm Parabellum", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-74f1-b3c0-23c28510d13e",
+      "sources": [{ "source": "UserProvided", "designation": ".30 Nosler", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7f99-a0e1-94bda70ea099",
+      "sources": [{ "source": "UserProvided", "designation": ".30 Remington", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-73df-b723-dde0ff16866e",
+      "sources": [{ "source": "UserProvided", "designation": ".30 Super Carry", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-73f1-a200-7ba0d31138df",
+      "sources": [{ "source": "UserProvided", "designation": ".30 TC", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-70c5-a2ef-13eba3eb7061",
+      "sources": [{ "source": "UserProvided", "designation": ".30-378 Weatherby Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [
+        { "name": ".30-378 Weatherby", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7581-ad05-5ff195537487",
+      "sources": [{ "source": "UserProvided", "designation": ".30-40 Krag", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-787c-a162-0cb4e7d61f12",
+      "sources": [{ "source": "UserProvided", "designation": ".300 AAC Blackout", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7c10-9408-1cf1d298a2a2",
+      "sources": [{ "source": "UserProvided", "designation": ".300 H&H Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [
+        { "name": ".300 H & H Magnum", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7e20-befa-cd314b13031f",
+      "sources": [{ "source": "UserProvided", "designation": ".300 HAM'R", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7b8e-b904-fa2f19ec7c45",
+      "sources": [{ "source": "UserProvided", "designation": ".300 Norma Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7890-b8a1-460b0cf70faf",
+      "sources": [{ "source": "UserProvided", "designation": ".300 Remington Short Action Ultra Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [
+        { "name": ".300 Remington S.A. Ultra Mag.", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-77cf-bca9-367fed446324",
+      "sources": [{ "source": "UserProvided", "designation": ".300 Remington Ultra Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [
+        { "name": ".300 Remington Ultra Mag", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7600-b571-c1ec11511267",
+      "sources": [{ "source": "UserProvided", "designation": ".300 Ruger Compact Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-708b-95f8-2631d52726ab",
+      "sources": [{ "source": "UserProvided", "designation": ".300 Savage", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7cb4-a44c-16f43928a35c",
+      "sources": [{ "source": "UserProvided", "designation": ".300 Weatherby Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7891-abbc-fb371a346d11",
+      "sources": [{ "source": "UserProvided", "designation": ".307 Winchester", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-762d-863e-feece00f1314",
+      "sources": [{ "source": "UserProvided", "designation": ".308 Marlin Express", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7bed-8e1a-28e2f5f26cfe",
+      "sources": [{ "source": "UserProvided", "designation": ".308 Norma Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7632-9ca4-affa9276e227",
+      "sources": [{ "source": "UserProvided", "designation": ".32 H&R Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-7fe8-b66a-bb784ec11641",
+      "sources": [{ "source": "UserProvided", "designation": ".32 North American Arms", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-711f-9f3f-d3617144b47c",
+      "sources": [{ "source": "UserProvided", "designation": ".32 S&W", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-70ce-a9a1-83d0cbb13eae",
+      "sources": [{ "source": "UserProvided", "designation": ".32 S&W Long", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-7ca5-b7fe-f0aecf71ae9b",
+      "sources": [{ "source": "UserProvided", "designation": ".32 Winchester Special", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-73a6-bda3-a13a32bae82e",
+      "sources": [{ "source": "UserProvided", "designation": ".32-20 Winchester", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-758c-804b-aeb30099cf3e",
+      "sources": [{ "source": "UserProvided", "designation": ".32-40 Winchester", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7c73-a21d-aa09f7525c14",
+      "sources": [{ "source": "UserProvided", "designation": ".325 Winchester Short Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7572-b3aa-558c0e36b812",
+      "sources": [{ "source": "UserProvided", "designation": ".327 Federal Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-792b-a38d-8545d15a7305",
+      "sources": [{ "source": "UserProvided", "designation": ".33 Nosler", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7e71-8a8e-a66e2cbe3b51",
+      "sources": [{ "source": "UserProvided", "designation": ".338 ARC", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7923-8230-75cd6e7e4302",
+      "sources": [{ "source": "UserProvided", "designation": ".338 Federal", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7ef9-8a61-0afb5d7bceab",
+      "sources": [{ "source": "UserProvided", "designation": ".338 Marlin Express", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7a88-98a9-df85e875f5e9",
+      "sources": [{ "source": "UserProvided", "designation": ".338 Norma Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7c66-b433-63492142942a",
+      "sources": [{ "source": "UserProvided", "designation": ".338 Remington Ultra Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [
+        { "name": ".338 Remington Ultra Mag", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-76b0-b521-21787f4deb04",
+      "sources": [{ "source": "UserProvided", "designation": ".338 Ruger Compact Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7fe5-bec9-dab930e38fdd",
+      "sources": [{ "source": "UserProvided", "designation": ".338 Weatherby RPM", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-72b1-b2a2-5b7305141f49",
+      "sources": [{ "source": "UserProvided", "designation": ".338-06", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-777a-bf0c-5fa67af335d2",
+      "sources": [{ "source": "UserProvided", "designation": ".338-378 Weatherby Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7bb2-bd05-8dafe94e8b75",
+      "sources": [{ "source": "UserProvided", "designation": ".340 Weatherby Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7a05-b88b-58e460cd6219",
+      "sources": [{ "source": "UserProvided", "designation": ".348 Winchester", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-75f7-830d-04c4d00d576d",
+      "sources": [{ "source": "UserProvided", "designation": ".35 Remington", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun", "Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7694-a5e6-3e9134a458fc",
+      "sources": [{ "source": "UserProvided", "designation": ".35 Whelen", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7552-8bd2-fa231265e868",
+      "sources": [{ "source": "UserProvided", "designation": ".350 Legend", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7c41-ba70-0387c8aada08",
+      "sources": [{ "source": "UserProvided", "designation": ".350 Remington Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7d10-badf-de7946314c6d",
+      "sources": [{ "source": "UserProvided", "designation": ".356 Winchester", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-73e2-9213-4f23fe4de78d",
+      "sources": [{ "source": "UserProvided", "designation": ".357 Herrett", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-7c1c-bf48-6cf94b6a57c8",
+      "sources": [{ "source": "UserProvided", "designation": ".357 Remington Maximum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-788f-8b48-fc71fb224c19",
+      "sources": [{ "source": "UserProvided", "designation": ".357-44 Bain & Davis", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-7858-90e8-f549cf84fb50",
+      "sources": [{ "source": "UserProvided", "designation": ".358 Norma Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7a69-9f2c-6a30933dec2c",
+      "sources": [{ "source": "UserProvided", "designation": ".358 Shooting Times Alaskan", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-779d-a45f-004ead042e9c",
+      "sources": [{ "source": "UserProvided", "designation": ".358 Winchester", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-760c-9a77-96a6316796f8",
+      "sources": [{ "source": "UserProvided", "designation": ".360 Buckhammer", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7409-b6ef-e523217661e8",
+      "sources": [{ "source": "UserProvided", "designation": ".375 JDJ", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-7674-8467-c0030d8b8ed4",
+      "sources": [{ "source": "UserProvided", "designation": ".375 Remington Ultra Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [
+        { "name": ".375 Remington Ultra Mag", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7c01-ab84-5b615f0fd069",
+      "sources": [{ "source": "UserProvided", "designation": ".375 Ruger", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7bea-9343-c835edd2614b",
+      "sources": [{ "source": "UserProvided", "designation": ".375 Super Mag", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-705b-9e95-031d00769ff0",
+      "sources": [{ "source": "UserProvided", "designation": ".375 Weatherby Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-78f5-991d-e154d6b118bc",
+      "sources": [{ "source": "UserProvided", "designation": ".375 Winchester", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7345-8d0b-c74acadfdc75",
+      "sources": [{ "source": "UserProvided", "designation": ".376 Steyr", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-79dd-8724-10ac9e58ff1b",
+      "sources": [{ "source": "UserProvided", "designation": ".378 Weatherby Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-78d4-8173-df95f9060785",
+      "sources": [{ "source": "UserProvided", "designation": ".38 Long Colt", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-78e6-802c-7d4e7665b162",
+      "sources": [{ "source": "UserProvided", "designation": ".38 S&W", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-71ee-bb69-451a95d0fb69",
+      "sources": [{ "source": "UserProvided", "designation": ".38 Short Colt", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-7752-8428-1b473ca61849",
+      "sources": [{ "source": "UserProvided", "designation": ".38 Super", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [
+        { "name": ".38 Super Auto", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-719e-8e64-2782507f756c",
+      "sources": [{ "source": "UserProvided", "designation": ".38-40 Winchester", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-7042-a6cc-21fdc63371e6",
+      "sources": [{ "source": "UserProvided", "designation": ".38-55 Winchester", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7a07-9a2c-9daac0a25d09",
+      "sources": [{ "source": "UserProvided", "designation": ".40-65 Winchester", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7441-82c4-db1310749301",
+      "sources": [{ "source": "UserProvided", "designation": ".400 Legend", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-77fe-9458-ba012ed30e8a",
+      "sources": [{ "source": "UserProvided", "designation": ".405 Winchester", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-72e6-9967-5e4b57d1995f",
+      "sources": [{ "source": "UserProvided", "designation": ".41 Action Express", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-7329-bcc0-fa9bc7a0e3a8",
+      "sources": [{ "source": "UserProvided", "designation": ".41 Remington Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-78cc-bc0e-b1971ca75db1",
+      "sources": [{ "source": "UserProvided", "designation": ".416 Remington Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7214-9ddc-894a1d1ad9e9",
+      "sources": [{ "source": "UserProvided", "designation": ".416 Rigby", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7b61-9307-a5dfd5a602fd",
+      "sources": [{ "source": "UserProvided", "designation": ".416 Weatherby Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7e20-a6e2-c4c9b71bc6d0",
+      "sources": [{ "source": "UserProvided", "designation": ".44 Auto Mag", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-7ac0-a92f-b73db2554dd1",
+      "sources": [{ "source": "UserProvided", "designation": ".44 Colt", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-7e28-add6-10fafc80fd69",
+      "sources": [{ "source": "UserProvided", "designation": ".44 Russian", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-7d65-b38f-4ea5c80e684e",
+      "sources": [{ "source": "UserProvided", "designation": ".44-40 Winchester", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun", "Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7a2b-926b-67b0536a1f90",
+      "sources": [{ "source": "UserProvided", "designation": ".445 Super Mag", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-76c8-9332-d3de24c32c7a",
+      "sources": [{ "source": "UserProvided", "designation": ".45 GAP", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [
+        { "name": ".45 GAP (Glock Auto)", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-7dec-a7d6-d9f14a612c04",
+      "sources": [{ "source": "UserProvided", "designation": ".45 S&W Schofield", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [
+        { "name": ".45 S&W (Schofield)", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-7bf9-b40e-f03dbb161795",
+      "sources": [{ "source": "UserProvided", "designation": ".45 Super", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-78b7-bd3d-b3f0e0d0e485",
+      "sources": [{ "source": "UserProvided", "designation": ".45 Winchester Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-7072-a303-fe8e15306752",
+      "sources": [{ "source": "UserProvided", "designation": ".45-120 Sharps", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-77dc-a0fe-0907d9c14315",
+      "sources": [{ "source": "UserProvided", "designation": ".450 Bushmaster", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-72f6-9eda-b4f09bb99a04",
+      "sources": [{ "source": "UserProvided", "designation": ".450 Extreme", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-7645-9889-b25f76f58040",
+      "sources": [{ "source": "UserProvided", "designation": ".450 Marlin", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7510-abd8-2861d7fe1d2d",
+      "sources": [{ "source": "UserProvided", "designation": ".457 WWG Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [
+        { "name": "WWG 457 Mag", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-731b-9104-aea370729a9f",
+      "sources": [{ "source": "UserProvided", "designation": ".458 Lott", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7e2b-8ac4-c4f6d2d6809f",
+      "sources": [{ "source": "UserProvided", "designation": ".458 SOCOM", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7b7e-acbc-c417a4ab9bcf",
+      "sources": [{ "source": "UserProvided", "designation": ".460 S&W Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-7175-afeb-11c40ade5606",
+      "sources": [{ "source": "UserProvided", "designation": ".460 Weatherby Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7326-939f-87968569ed9b",
+      "sources": [{ "source": "UserProvided", "designation": ".470 Nitro Express", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7b57-8ef3-1fc2bffa8438",
+      "sources": [{ "source": "UserProvided", "designation": ".475 Linebaugh", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-7f8c-aa7d-e4a1def6d19c",
+      "sources": [{ "source": "UserProvided", "designation": ".480 Ruger", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-7229-a7fe-bbeebd85111f",
+      "sources": [{ "source": "UserProvided", "designation": ".50 Action Express", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-7843-85cc-f55d8b49002d",
+      "sources": [{ "source": "UserProvided", "designation": ".50 Alaskan", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7dcb-bb72-13bc25db81c7",
+      "sources": [{ "source": "UserProvided", "designation": ".50-140 Sharps", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7111-819f-cdb83c349dc5",
+      "sources": [{ "source": "UserProvided", "designation": ".500 Cyrus", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7c2b-8226-20add507de60",
+      "sources": [{ "source": "UserProvided", "designation": ".500 Linebaugh", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-7749-b214-7daedd503972",
+      "sources": [{ "source": "UserProvided", "designation": ".500 Maximum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-7aba-b51a-c9fa667b6694",
+      "sources": [{ "source": "UserProvided", "designation": ".500 Nitro Express 3\"", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7bda-a4b1-4ef6d3680807",
+      "sources": [{ "source": "UserProvided", "designation": ".500 Wyoming Express", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-7c74-916d-4fb9cb0df791",
+      "sources": [{ "source": "UserProvided", "designation": ".550 Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-749b-97a0-07a939501758",
+      "sources": [{ "source": "UserProvided", "designation": "5.7×28mm FN", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [
+        { "name": "5.7x28 FN", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-7281-ae67-d4396bf19f82",
+      "sources": [{ "source": "UserProvided", "designation": "6 GT", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7138-b4c6-961cba48404e",
+      "sources": [{ "source": "UserProvided", "designation": "6.5 Weatherby RPM", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-75dd-819b-4e7186a80173",
+      "sources": [{ "source": "UserProvided", "designation": "6.5-284", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-73ff-83cf-20fe7a32e1f4",
+      "sources": [{ "source": "UserProvided", "designation": "6.5-284 Norma", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-715e-aeaf-ca1f5c800649",
+      "sources": [{ "source": "UserProvided", "designation": "6.5-300 Weatherby Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-719a-9e80-9d6f97656b71",
+      "sources": [{ "source": "UserProvided", "designation": "6.5mm BR", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun", "Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-75a6-bfe6-a1408ff93b9f",
+      "sources": [{ "source": "UserProvided", "designation": "6.5mm Carcano", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-78c2-a308-e603311ec501",
+      "sources": [{ "source": "UserProvided", "designation": "6.5mm JDJ", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-7a3f-8d9b-4cd1b3e3f0d5",
+      "sources": [{ "source": "UserProvided", "designation": "6.5mm Remington Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7da8-accc-4bd662282e4e",
+      "sources": [{ "source": "UserProvided", "designation": "6.5mm TCU", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-78a1-ab40-62022cf2b67d",
+      "sources": [{ "source": "UserProvided", "designation": "6.5mm-06", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7f15-b2f4-12897d56a77b",
+      "sources": [{ "source": "UserProvided", "designation": "6.5×47mm Lapua", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [
+        { "name": "6.5X47MM Lapua", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7033-a72c-3a9ef7ceb3fe",
+      "sources": [{ "source": "UserProvided", "designation": "6.5×50mm Japanese", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [
+        { "name": "6.5 x 50mm Japanese", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-71ec-abbb-8e3b2f5f7307",
+      "sources": [{ "source": "UserProvided", "designation": "6mm BR Norma", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-754c-a528-28692628b89a",
+      "sources": [{ "source": "UserProvided", "designation": "6mm BR Remington", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun", "Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7cc9-a3f6-66e508dfdd89",
+      "sources": [{ "source": "UserProvided", "designation": "6mm Dasher", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-737a-8985-51c3c6648d03",
+      "sources": [{ "source": "UserProvided", "designation": "6mm PPC", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7f74-8775-623a7d65a3d1",
+      "sources": [{ "source": "UserProvided", "designation": "6mm TCU", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-729d-9200-9604a9c5cfa1",
+      "sources": [{ "source": "UserProvided", "designation": "6mm XC", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7cdf-9c65-dcdb6eeb9f82",
+      "sources": [{ "source": "UserProvided", "designation": "6mm-204 RR", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-75d1-9f83-d41338f59d00",
+      "sources": [{ "source": "UserProvided", "designation": "6mm-222", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-770d-b47f-83e884afabad",
+      "sources": [{ "source": "UserProvided", "designation": "6mm-250", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7e11-a64f-0a8b469b7361",
+      "sources": [{ "source": "UserProvided", "designation": "6mm-284", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [
+        { "name": "6mm - 284", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7bb2-84ae-21c558c5c7e4",
+      "sources": [{ "source": "UserProvided", "designation": "6×47mm", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [
+        { "name": "6 x 47mm", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7ef3-8f6e-88fbc4c0c37a",
+      "sources": [{ "source": "UserProvided", "designation": "6×47mm Lapua", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [
+        { "name": "6X47MM Lapua", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7559-bf20-1bb9452995f0",
+      "sources": [{ "source": "UserProvided", "designation": "7-30 Waters", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun", "Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7243-93a9-69a127850a55",
+      "sources": [{ "source": "UserProvided", "designation": "7.5×55mm Swiss", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [
+        { "name": "7.5 x 55mm Swiss", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-706b-81fd-689be1ab4e45",
+      "sources": [{ "source": "UserProvided", "designation": "7.65×53mm Mauser", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [
+        { "name": "7.65 x 53 Mauser", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7a46-91fd-3d5247f967c5",
+      "sources": [{ "source": "UserProvided", "designation": "7.7×58mm Japanese", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [
+        { "name": "7.7 x 58mm Japanese", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-72a4-8e1c-6bc09b7cb5bc",
+      "sources": [{ "source": "UserProvided", "designation": "7mm Backcountry", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-77e3-8673-1fcf42b3c53f",
+      "sources": [{ "source": "UserProvided", "designation": "7mm BR Remington", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun", "Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-76d1-81cc-cfba7069fcad",
+      "sources": [{ "source": "UserProvided", "designation": "7mm IHMSA", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-7dbf-96b9-4717c6d4d405",
+      "sources": [{ "source": "UserProvided", "designation": "7mm Remington Short Action Ultra Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [
+        { "name": "7mm Rem. S.A. Ultra Mag.", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7948-9153-52fa590752d6",
+      "sources": [{ "source": "UserProvided", "designation": "7mm Remington Ultra Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-78cd-9acd-e824266ebdce",
+      "sources": [{ "source": "UserProvided", "designation": "7mm Shooting Times Easterner", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7b23-8ae3-447147dd2e94",
+      "sources": [{ "source": "UserProvided", "designation": "7mm Shooting Times Westerner", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7e72-863f-adefeecdf0c9",
+      "sources": [{ "source": "UserProvided", "designation": "7mm TCU", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Handgun"]
+    },
+    {
+      "id": "01a2d853-2d14-7333-9167-6bf57d5f6a68",
+      "sources": [{ "source": "UserProvided", "designation": "7mm Weatherby Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7752-852d-72d926c46f4d",
+      "sources": [{ "source": "UserProvided", "designation": "7mm Winchester Short Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7e1c-be5e-92e08ebe7272",
+      "sources": [{ "source": "UserProvided", "designation": "8.6 Blackout", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7fce-b86d-92613bbc6aa8",
+      "sources": [{ "source": "UserProvided", "designation": "8mm Remington Magnum", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7637-8b1c-be598422f29c",
+      "sources": [{ "source": "UserProvided", "designation": "8mm-06", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-72ce-ba8e-d4ad6357d751",
+      "sources": [{ "source": "UserProvided", "designation": "9.3×62mm", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [
+        { "name": "9.3 x 62", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7e76-bb62-809914bb1598",
+      "sources": [{ "source": "UserProvided", "designation": "9.3×74mmR", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [
+        { "name": "9.3 x 74R", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
+      "useTags": ["Rifle"]
+    },
+    {
+      "id": "01a2d853-2d14-7db0-a946-42bdb3962829",
+      "sources": [{ "source": "UserProvided", "designation": "9×23mm Winchester", "revision": "Hodgdon Reloading Data Center, retrieved 2027-01-02", "sourceUrl": "https://hodgdonreloading.com/rldc/", "status": "Unverified" }],
+      "aliases": [
+        { "name": "9x23 mm Winchester", "kind": "Common", "source": "UserProvided", "sourceRevision": "Hodgdon Reloading Data Center, retrieved 2027-01-02" }
+      ],
+      "useTags": ["Handgun"]
     }
   ]
 }

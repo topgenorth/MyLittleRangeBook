@@ -14,7 +14,7 @@ namespace MyLittleRangeBook.Tests.Cartridges
                 await CartridgeReferenceCatalogLoader.LoadAsync(TestContext.Current.CancellationToken);
 
             Assert.Equal(1, catalog.Version);
-            Assert.Equal(65, catalog.Entries.Count);
+            Assert.Equal(287, catalog.Entries.Count);
             Assert.Equal(catalog.Entries.Count, catalog.Entries.Select(entry => entry.Id).Distinct().Count());
             Assert.All(catalog.Entries, entry =>
             {
@@ -52,6 +52,10 @@ namespace MyLittleRangeBook.Tests.Cartridges
         [InlineData("8x57 JS",        "8\u00D757mm Mauser")]
         [InlineData(".308 Win",       ".308 Winchester")]
         [InlineData("6 x 45 (6-223)", "6\u00D745mm")]
+        [InlineData(".30-06",         ".30-06 Springfield")]
+        [InlineData(".44 Remington Magnum", ".44 Magnum")]
+        [InlineData(".221 Fireball",  ".221 Remington Fireball")]
+        [InlineData("6X47MM Lapua",   "6\u00D747mm Lapua")]
         public async Task LoadAsync_includes_an_alias_for_only_one_cartridge(string alias, string displayName)
         {
             CartridgeReferenceCatalog catalog =
@@ -60,6 +64,40 @@ namespace MyLittleRangeBook.Tests.Cartridges
             CartridgeReferenceEntry entry = Assert.Single(
                 catalog.Entries, entry => entry.DisplayName == alias || entry.Aliases.Any(item => item.Name == alias));
             Assert.Equal(displayName, entry.DisplayName);
+        }
+
+        [Theory]
+        [InlineData(".243 Winchester", new[] { CartridgeUseType.Handgun, CartridgeUseType.Rifle })]
+        [InlineData(".204 Ruger",      new[] { CartridgeUseType.Rifle })]
+        [InlineData(".327 Federal Magnum", new[] { CartridgeUseType.Handgun })]
+        public async Task LoadAsync_includes_cartridges_from_the_hodgdon_list(string displayName,
+                                                                              CartridgeUseType[] useTags)
+        {
+            CartridgeReferenceCatalog catalog =
+                await CartridgeReferenceCatalogLoader.LoadAsync(TestContext.Current.CancellationToken);
+
+            CartridgeReferenceEntry entry = Assert.Single(catalog.Entries, entry => entry.DisplayName == displayName);
+            Assert.Equal(useTags, entry.UseTags);
+            Assert.Equal("https://hodgdonreloading.com/rldc/", Assert.Single(entry.Sources).SourceUrl);
+        }
+
+        [Fact]
+        public async Task LoadAsync_never_uses_a_name_for_more_than_one_cartridge()
+        {
+            CartridgeReferenceCatalog catalog =
+                await CartridgeReferenceCatalogLoader.LoadAsync(TestContext.Current.CancellationToken);
+
+            string[] sharedNames = catalog.Entries
+                                          .SelectMany(entry => entry.Aliases.Select(alias => alias.Name)
+                                                                    .Append(entry.DisplayName)
+                                                                    .Select(CartridgeCatalogService.NormalizeName)
+                                                                    .Distinct())
+                                          .GroupBy(name => name)
+                                          .Where(group => group.Count() > 1)
+                                          .Select(group => group.Key)
+                                          .ToArray();
+
+            Assert.Empty(sharedNames);
         }
 
         [Fact]
